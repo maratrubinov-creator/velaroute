@@ -2,7 +2,15 @@
 
 Нативный клиент для Windows и Android с общим ядром на Rust. **Первый прототип работает в режиме локального прокси.** Трафик остальных приложений идёт напрямую.
 
-[Скачать v0.1.0-prototype.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-prototype.1) · [Исходный код сборки](https://github.com/maratrubinov-creator/velaroute/tree/c43bdfa639510316c05b590733d126d67ae1e7fc) · [Разработка этапа 1](https://github.com/maratrubinov-creator/velaroute/pull/1) · [Проверки CI](https://github.com/maratrubinov-creator/velaroute/actions/runs/49379395854)
+## Скачать прототип
+
+**[Windows x64 · ZIP](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/VelaRoute-Windows-x64.zip)**　·　**[Android · APK](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/VelaRoute-Android-debug.apk)**　·　[SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/SHA256SUMS)
+
+[Описание v0.1.0-prototype.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-prototype.1) · [Исходный код сборки](https://github.com/maratrubinov-creator/velaroute/tree/c43bdfa639510316c05b590733d126d67ae1e7fc) · [Изменения в PR №1](https://github.com/maratrubinov-creator/velaroute/pull/1) · [Проверки CI](https://github.com/maratrubinov-creator/velaroute/actions/runs/49379395854)
+
+## Интерфейс
+
+![VelaRoute для Windows](docs/screens/windows.png)
 
 ## Быстрый старт
 
