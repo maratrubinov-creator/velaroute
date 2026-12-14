@@ -60,6 +60,7 @@ jobs:
           gh release download v0.1.0-prototype.1 -p '*.apk' -p SHA256SUMS
           grep apk SHA256SUMS | sha256sum -c
           sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           echo y | sdkmanager "system-images;android-35;google_apis;x86_64" >/dev/null || test -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
           echo no | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d pixel_5
           "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
