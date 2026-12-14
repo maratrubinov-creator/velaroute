@@ -1,5 +1,9 @@
 name: Check
-on: [pull_request, workflow_dispatch]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -7,31 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --manifest-path core/Cargo.toml
-  windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: cargo build --manifest-path core/Cargo.toml
-      - run: dotnet publish windows -c Release -o dist
-      - shell: pwsh
-        run: |
-          Copy-Item core/target/debug/velaroute.dll dist/vr_core.dll
-          $r = Invoke-RestMethod https://api.github.com/repos/XTLS/Xray-core/releases/tags/v26.11.9
-          $a = $r.assets | Where-Object name -eq 'Xray-windows-64.zip'
-          Invoke-WebRequest $a.browser_download_url -OutFile xray.zip
-          if ("sha256:$((Get-FileHash xray.zip).Hash)" -ne $a.digest) {throw 'Checksum mismatch'}
-          Expand-Archive xray.zip engine
-          Copy-Item engine/xray.exe dist/
-          ./dist/xray.exe version
-      - run: python engines/smoke.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-proxy
-          path: dist/
+      - run: cargo test --locked --release --manifest-path core/Cargo.toml
   android:
     runs-on: ubuntu-latest
     steps:
@@ -39,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: XTLS/Xray-core
-          ref: v26.11.9
+          ref: 676eaf66f8f05d4d558ee7a74b4736623d3feeb9
           path: upstream
       - uses: actions/setup-go@v5
         with:
@@ -53,10 +33,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - uses: actions/cache@v4
+        id: aar
+        with:
+          path: android/bridge.aar
+          key: xray-676eaf66-ndk26-${{ hashFiles('engines/bridge/**', '.github/workflows/check.yml') }}
       - name: Build Xray bridge
+        if: steps.aar.outputs.cache-hit != 'true'
         run: |
           cp -r engines/bridge upstream/
           cd upstream
+          test -f proxy/tun/tun_android.go
           go get golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca golang.org/x/mobile/cmd/gobind@v0.0.0-20261210021432-8278c22f72ca
           go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
           gomobile bind -ldflags="-checklinkname=0 -s -w" -target=android/arm64,android/arm -androidapi 26 -o ../android/bridge.aar ./bridge
@@ -64,16 +51,58 @@ jobs:
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi
           cd core
-          cargo build --lib
-          cargo run --features bind --bin bind -- generate --library target/debug/libvelaroute.so --language kotlin --out-dir ../android/src/main/java
+          # UniFFI reads metadata from the host symbol table. Only Android targets are packaged.
+          CARGO_PROFILE_RELEASE_STRIP=none cargo build --locked --release --lib --features bind
+          CARGO_PROFILE_RELEASE_STRIP=none cargo run --locked --release --features bind --bin bind -- generate --library target/release/libvelaroute.so --language kotlin --out-dir ../android/src/main/java
+          test -s ../android/src/main/java/uniffi/velaroute/velaroute.kt
           bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android26-clang"
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$bin/armv7a-linux-androideabi26-clang"
-          cargo build --lib --target aarch64-linux-android --target armv7-linux-androideabi
-          install -D target/aarch64-linux-android/debug/libvelaroute.so ../android/src/main/jniLibs/arm64-v8a/libvelaroute.so
-          install -D target/armv7-linux-androideabi/debug/libvelaroute.so ../android/src/main/jniLibs/armeabi-v7a/libvelaroute.so
-      - run: gradle -p android assembleDebug
+          cargo build --locked --release --lib --target aarch64-linux-android --target armv7-linux-androideabi
+          install -D target/aarch64-linux-android/release/libvelaroute.so ../android/src/main/jniLibs/arm64-v8a/libvelaroute.so
+          install -D target/armv7-linux-androideabi/release/libvelaroute.so ../android/src/main/jniLibs/armeabi-v7a/libvelaroute.so
+      - run: |
+          mkdir -p android/src/main/assets
+          cp LICENSE THIRD_PARTY.md android/src/main/assets/
+          gradle -p android assembleRelease
+          apk=$(find android/build/outputs/apk/release -name '*.apk' -print -quit)
+          unzip -tq "$apk" assets/LICENSE assets/THIRD_PARTY.md
+          for abi in arm64-v8a armeabi-v7a; do
+            for lib in libvelaroute.so libgojni.so; do
+              unzip -p "$apk" "lib/$abi/$lib" > check.so
+              readelf -S check.so > sections
+              if grep -q '\.debug_info' sections; then exit 1; fi
+            done
+          done
+          if [ "$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$apk")" != "false" ]; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: android-proxy-debug
-          path: android/build/outputs/apk/debug/*.apk
+          name: android-release-unsigned
+          path: android/build/outputs/apk/release/*.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --manifest-path core/Cargo.toml --release --locked --bin VelaRoute
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist
+          Copy-Item core/target/release/VelaRoute.exe,LICENSE,THIRD_PARTY.md dist/
+          Invoke-WebRequest https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-64.zip -OutFile xray.zip
+          if ((Get-FileHash xray.zip).Hash -ne (Get-Content engines/xray.sha256 -Raw).Trim()) {throw 'Checksum mismatch'}
+          Expand-Archive xray.zip engine
+          Copy-Item engine/xray.exe dist/
+          Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile wintun.zip
+          if ((Get-FileHash wintun.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') {throw 'Wintun checksum mismatch'}
+          Expand-Archive wintun.zip driver
+          Copy-Item driver/wintun/bin/amd64/wintun.dll dist/
+          Copy-Item driver/wintun/LICENSE.txt dist/WINTUN-LICENSE.txt
+          Copy-Item engine/LICENSE dist/XRAY-LICENSE.txt
+          if (Get-ChildItem dist -Include *.cs,*.csproj,*.pdb,*.runtimeconfig.json -Recurse) {throw 'Unexpected Windows files'}
+          ./dist/xray.exe version
+      - run: python engines/smoke.py
+      - run: python engines/tun_check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-native
+          path: dist/

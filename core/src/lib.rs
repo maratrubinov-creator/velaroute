@@ -1,12 +1,17 @@
 use serde_json::json;
-use std::{collections::HashMap,ffi::{CStr,CString,c_char}};
+use std::collections::HashMap;
 use url::Url;
 
 uniffi::setup_scaffolding!();
 
 #[uniffi::export]
 pub fn config(link:String, port:u16, login:String, password:String)->Option<String>{
-    if port==0 || port==65535 || login.is_empty()!=password.is_empty() || link.len()>8192 {return None}
+    if port==0 || port==65535 || login.is_empty() || password.is_empty() {return None}
+    build(link,Some((port,login,password)))
+}
+
+fn build(link:String,proxy:Option<(u16,String,String)>)->Option<String>{
+    if link.len()>8192 {return None}
     let u=Url::parse(link.trim()).ok()?;
     if u.scheme()!="vless" || u.password().is_some() || !matches!(u.path(),""|"/"){return None}
     let server=u.host_str()?.trim_matches(&['[',']'][..]);
@@ -23,17 +28,21 @@ pub fn config(link:String, port:u16, login:String, password:String)->Option<Stri
        || !matches!(get("headerType"),""|"none") || get("sni").is_empty()
        || pk.len()!=43 || !pk.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'-'||c==b'_')
        || sid.len()>16 || sid.len()%2!=0 || !sid.bytes().all(|c|c.is_ascii_hexdigit()) || u.port()?==0 {return None}
-    let auth=!login.is_empty();
+
+    let inbounds=if let Some((port,login,password))=proxy{
     let accounts=json!([{"user":login,"pass":password}]);
     let inbound=|protocol:&str,p:u16,settings:serde_json::Value|json!({
         "listen":"127.0.0.1","port":p,"protocol":protocol,"settings":settings
     });
-    let socks=if auth {json!({"auth":"password","accounts":accounts,"udp":true})}
-              else {json!({"auth":"noauth","udp":true})};
-    let http=if auth {json!({"accounts":accounts})}else{json!({})};
+    let socks=json!({"auth":"password","accounts":accounts,"udp":true});
+    let http=json!({"accounts":accounts});
+    json!([inbound("socks",port,socks),inbound("http",port+1,http)])
+    }else{
+        json!([{"protocol":"tun","settings":{"name":"VelaRoute","mtu":1400}}])
+    };
     Some(json!({
         "log":{"loglevel":"none"},
-        "inbounds":[inbound("socks",port,socks),inbound("http",port+1,http)],
+        "inbounds":inbounds,
         "outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":server,"port":u.port()?,
             "users":[{"id":id,"encryption":"none","flow":get("flow")}]}]},
             "streamSettings":{"network":"raw","security":"reality","realitySettings":{
@@ -44,22 +53,17 @@ pub fn config(link:String, port:u16, login:String, password:String)->Option<Stri
     }).to_string())
 }
 
-// Caller owns a valid NUL-terminated UTF-8 link until return.
-#[no_mangle]
-pub unsafe extern "C" fn vr_config(link:*const c_char,port:u16)->*mut c_char{
-    if link.is_null(){return std::ptr::null_mut()}
-    CStr::from_ptr(link).to_str().ok()
-        .and_then(|s|config(s.into(),port,String::new(),String::new()))
-        .and_then(|s|CString::new(s).ok()).map(CString::into_raw).unwrap_or_default()
-}
-#[no_mangle]
-pub unsafe extern "C" fn vr_free(ptr:*mut c_char){
-    if !ptr.is_null(){drop(CString::from_raw(ptr))}
+#[uniffi::export]
+pub fn tun_config(link:String)->Option<String>{
+    build(link,None)
 }
 
 #[test]
 fn profile(){
     let url=format!("vless://00000000-0000-4000-8000-000000000001@example.com:443?security=reality&type=tcp&flow=xtls-rprx-vision&pbk={}&sni=example.com&sid=ab","A".repeat(43));
+    assert!(config(url.clone(),10808,String::new(),String::new()).is_none());
+    let tun=tun_config(url.clone()).unwrap();
+    assert!(tun.contains("\"tun\"") && !tun.contains("accounts"));
     let build=|s|config(s,10808,"u".into(),"p".into());
     let v:serde_json::Value=serde_json::from_str(&build(url.clone()).unwrap()).unwrap();
     assert_eq!(v["inbounds"][1]["port"],10809);
