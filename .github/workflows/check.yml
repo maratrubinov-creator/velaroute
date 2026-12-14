@@ -33,7 +33,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - uses: actions/cache@v4
+        id: aar
+        with:
+          path: android/bridge.aar
+          key: xray-676eaf66-ndk26-${{ hashFiles('engines/bridge/**', '.github/workflows/check.yml') }}
       - name: Build Xray bridge
+        if: steps.aar.outputs.cache-hit != 'true'
         run: |
           cp -r engines/bridge upstream/
           cd upstream
@@ -45,8 +51,10 @@ jobs:
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi
           cd core
-          cargo build --locked --release --lib
-          cargo run --locked --release --features bind --bin bind -- generate --library target/release/libvelaroute.so --language kotlin --out-dir ../android/src/main/java
+          # UniFFI reads metadata from the host symbol table. Only Android targets are packaged.
+          CARGO_PROFILE_RELEASE_STRIP=none cargo build --locked --release --lib --features bind
+          CARGO_PROFILE_RELEASE_STRIP=none cargo run --locked --release --features bind --bin bind -- generate --library target/release/libvelaroute.so --language kotlin --out-dir ../android/src/main/java
+          test -s ../android/src/main/java/uniffi/velaroute/velaroute.kt
           bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android26-clang"
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$bin/armv7a-linux-androideabi26-clang"
