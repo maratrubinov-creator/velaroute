@@ -10,7 +10,13 @@
 
 ## Интерфейс
 
-![VelaRoute для Windows](docs/screens/windows.png)
+<table>
+<tr><th>Windows x64</th><th>Android · эмулятор</th></tr>
+<tr>
+<td valign="top"><img src="docs/screens/windows.png" width="520" alt="Окно VelaRoute с полем ссылки и портами SOCKS5 и HTTP"></td>
+<td valign="top"><img src="docs/screens/android.png" width="184" alt="Стартовый экран VelaRoute на Android с кнопками запуска и отключения прокси"></td>
+</tr>
+</table>
 
 ## Быстрый старт
 
