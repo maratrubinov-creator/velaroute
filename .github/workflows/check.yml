@@ -15,11 +15,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: cargo build --release --manifest-path core/Cargo.toml
+      - run: cargo build --manifest-path core/Cargo.toml
       - run: dotnet publish windows -c Release -o dist
       - shell: pwsh
         run: |
-          Copy-Item core/target/release/velaroute.dll dist/vr_core.dll
+          Copy-Item core/target/debug/velaroute.dll dist/vr_core.dll
           $r = Invoke-RestMethod https://api.github.com/repos/XTLS/Xray-core/releases/tags/v26.11.9
           $a = $r.assets | Where-Object name -eq 'Xray-windows-64.zip'
           Invoke-WebRequest $a.browser_download_url -OutFile xray.zip
@@ -27,6 +27,7 @@ jobs:
           Expand-Archive xray.zip engine
           Copy-Item engine/xray.exe dist/
           ./dist/xray.exe version
+      - run: python engines/smoke.py
       - uses: actions/upload-artifact@v4
         with:
           name: windows-proxy
