@@ -1,0 +1,97 @@
+name: Capture prototype screens
+on:
+  push:
+    branches: [docs/prototype-screens]
+    paths: ['.github/workflows/screens.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view v0.1.0-prototype.1 --json url,isPrerelease,isDraft,assets --jq '[.url,.isPrerelease,.isDraft,.assets[].name]'
+          gh release download v0.1.0-prototype.1 -p '*.zip'
+          if ((Get-FileHash VelaRoute-Windows-x64.zip).Hash -ne '3427d1ab4c7dc21cb14d673e79964e0ca46ab57e0f7ebe850b622185670ac3ba') {throw 'Checksum'}
+          Expand-Archive VelaRoute-Windows-x64.zip dist
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class Shot {
+          [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
+          [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out RECT r);
+          public struct RECT{public int l,t,r,b;}
+          }
+          '@
+          $p=Start-Process ./dist/VelaRoute.exe -PassThru
+          try {
+            Start-Sleep 5
+            $p.Refresh()
+            $h=$p.MainWindowHandle
+            $r=[Shot+RECT]::new()
+            if(![Shot]::GetWindowRect($h,[ref]$r)){throw 'Window not found'}
+            $b=[Drawing.Bitmap]::new(($r.r-$r.l),($r.b-$r.t))
+            $g=[Drawing.Graphics]::FromImage($b)
+            $dc=$g.GetHdc()
+            if(![Shot]::PrintWindow($h,$dc,2)){throw 'PrintWindow'}
+            $g.ReleaseHdc($dc)
+            $b.Save("$PWD/windows.png",[Drawing.Imaging.ImageFormat]::Png)
+          } finally {if(!$p.HasExited){$p.Kill()}}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: windows.png
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download v0.1.0-prototype.1 -p '*.apk' -p SHA256SUMS
+          grep apk SHA256SUMS | sha256sum -c
+          sudo chmod 666 /dev/kvm
+          echo y | sdkmanager "system-images;android-35;google_apis;x86_64" >/dev/null || test -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
+          echo no | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d pixel_5
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
+          adb wait-for-device
+          until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done
+          adb shell input keyevent 82
+          adb install VelaRoute-Android-debug.apk
+          adb shell am start -W -n app.velaroute/.Main
+          sleep 4
+          adb shell uiautomator dump /sdcard/screen.xml
+          adb shell cat /sdcard/screen.xml | grep -q VelaRoute
+          adb exec-out screencap -p > android.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: android.png
+  save:
+    if: always()
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: docs/screens
+          merge-multiple: true
+      - run: |
+          file docs/screens/*.png
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screens/*.png
+          git commit -m 'Capture prototype start screens' && git push origin HEAD:docs/prototype-screens
