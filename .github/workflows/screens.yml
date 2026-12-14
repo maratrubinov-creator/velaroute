@@ -19,9 +19,13 @@ jobs:
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           yes | sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" >/dev/null || test -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d pixel_5
+          find "$HOME" -name 'test.ini'
+          test -f "$ANDROID_AVD_HOME/test.ini" || cp "$(find "$HOME" -name test.ini | head -1)" "$ANDROID_AVD_HOME/"
           "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
-          timeout 140 adb wait-for-device || { tail -50 /tmp/emu.log; exit 1; }
+          timeout 60 adb wait-for-device || { tail -50 /tmp/emu.log; exit 1; }
           until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done
           adb shell input keyevent 82
           adb install VelaRoute-Android-debug.apk
