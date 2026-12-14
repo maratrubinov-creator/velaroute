@@ -64,3 +64,23 @@ jobs:
         with:
           name: android-release-unsigned
           path: android/build/outputs/apk/release/*.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --manifest-path core/Cargo.toml --release --locked --bin VelaRoute
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist
+          Copy-Item core/target/release/VelaRoute.exe,LICENSE,THIRD_PARTY.md dist/
+          Invoke-WebRequest https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-64.zip -OutFile xray.zip
+          if ((Get-FileHash xray.zip).Hash -ne (Get-Content engines/xray.sha256 -Raw).Trim()) {throw 'Checksum mismatch'}
+          Expand-Archive xray.zip engine
+          Copy-Item engine/xray.exe dist/
+          if (Test-Path engine/wintun.dll) {Copy-Item engine/wintun.dll dist/}
+          ./dist/xray.exe version
+      - run: python engines/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-native
+          path: dist/

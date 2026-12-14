@@ -21,3 +21,7 @@ windows-sys = { version = "=0.61.2", features = ["Win32_Foundation","Win32_Syste
 
 [profile.release]
 strip = "symbols"
+
+[[bin]]
+name = "VelaRoute"
+path = "../windows/main.rs"
