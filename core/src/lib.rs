@@ -6,7 +6,12 @@ uniffi::setup_scaffolding!();
 
 #[uniffi::export]
 pub fn config(link:String, port:u16, login:String, password:String)->Option<String>{
-    if port==0 || port==65535 || login.is_empty() || password.is_empty() || link.len()>8192 {return None}
+    if port==0 || port==65535 || login.is_empty() || password.is_empty() {return None}
+    build(link,Some((port,login,password)))
+}
+
+fn build(link:String,proxy:Option<(u16,String,String)>)->Option<String>{
+    if link.len()>8192 {return None}
     let u=Url::parse(link.trim()).ok()?;
     if u.scheme()!="vless" || u.password().is_some() || !matches!(u.path(),""|"/"){return None}
     let server=u.host_str()?.trim_matches(&['[',']'][..]);
@@ -24,15 +29,20 @@ pub fn config(link:String, port:u16, login:String, password:String)->Option<Stri
        || pk.len()!=43 || !pk.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'-'||c==b'_')
        || sid.len()>16 || sid.len()%2!=0 || !sid.bytes().all(|c|c.is_ascii_hexdigit()) || u.port()?==0 {return None}
 
+    let inbounds=if let Some((port,login,password))=proxy{
     let accounts=json!([{"user":login,"pass":password}]);
     let inbound=|protocol:&str,p:u16,settings:serde_json::Value|json!({
         "listen":"127.0.0.1","port":p,"protocol":protocol,"settings":settings
     });
     let socks=json!({"auth":"password","accounts":accounts,"udp":true});
     let http=json!({"accounts":accounts});
+    json!([inbound("socks",port,socks),inbound("http",port+1,http)])
+    }else{
+        json!([{"protocol":"tun","settings":{"name":"VelaRoute","mtu":1400}}])
+    };
     Some(json!({
         "log":{"loglevel":"none"},
-        "inbounds":[inbound("socks",port,socks),inbound("http",port+1,http)],
+        "inbounds":inbounds,
         "outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":server,"port":u.port()?,
             "users":[{"id":id,"encryption":"none","flow":get("flow")}]}]},
             "streamSettings":{"network":"raw","security":"reality","realitySettings":{
@@ -45,9 +55,7 @@ pub fn config(link:String, port:u16, login:String, password:String)->Option<Stri
 
 #[uniffi::export]
 pub fn tun_config(link:String)->Option<String>{
-    let mut profile:serde_json::Value=serde_json::from_str(&config(link,10808,"unused".into(),"unused".into())?).ok()?;
-    profile["inbounds"]=json!([{"protocol":"tun","settings":{"name":"VelaRoute","mtu":1400}}]);
-    Some(profile.to_string())
+    build(link,None)
 }
 
 #[test]

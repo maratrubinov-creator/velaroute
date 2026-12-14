@@ -3,6 +3,7 @@
 | Component | License | Source |
 |---|---|---|
 | Xray-core v26.11.9 | MPL-2.0 | https://github.com/XTLS/Xray-core/tree/v26.11.9 |
+| Wintun 0.14.1 (Windows DLL) | Binary redistribution terms in WINTUN-LICENSE.txt | https://www.wintun.net/ |
 | Go runtime and gomobile | BSD-3-Clause | https://go.dev/LICENSE |
 | Rust standard library, windows-sys | MIT OR Apache-2.0 | https://github.com/rust-lang/rust |
 | UniFFI | MPL-2.0 | https://github.com/mozilla/uniffi-rs |

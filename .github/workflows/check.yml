@@ -37,7 +37,7 @@ jobs:
         run: |
           cp -r engines/bridge upstream/
           cd upstream
-          grep -R -n 'XRAY_TUN_FD\|xray.tun.fd' proxy/tun || true
+          test -f proxy/tun/tun_android.go
           go get golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca golang.org/x/mobile/cmd/gobind@v0.0.0-20261210021432-8278c22f72ca
           go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
           gomobile bind -ldflags="-checklinkname=0 -s -w" -target=android/arm64,android/arm -androidapi 26 -o ../android/bridge.aar ./bridge
@@ -59,6 +59,13 @@ jobs:
           gradle -p android assembleRelease
           apk=$(find android/build/outputs/apk/release -name '*.apk' -print -quit)
           unzip -tq "$apk" assets/LICENSE assets/THIRD_PARTY.md
+          for abi in arm64-v8a armeabi-v7a; do
+            for lib in libvelaroute.so libgojni.so; do
+              unzip -p "$apk" "lib/$abi/$lib" > check.so
+              readelf -S check.so > sections
+              if grep -q '\.debug_info' sections; then exit 1; fi
+            done
+          done
           if [ "$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$apk")" != "false" ]; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
@@ -77,9 +84,16 @@ jobs:
           if ((Get-FileHash xray.zip).Hash -ne (Get-Content engines/xray.sha256 -Raw).Trim()) {throw 'Checksum mismatch'}
           Expand-Archive xray.zip engine
           Copy-Item engine/xray.exe dist/
-          if (Test-Path engine/wintun.dll) {Copy-Item engine/wintun.dll dist/}
+          Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile wintun.zip
+          if ((Get-FileHash wintun.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') {throw 'Wintun checksum mismatch'}
+          Expand-Archive wintun.zip driver
+          Copy-Item driver/wintun/bin/amd64/wintun.dll dist/
+          Copy-Item driver/wintun/LICENSE.txt dist/WINTUN-LICENSE.txt
+          Copy-Item engine/LICENSE dist/XRAY-LICENSE.txt
+          if (Get-ChildItem dist -Include *.cs,*.csproj,*.pdb,*.runtimeconfig.json -Recurse) {throw 'Unexpected Windows files'}
           ./dist/xray.exe version
       - run: python engines/smoke.py
+      - run: python engines/tun_check.py
       - uses: actions/upload-artifact@v4
         with:
           name: windows-native
