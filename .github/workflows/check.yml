@@ -31,3 +31,43 @@ jobs:
         with:
           name: windows-proxy
           path: dist/
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: XTLS/Xray-core
+          ref: v26.11.9
+          path: upstream
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream/go.mod
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build Xray bridge
+        run: |
+          cp -r engines/bridge upstream/
+          cd upstream
+          go get golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
+          go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+          gomobile bind -target=android/arm64,android/arm -androidapi 26 -o ../android/bridge.aar ./bridge
+      - name: Build Kotlin bindings and Rust libraries
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          cargo install cargo-ndk --locked
+          cd core
+          cargo build --lib
+          cargo run --features bind --bin bind -- generate --library target/debug/libvelaroute.so --language kotlin --out-dir ../android/src/main/java
+          cargo ndk -t arm64-v8a -t armeabi-v7a -p 26 -o ../android/src/main/jniLibs build --lib --release
+      - run: gradle -p android assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-proxy-debug
+          path: android/build/outputs/apk/debug/*.apk
