@@ -1,21 +1,66 @@
-name: Prepare dependency pins
-on: pull_request
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  resolve:
+  core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: cargo test --locked --release --manifest-path core/Cargo.toml
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: XTLS/Xray-core
+          ref: 676eaf66f8f05d4d558ee7a74b4736623d3feeb9
+          path: upstream
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream/go.mod
+          cache: true
+          cache-dependency-path: upstream/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build Xray bridge
+        run: |
+          cp -r engines/bridge upstream/
+          cd upstream
+          grep -R -n 'XRAY_TUN_FD\|xray.tun.fd' proxy/tun || true
+          go get golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca golang.org/x/mobile/cmd/gobind@v0.0.0-20261210021432-8278c22f72ca
+          go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+          gomobile bind -ldflags="-checklinkname=0 -s -w" -target=android/arm64,android/arm -androidapi 26 -o ../android/bridge.aar ./bridge
+      - name: Build Kotlin bindings and Rust libraries
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          cd core
+          cargo build --locked --release --lib
+          cargo run --locked --release --features bind --bin bind -- generate --library target/release/libvelaroute.so --language kotlin --out-dir ../android/src/main/java
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android26-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$bin/armv7a-linux-androideabi26-clang"
+          cargo build --locked --release --lib --target aarch64-linux-android --target armv7-linux-androideabi
+          install -D target/aarch64-linux-android/release/libvelaroute.so ../android/src/main/jniLibs/arm64-v8a/libvelaroute.so
+          install -D target/armv7-linux-androideabi/release/libvelaroute.so ../android/src/main/jniLibs/armeabi-v7a/libvelaroute.so
       - run: |
-          cargo generate-lockfile --manifest-path core/Cargo.toml
-          echo "PIN $(rustc --version)"
-          gh api repos/XTLS/Xray-core/releases/tags/v26.11.9 --jq '.assets[]|select(.name=="Xray-windows-64.zip")|.digest'
-          gh api repos/XTLS/Xray-core/commits/v26.11.9 --jq '.sha'
-          for x in core/Cargo.lock /usr/share/common-licenses/GPL-3; do
-            echo "BEGINFILE $x"
-            base64 -w 1024 "$x"
-            echo ENDFILE
-          done
-        env:
-          GH_TOKEN: ${{ github.token }}
+          mkdir -p android/src/main/assets
+          cp LICENSE THIRD_PARTY.md android/src/main/assets/
+          gradle -p android assembleRelease
+          apk=$(find android/build/outputs/apk/release -name '*.apk' -print -quit)
+          unzip -tq "$apk" assets/LICENSE assets/THIRD_PARTY.md
+          if [ "$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$apk")" != "false" ]; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release-unsigned
+          path: android/build/outputs/apk/release/*.apk
