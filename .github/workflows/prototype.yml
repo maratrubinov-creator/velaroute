@@ -1,0 +1,50 @@
+name: Publish prototype 1
+on:
+  push:
+    branches: [release/prototype-1]
+    paths: [.github/workflows/prototype.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.1.0-prototype.1
+      SOURCE: c43bdfa639510316c05b590733d126d67ae1e7fc
+    steps:
+      - name: Validate binaries and publish pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release list --limit 5
+          gh api "repos/$GH_REPO/actions/runs/49379395854" | jq -e '.head_sha == env.SOURCE and .conclusion == "success"'
+          gh api "repos/$GH_REPO/actions/artifacts/16803881138/zip" > VelaRoute-Windows-x64.zip
+          gh api "repos/$GH_REPO/actions/artifacts/16802943090/zip" > android.zip
+          echo '3427d1ab4c7dc21cb14d673e79964e0ca46ab57e0f7ebe850b622185670ac3ba  VelaRoute-Windows-x64.zip' | sha256sum -c
+          echo '63d6954dbb024d19a5fdaa70542f90e2ddd4c6b6ed59f415499b492f2d484b13  android.zip' | sha256sum -c
+          unzip -tq VelaRoute-Windows-x64.zip VelaRoute.exe vr_core.dll xray.exe
+          unzip -p android.zip '*.apk' > VelaRoute-Android-debug.apk
+          unzip -tq VelaRoute-Android-debug.apk 'lib/arm64-v8a/libvelaroute.so' 'lib/armeabi-v7a/libvelaroute.so' 'lib/*/libgojni.so'
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify VelaRoute-Android-debug.apk
+          sha256sum VelaRoute-* > SHA256SUMS
+          cat > notes.md <<'NOTES'
+          Первый прототип локального прокси для Windows x64 и Android 8+ (ARM64 и ARMv7). Поддерживается одна ссылка VLESS RAW/TCP + REALITY, включая Vision. Движок Xray-core v26.11.9.
+          
+          **Только для тестирования.** TUN, Kill Switch, подписок, Hysteria 2 и AmneziaWG пока нет. Приложения без настройки прокси выходят в сеть напрямую.
+          
+          - **Windows** — установите .NET 10 Desktop Runtime x64, распакуйте весь ZIP в отдельную папку и запустите VelaRoute.exe. Локальный прокси без пароля.
+          - **Android** — используйте APK с отладочной подписью. После запуска прокси логин и временный пароль появятся на экране.
+          - Вставьте ссылку, запустите прокси и укажите в нужном приложении 127.0.0.1 с портом 10808 (SOCKS5) или 10809 (HTTP). Перед отключением верните настройки приложения.
+          
+          [Проверки сборки](https://github.com/maratrubinov-creator/velaroute/actions/runs/49379395854) прошли. На Windows проверены запуск Xray, согласование SOCKS5 и открытие HTTP-порта. Подключение к внешнему серверу REALITY и работа на физическом Android-устройстве пока не проверены.
+          
+          SHA256SUMS позволяет проверить целостность файлов. Отдельной подписи релиза и Authenticode для приложения Windows нет.
+          
+          **English** · Local proxy prototype only. Extract the Windows ZIP with .NET 10 Desktop Runtime x64 installed or use the debug APK. Configure your app manually for SOCKS5 or HTTP. No device-wide VPN or kill switch. Remote connectivity and physical Android devices remain untested.
+          NOTES
+          gh release create "$TAG" --target "$SOURCE" --prerelease --title "VelaRoute $TAG · Windows & Android Proxy" --notes-file notes.md VelaRoute-Windows-x64.zip VelaRoute-Android-debug.apk SHA256SUMS
+          gh release view "$TAG" --json url,isPrerelease,isDraft,assets --jq '[.url,.isPrerelease,.isDraft,.assets[].name]'
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" | jq -e '.object.sha == env.SOURCE'
