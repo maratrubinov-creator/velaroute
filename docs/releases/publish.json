@@ -1,0 +1,19 @@
+{
+  "tag": "v0.1.0-prototype.2",
+  "target": "939dd33ed23fe6cbc434304f050c50c960adc5db",
+  "source": "0462e4d20448b7114151bc0b26120a33cf486693",
+  "run": 49387791451,
+  "assets": [
+    {
+      "name": "android-release-unsigned",
+      "id": 16809275063,
+      "digest": "sha256:a81f22a167da095f9ea463b3aeb01586707636b5ecf703fc141fc8447a42315a"
+    },
+    {
+      "name": "windows-native",
+      "id": 16807178111,
+      "digest": "sha256:ead411c82df2b660cdff67681c819db228b915175ed278e2bbe73515c3a4bc2a"
+    }
+  ],
+  "previous": "v0.1.0-prototype.1"
+}

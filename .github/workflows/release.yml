@@ -1,0 +1,67 @@
+name: Publish prototype
+on:
+  push:
+    branches: [main]
+    paths: ['docs/releases/publish.json']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-prototype
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source and artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          m=docs/releases/publish.json
+          api="repos/$GITHUB_REPOSITORY"
+          tag=$(jq -r .tag "$m")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-prototype\.[0-9]+$ ]]
+          target=$(jq -r .target "$m")
+          source=$(jq -r .source "$m")
+          run=$(jq -r .run "$m")
+          gh api "$api/actions/runs/$run" | jq -e --arg sha "$source" '.head_sha==$sha and .conclusion=="success" and .name=="Check"'
+          test "$(gh api "$api/git/commits/$target" --jq .tree.sha)" = "$(gh api "$api/git/commits/$source" --jq .tree.sha)"
+          gh api "$api/actions/runs/$run/artifacts" > inventory.json
+          for name in windows-native android-release-unsigned; do
+            id=$(jq -er --arg n "$name" '.assets[]|select(.name==$n)|.id' "$m")
+            hash=$(jq -er --arg n "$name" '.assets[]|select(.name==$n)|.digest' "$m")
+            jq -e --arg n "$name" --argjson id "$id" --arg h "$hash" '.artifacts[]|select(.name==$n and .id==$id and .digest==$h and .expired==false)|.name' inventory.json
+            gh api "$api/actions/artifacts/$id/zip" > "$name.zip"
+            echo "${hash#sha256:}  $name.zip" | sha256sum -c
+          done
+          mv windows-native.zip VelaRoute-Windows-x64.zip
+          unzip -tq VelaRoute-Windows-x64.zip VelaRoute.exe xray.exe wintun.dll LICENSE THIRD_PARTY.md
+          unzip -p android-release-unsigned.zip '*-unsigned.apk' > VelaRoute-Android-unsigned.apk
+          unzip -tq VelaRoute-Android-unsigned.apk assets/LICENSE assets/THIRD_PARTY.md
+          sha256sum VelaRoute-Windows-x64.zip VelaRoute-Android-unsigned.apk > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish and verify downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          m=docs/releases/publish.json
+          tag=$(jq -r .tag "$m")
+          target=$(jq -r .target "$m")
+          prev=$(jq -r .previous "$m")
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$target" --prerelease --title "VelaRoute $tag · Win32 и встроенный TUN" --notes-file "docs/releases/$tag.md" VelaRoute-Windows-x64.zip VelaRoute-Android-unsigned.apk SHA256SUMS
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" | jq -e --arg t "$target" '.object.sha==$t'
+          gh release download "$tag" -D verify
+          cmp SHA256SUMS verify/SHA256SUMS
+          (cd verify && sha256sum -c SHA256SUMS)
+          gh release view "$tag" --json isDraft,isPrerelease,assets,url | jq -e 'select(.isDraft==false and .isPrerelease==true)|[.url,.assets[].name]'
+          if [ "$prev" = "v0.1.0-prototype.1" ]; then
+            gh release edit "$prev" --title "VelaRoute $prev · Локальный прокси" --notes-file "docs/releases/$prev.md"
+            gh release view "$prev" --json url,isPrerelease,assets --jq '[.url,.isPrerelease,.assets[].name]'
+          fi

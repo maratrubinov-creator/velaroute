@@ -1,51 +1,54 @@
 # VelaRoute
 
-Нативный клиент для Windows и Android с общим ядром на Rust. **Первый прототип работает в режиме локального прокси.** Трафик остальных приложений идёт напрямую.
+Нативный клиент для Windows x64 и Android 8+. Общее ядро написано на Rust. Текущий прототип поддерживает одну ссылку VLESS RAW/TCP + REALITY, включая Vision.
 
-## Скачать прототип
+## [Прототип 2 · v0.1.0-prototype.2](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-prototype.2)
 
-**[Windows x64 · ZIP](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/VelaRoute-Windows-x64.zip)**　·　**[Android · APK](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/VelaRoute-Android-debug.apk)**　·　[SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/SHA256SUMS)
+**[Windows x64 · ZIP](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.2/VelaRoute-Windows-x64.zip)** · [Android ARM64 / ARMv7 · APK без подписи](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.2/VelaRoute-Android-unsigned.apk) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.2/SHA256SUMS)
 
-[Описание v0.1.0-prototype.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-prototype.1) · [Исходный код сборки](https://github.com/maratrubinov-creator/velaroute/tree/c43bdfa639510316c05b590733d126d67ae1e7fc) · [Изменения в PR №1](https://github.com/maratrubinov-creator/velaroute/pull/1) · [Проверки CI](https://github.com/maratrubinov-creator/velaroute/actions/runs/49379395854)
+> [!IMPORTANT]
+> **APK без подписи не устанавливается.** Для Windows больше не нужен .NET. Полное подключение к серверу и защиту от утечек ещё предстоит проверить.
 
-## Интерфейс
+[Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases) · [Что изменилось](CHANGELOG.md) · [Техническое задание](docs/TZ.md) · [Отчёт по аудиту](https://github.com/maratrubinov-creator/velaroute/pull/3) · [Проверки сборки](https://github.com/maratrubinov-creator/velaroute/actions/runs/49387791451)
 
-<table>
-<tr><th>Windows x64</th><th>Android · эмулятор</th></tr>
-<tr>
-<td valign="top"><img src="docs/screens/windows.png" width="520" alt="Окно VelaRoute с полем ссылки и портами SOCKS5 и HTTP"></td>
-<td valign="top"><img src="docs/screens/android.png" width="184" alt="Стартовый экран VelaRoute на Android с кнопками запуска и отключения прокси"></td>
-</tr>
-</table>
+## Windows
 
-## Быстрый старт
+Распакуйте ZIP в новую папку. Сохраните рядом `VelaRoute.exe`, `xray.exe`, `wintun.dll` и файлы лицензий. Вставьте в окно клиента одну ссылку `vless://`.
 
-| Платформа | Файл | Как запустить |
+| Режим | Как использовать | Какой трафик проходит через клиент |
 | --- | --- | --- |
-| Windows x64 | VelaRoute-Windows-x64.zip | Установите [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0), распакуйте весь архив в отдельную папку и откройте VelaRoute.exe. |
-| Android 8+ · ARM64 / ARMv7 | VelaRoute-Android-debug.apk | Установите тестовый APK. Сборка подписана отладочным ключом. |
+| Proxy | Запустите без повышения прав, нажмите «Запустить Proxy». В нужной программе укажите адрес и учётные данные из окна VelaRoute. | Только приложения с ручной настройкой прокси. |
+| TUN · экспериментальный | Отключите ручной прокси. Запустите VelaRoute от имени администратора, выберите «TUN (тест)» и подтвердите изменение маршрутов и DNS. | Xray настраивает системные маршруты через Wintun. Работа на реальном сервере и отсутствие утечек пока не подтверждены. |
 
-1. Вставьте одну ссылку `vless://` для RAW/TCP + REALITY. Поддерживается Vision. Ссылки XHTTP и подписки пока не принимаются.
-2. Запустите прокси. В нужном приложении вручную задайте адрес `127.0.0.1` и порт `10808` для SOCKS5 либо `10809` для HTTP.
-3. На Android введите показанные на экране логин и временный пароль. На Windows локальный прокси доступен без пароля другим процессам на компьютере.
-4. Проверьте соединение из настроенного приложения. Запуск локального порта сам по себе не подтверждает связь с сервером.
-5. Перед отключением верните прежние настройки приложения. На Android прокси можно остановить из уведомления.
+Локальный адрес — `127.0.0.1`. SOCKS5 использует порт `10808`, HTTP — `10809`. Пароль меняется при перезапуске приложения. Перед отключением Proxy верните прежние настройки в своих программах.
 
-## Что проверено
+## Android
 
-В сборке используется Xray-core v26.11.9. CI проверяет преобразование ссылки в конфигурацию Rust, собирает обе платформы, запускает Xray на Windows, проверяет ответ SOCKS5 и открытие HTTP-порта. Сквозное подключение к REALITY и испытания на физическом Android-устройстве ещё предстоят.
+Второй прототип собран в режиме Release для ARM64 и ARMv7. Это неподписанный файл для проверки сборки. Не удаляйте установленный клиент ради этого APK. [Первый прототип](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-prototype.1) содержит APK с отладочной подписью и поддерживает только локальный прокси.
 
-**Ограничения** — пока нет TUN, Kill Switch, автоматической настройки системного прокси, подписок, Hysteria 2 и AmneziaWG. Установщика Windows и отдельной подписи выпуска пока нет. Для сверки файлов скачайте SHA256SUMS из релиза и сравните значения с выводом PowerShell.
+## Проверки и ограничения
+
+На Windows в CI проверены авторизация SOCKS5 и HTTP, завершение Xray при аварии и передача HTTP через встроенный TUN по двум тестовым маршрутам. На Android проверены сборка, архитектуры, отключение отладки и включение лицензий в пакет. Системная служба Windows, Kill Switch, подписки, XHTTP, Hysteria 2 и AmneziaWG пока не готовы.
+
+Чтобы сверить файлы с SHA256SUMS, выполните в папке загрузки команду для нужной платформы.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\VelaRoute-Windows-x64.zip
-Get-FileHash -Algorithm SHA256 .\VelaRoute-Android-debug.apk
+Get-FileHash -Algorithm SHA256 .\VelaRoute-Android-unsigned.apk
 ```
+
+<details>
+<summary>Архивные скриншоты · прототип 1</summary>
+
+Окна предыдущего выпуска. Во втором прототипе интерфейс Windows переписан на Win32.
+
+<table><tr><th>Windows</th><th>Android · эмулятор</th></tr>
+<tr><td valign="top"><img src="docs/screens/windows.png" width="510" alt="Первый прототип Windows"></td>
+<td valign="top"><img src="docs/screens/android.png" width="185" alt="Первый прототип Android"></td></tr></table>
+</details>
 
 ## English
 
-VelaRoute is a native Windows and Android client with a shared Rust core. [Download the proxy prototype](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-prototype.1). On Windows x64 install .NET 10 Desktop Runtime, extract the full archive and run VelaRoute.exe. Android 8+ ARM devices use the debug-signed APK.
+[Prototype 2](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-prototype.2) supports VLESS RAW/TCP + REALITY with Vision. Extract the Windows ZIP into a new folder. Use Proxy with the credentials displayed in the window or run as administrator for experimental TUN. The Android APK is unsigned and cannot be installed as provided. End-to-end testing and leak checks are pending.
 
-Paste one VLESS RAW/TCP + REALITY URI and start the proxy. Configure your app to use SOCKS5 at `127.0.0.1:10808` or HTTP at `127.0.0.1:10809`. Android shows temporary credentials. Windows accepts local connections without authentication. Other apps connect directly. No TUN or kill switch yet. Remote connectivity and physical Android testing are pending.
-
-License · GPL-3.0
+[GPL-3.0](LICENSE) · [Third-party notices](THIRD_PARTY.md)
