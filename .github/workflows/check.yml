@@ -63,11 +63,15 @@ jobs:
       - name: Build Kotlin bindings and Rust libraries
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi
-          cargo install cargo-ndk --locked --debug
           cd core
           cargo build --lib
           cargo run --features bind --bin bind -- generate --library target/debug/libvelaroute.so --language kotlin --out-dir ../android/src/main/java
-          cargo ndk -t arm64-v8a -t armeabi-v7a -p 26 -o ../android/src/main/jniLibs build --lib
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android26-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$bin/armv7a-linux-androideabi26-clang"
+          cargo build --lib --target aarch64-linux-android --target armv7-linux-androideabi
+          install -D target/aarch64-linux-android/debug/libvelaroute.so ../android/src/main/jniLibs/arm64-v8a/libvelaroute.so
+          install -D target/armv7-linux-androideabi/debug/libvelaroute.so ../android/src/main/jniLibs/armeabi-v7a/libvelaroute.so
       - run: gradle -p android assembleDebug
       - uses: actions/upload-artifact@v4
         with:
