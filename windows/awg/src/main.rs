@@ -47,7 +47,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
  BUSY.set(false);
  if EXIT.replace(false)&&code==0{DestroyWindow(h);return}
  let msg=match code{
-  0=>"Добавьте профиль",1=>"Отключено   ·   Профиль сохранён",2=>"Туннель запущен",3=>"Служба меняет состояние…",
+  0=>"Добавьте профиль",1=>"Отключено   ·   Профиль сохранён",2=>"TUN активен   ·   Ожидание обмена",4=>"Подключено   ·   AmneziaWG",3=>"Служба меняет состояние…",
   12=>"Нужны права администратора.",13=>"Клиент занят. Повторите действие.",
   14=>"Проверьте доступ к службам Windows.",15=>"Конфликт имени службы VelaRouteAWG.",
   16=>"Остановка не подтверждена. Проверьте службы Windows.",17=>"Сначала отключите туннель.",
@@ -60,10 +60,10 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   35=>"Не удалось определить адрес сервера.",
   37=>"Параметры профиля отклонены AmneziaWG.",
   34..=999=>"Ошибка запуска службы AmneziaWG.",
-  1000..=>"Ошибка диспетчера служб Windows.",
+  1000.. =>"Ошибка диспетчера служб Windows.",
   _=>"Проверьте наличие VelaEngine.exe рядом с клиентом."
  };
- if code>3||code<0{
+ if code>4||code<0{
   label(h,12,&format!("{}  ({})",msg,code));
   label(h,11,"Операция не выполнена");
   if code==13{return}
@@ -74,7 +74,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   if !poll||prev!=code&&prev!=-1{label(h,12,if poll&&prev==2&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
  }
  for (id,on) in [(1,code<2),(2,code<2),(3,code<2),(4,code==1),(5,code>=2),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
- label(h,13,if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Маршруты и DNS определяются вашим профилем."});
+ label(h,13,if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Маршруты и DNS определяются вашим профилем."});
 }
 unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  match m{

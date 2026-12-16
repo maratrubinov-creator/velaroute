@@ -17,7 +17,7 @@ jobs:
           path: upstream
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.25.x'
+          go-version-file: upstream/go.mod
           cache-dependency-path: upstream/go.sum
       - shell: pwsh
         run: |
@@ -29,25 +29,37 @@ jobs:
           Copy-Item driver/wintun/bin/amd64/wintun.dll upstream/velaroute/
           Copy-Item driver/wintun/LICENSE.txt dist/WINTUN-LICENSE.txt
           Copy-Item LICENSE dist/
+          Copy-Item upstream/README.md dist/AMNEZIAWG-WINDOWS.md
           Push-Location upstream
           go test -mod=readonly -v ./velaroute
           if ($LASTEXITCODE) {exit 1}
           go build -mod=readonly -trimpath -ldflags="-s -w" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
+          $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun
+          $i = 0
+          foreach ($dir in $modules) {
+            if ($dir -and (Test-Path "$dir/LICENSE")) {
+              $i++
+              Copy-Item "$dir/LICENSE" "../dist/NOTICE-$i.txt"
+            }
+          }
+          Copy-Item "$(go env GOROOT)/LICENSE" ../dist/GO-LICENSE.txt
           go build -mod=readonly -trimpath -o ../peer.exe ../windows/awg/peer/main.go
           if ($LASTEXITCODE) {exit 1}
           Pop-Location
+          python windows/awg/smoke.py
+          if ($LASTEXITCODE) {exit 1}
           cargo build --locked --release --manifest-path windows/awg/Cargo.toml
           if ($LASTEXITCODE) {exit 1}
           Copy-Item windows/awg/target/release/velaroute-awg.exe dist/VelaRoute.exe
           Copy-Item windows/awg/README.md dist/
-          python windows/awg/smoke.py
-          if ($LASTEXITCODE) {exit 1}
           $p = Start-Process ./dist/VelaRoute.exe -PassThru
           try {
             Start-Sleep 3
             $p.Refresh()
             if (!$p.MainWindowHandle -or $p.HasExited) {throw 'No Win32 window'}
+            python windows/awg/ui_test.py $p.MainWindowHandle.ToInt64()
+            if ($LASTEXITCODE) {exit 1}
             $p.CloseMainWindow()
             if (!$p.WaitForExit(8000)) {throw 'Close failed'}
           } finally { if (!$p.HasExited) { $p.Kill() } }

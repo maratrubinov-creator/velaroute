@@ -49,6 +49,7 @@ try:
                 if sock.recvfrom(1024)==(b'VelaRoute-echo',('192.0.2.4',45001)): break
             except TimeoutError: pass
         else: raise AssertionError('No encrypted roundtrip')
+        run('status',4)
         print('Encrypted AmneziaWG roundtrip OK')
 finally:
     peer.kill()

@@ -1,5 +1,7 @@
 package main
 import (
+ "bufio"
+ "strconv"
  _ "embed"
  "bytes"
  "errors"
@@ -73,7 +75,7 @@ func run(cmd string)int{
   }
   if q.State!=svc.Stopped{
    if cmd!="status"{return 17}
-   if q.State==svc.Running{return 2};return 3
+   if q.State==svc.Running{if recent(){return 4};return 2};return 3
   }
  }
  if cmd=="stop"{return 0}
@@ -99,4 +101,23 @@ func run(cmd string)int{
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
  for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running{return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
+}
+// Read only the handshake timestamp; never pass UAPI data to the UI or logs.
+func recent()bool{
+ done:=make(chan bool,1)
+ go func(){
+  pipe,_:=services.PipePathOfTunnel(name)
+  f,e:=os.OpenFile(pipe,os.O_RDWR,0);if e!=nil{done<-false;return};defer f.Close()
+  if _,e=io.WriteString(f,"get=1\n\n");e!=nil{done<-false;return}
+  lines:=bufio.NewScanner(io.LimitReader(f,65536))
+  for lines.Scan(){
+   line:=lines.Text();if line==""{break}
+   if value,ok:=strings.CutPrefix(line,"last_handshake_time_sec=");ok{
+    ts,_:=strconv.ParseInt(value,10,64);age:=time.Now().Unix()-ts
+    done<-ts>0&&age>=0&&age<180;return
+   }
+  }
+  done<-false
+ }()
+ select{case ok:=<-done:return ok;case <-time.After(750*time.Millisecond):return false}
 }
