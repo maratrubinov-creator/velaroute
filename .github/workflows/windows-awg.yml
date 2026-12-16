@@ -1,0 +1,28 @@
+name: Windows AWG
+on:
+  push:
+    branches: [feature/windows-awg-tun]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: amnezia-vpn/amneziawg-windows
+          ref: e90531d15802cb976773f3b63443bc281f738ca3
+          path: upstream
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream/go.mod
+          cache-dependency-path: upstream/go.sum
+      - shell: pwsh
+        run: |
+          Copy-Item windows/awg/engine upstream/velaroute -Recurse
+          Push-Location upstream
+          go test -mod=readonly -v ./velaroute
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
