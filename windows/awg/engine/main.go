@@ -1,0 +1,102 @@
+package main
+import (
+ _ "embed"
+ "bytes"
+ "errors"
+ "io"
+ "os"
+ "path/filepath"
+ "strings"
+ "time"
+ "unsafe"
+ "github.com/amnezia-vpn/amneziawg-windows/v3/conf"
+ "github.com/amnezia-vpn/amneziawg-windows/v3/services"
+ "github.com/amnezia-vpn/amneziawg-windows/v3/tunnel"
+ "golang.org/x/sys/windows"
+ "golang.org/x/sys/windows/svc"
+ "golang.org/x/sys/windows/svc/mgr"
+)
+//go:embed wintun.dll
+var driver []byte
+var root,profile,exe string
+
+func main(){
+ if len(os.Args)!=2{os.Exit(10)}
+ pf,e:=windows.KnownFolderPath(windows.FOLDERID_ProgramFiles,0);if e!=nil{os.Exit(10)}
+ root=filepath.Join(pf,name)
+ profile=filepath.Join(root,name+".conf.dpapi")
+ exe=filepath.Join(root,"VelaService.exe")
+ conf.PresetRootDirectory(root)
+ if os.Args[1]=="service"{if tunnel.Run(profile)!=nil{os.Exit(11)};return}
+ os.Exit(run(os.Args[1]))
+}
+
+// Install only into a new admin/SYSTEM-only directory, never run a service out of Downloads.
+func prepare()error{
+ sd,e:=windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");if e!=nil{return e}
+ sa:=windows.SecurityAttributes{SecurityDescriptor:sd};sa.Length=uint32(unsafe.Sizeof(sa))
+ p,e:=windows.UTF16PtrFromString(root);if e!=nil{return e}
+ if e=windows.CreateDirectory(p,&sa);e!=nil&&!errors.Is(e,windows.ERROR_ALREADY_EXISTS){return e}
+ attrs,e:=windows.GetFileAttributes(p);if e!=nil||attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT!=0{return invalid}
+ return nil
+}
+func atomic(path string,b []byte)error{
+ f,e:=os.CreateTemp(root,"update-");if e!=nil{return e};defer os.Remove(f.Name())
+ _,e=f.Write(b);ec:=f.Close();if e!=nil{return e};if ec!=nil{return ec}
+ return os.Rename(f.Name(),path)
+}
+func save(s string)error{
+ b:=[]byte(s);defer clear(b)
+ in:=windows.DataBlob{Size:uint32(len(b)),Data:&b[0]};var out windows.DataBlob
+ label,_:=windows.UTF16PtrFromString(name)
+ e:=windows.CryptProtectData(&in,label,nil,0,nil,windows.CRYPTPROTECT_LOCAL_MACHINE|windows.CRYPTPROTECT_UI_FORBIDDEN,&out)
+ if e!=nil{return e}
+ defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+ return atomic(profile,unsafe.Slice(out.Data,out.Size))
+}
+func run(cmd string)int{
+ if !windows.GetCurrentProcessToken().IsElevated(){return 12}
+ lock,_:=windows.UTF16PtrFromString("Global\\VelaRouteAWG.Control")
+ h,e:=windows.CreateMutex(nil,false,lock);if e!=nil{return 13};defer windows.CloseHandle(h)
+ m,e:=mgr.Connect();if e!=nil{return 14};defer m.Disconnect()
+ n,_:=services.ServiceNameOfTunnel(name)
+ s,e:=m.OpenService(n)
+ if e!=nil&&!errors.Is(e,windows.ERROR_SERVICE_DOES_NOT_EXIST){return 14}
+ if s!=nil{
+  defer s.Close()
+  cfg,err:=s.Config();if err!=nil||!strings.EqualFold(cfg.BinaryPathName,windows.ComposeCommandLine([]string{exe,"service"})){return 15}
+  q,err:=s.Query();if err!=nil{return 14}
+  if cmd=="stop"{
+   if q.State!=svc.Stopped&&q.State!=svc.StopPending{if _,e=s.Control(svc.Stop);e!=nil{return 16}}
+   for i:=0;i<150;i++{q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if s.Delete()!=nil{return 16};return 0};time.Sleep(100*time.Millisecond)}
+   return 16
+  }
+  if q.State!=svc.Stopped{
+   if cmd!="status"{return 17}
+   if q.State==svc.Running{return 2};return 3
+  }
+ }
+ if cmd=="stop"{return 0}
+ if cmd=="status"{if _,e=os.Stat(profile);e==nil{return 1};return 0}
+ if cmd=="forget"{if s!=nil&&s.Delete()!=nil{return 16};if e=os.Remove(profile);e!=nil&&!os.IsNotExist(e){return 18};return 0}
+ if cmd=="import"{
+  input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+1));if err!=nil{return 20};defer clear(input)
+  text,err:=parse(string(input));if err==unsupported{return 21};if err!=nil{return 20}
+  if prepare()!=nil||save(text)!=nil{return 18};return 1
+ }
+ if cmd!="start"{return 10}
+ if prepare()!=nil{return 18}
+ c,err:=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}
+ path,err:=os.Executable();if err!=nil{return 18}
+ data,err:=os.ReadFile(path);if err!=nil{return 18}
+ for dst,blob:=range map[string][]byte{exe:data,filepath.Join(root,"wintun.dll"):driver}{
+  old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
+ }
+ if s==nil{
+  s,e=m.CreateService(n,exe,mgr.Config{DisplayName:"VelaRoute · AmneziaWG",StartType:mgr.StartManual},"service")
+  if e!=nil{return 14};defer s.Close()
+ }
+ if s.Start()!=nil{return 22}
+ for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running{return 2};if q.State==svc.Stopped{return 22}}
+ return 3
+}
