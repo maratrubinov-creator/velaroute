@@ -35,4 +35,24 @@ jobs:
           go build -mod=readonly -trimpath -ldflags="-s -w" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
           Pop-Location
+          cargo build --locked --release --manifest-path windows/awg/Cargo.toml
+          if ($LASTEXITCODE) {exit 1}
+          Copy-Item windows/awg/target/release/velaroute-awg.exe dist/VelaRoute.exe
+          Copy-Item windows/awg/README.md dist/
           python windows/awg/smoke.py
+          if ($LASTEXITCODE) {exit 1}
+          $p = Start-Process ./dist/VelaRoute.exe -PassThru
+          try {
+            Start-Sleep 3
+            $p.Refresh()
+            if (!$p.MainWindowHandle -or $p.HasExited) {throw 'No Win32 window'}
+            $p.CloseMainWindow()
+            if (!$p.WaitForExit(8000)) {throw 'Close failed'}
+          } finally { if (!$p.HasExited) { $p.Kill() } }
+          Get-ChildItem dist -File | ForEach-Object { (Get-FileHash $_.FullName).Hash + '  ' + $_.Name } | Set-Content SHA256SUMS -Encoding ascii
+          Move-Item SHA256SUMS dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VelaRoute-AWG-Windows-x64
+          path: dist/
+          if-no-files-found: error
