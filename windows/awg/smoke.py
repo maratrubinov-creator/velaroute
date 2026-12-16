@@ -4,7 +4,7 @@ def run(action, expected, data=b''):
     if p.returncode!=expected: raise AssertionError((action,p.returncode,expected))
 import socket
 peer=subprocess.Popen([os.path.abspath('peer.exe')],stdout=subprocess.PIPE)
-priv,pub=peer.stdout.readline().decode().strip().split()
+port,priv,pub=peer.stdout.readline().decode().strip().split()
 profile=f'''[Interface]
 PrivateKey = {priv}
 Address = 192.0.2.3/32
@@ -20,7 +20,7 @@ H4 = 32345
 [Peer]
 PublicKey = {pub}
 AllowedIPs = 192.0.2.4/32
-Endpoint = {socket.gethostbyname(socket.gethostname())}:51855
+Endpoint = {socket.gethostbyname(socket.gethostname())}:{port}
 '''.encode()
 run('status',0)
 try:

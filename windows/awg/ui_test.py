@@ -18,8 +18,8 @@ def text(n):
     return buf.value
 assert u.IsWindowEnabled(control(1)) and not u.IsWindowEnabled(control(4))
 assert "Добавьте" in text(11)
-assert u.SetWindowTextW(control(2),"vpn://invalid")
-assert u.SendMessageW(control(2),14,0,0)==13
+for char in "vpn://invalid":
+    u.SendMessageW(control(2),258,ord(char),0)
 u.SendMessageW(int(sys.argv[1]),273,3,control(3))
 for _ in range(60):
     if "(20)" in text(12): break

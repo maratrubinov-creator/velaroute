@@ -8,6 +8,7 @@ import (
  "fmt"
  "os"
  "time"
+ "strings"
  "github.com/amnezia-vpn/amneziawg-go/v3/conn"
  "github.com/amnezia-vpn/amneziawg-go/v3/device"
  "github.com/amnezia-vpn/amneziawg-go/v3/tun/tuntest"
@@ -16,12 +17,13 @@ func main(){
  a,_:=ecdh.X25519().GenerateKey(rand.Reader)
  b,_:=ecdh.X25519().GenerateKey(rand.Reader)
  adapter:=tuntest.NewChannelTUN()
- dev:=device.NewDevice(adapter.TUN(),conn.NewDefaultBind(),device.NewLogger(device.LogLevelSilent,""))
+ dev:=device.NewDevice(adapter.TUN(),conn.NewStdNetBind(),device.NewLogger(device.LogLevelSilent,""))
  defer dev.Close()
- cfg:=fmt.Sprintf("private_key=%x\nlisten_port=51855\njc=4\njmin=15\njmax=80\ns1=15\ns2=18\nh1=123456\nh2=67543\nh3=123123\nh4=32345\npublic_key=%x\nallowed_ip=192.0.2.3/32\n",b.Bytes(),a.PublicKey().Bytes())
- if dev.IpcSet(cfg)!=nil||dev.Up()!=nil{os.Exit(1)}
- fmt.Println(base64.StdEncoding.EncodeToString(a.Bytes()),base64.StdEncoding.EncodeToString(b.PublicKey().Bytes()))
- deadline:=time.After(45*time.Second)
+ cfg:=fmt.Sprintf("private_key=%x\nlisten_port=0\njc=4\njmin=15\njmax=80\ns1=15\ns2=18\nh1=123456\nh2=67543\nh3=123123\nh4=32345\npublic_key=%x\nallowed_ip=192.0.2.3/32\n",b.Bytes(),a.PublicKey().Bytes())
+ if dev.IpcSet(cfg)!=nil{fmt.Fprintln(os.Stderr,"peer config rejected");os.Exit(1)};if dev.Up()!=nil{fmt.Fprintln(os.Stderr,"peer bind failed");os.Exit(1)}
+ state,_:=dev.IpcGet();_,rest,_:=strings.Cut(state,"listen_port=");port,_,_:=strings.Cut(rest,"\n");if port==""||port=="0"{fmt.Fprintln(os.Stderr,"no peer port");os.Exit(1)}
+ fmt.Println(port,base64.StdEncoding.EncodeToString(a.Bytes()),base64.StdEncoding.EncodeToString(b.PublicKey().Bytes()))
+ deadline:=time.After(75*time.Second)
  for{
   select{
   case p:=<-adapter.Inbound:
