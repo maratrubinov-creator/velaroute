@@ -19,9 +19,11 @@ def text(n):
 assert u.IsWindowEnabled(control(1)) and not u.IsWindowEnabled(control(4))
 assert "Добавьте" in text(11)
 assert u.SetWindowTextW(control(2),"vpn://invalid")
-u.SendMessageW(control(3),245,0,0)
+assert u.SendMessageW(control(2),14,0,0)==13
+u.SendMessageW(int(sys.argv[1]),273,3,control(3))
 for _ in range(60):
     if "(20)" in text(12): break
     time.sleep(.1)
-assert "(20)" in text(12) and not text(2)
+print('UI result',ascii(text(11)),ascii(text(12)),u.SendMessageW(control(2),14,0,0))
+assert "(20)" in text(12) and not u.SendMessageW(control(2),14,0,0)
 print("Win32 import error and field clearing OK")

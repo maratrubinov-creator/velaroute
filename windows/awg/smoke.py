@@ -30,6 +30,7 @@ try:
     assert profile.splitlines()[1].split(b' = ')[1] not in path.read_bytes()
     try: run('start',2)
     except AssertionError:
+        subprocess.run(["powershell","-NoProfile","-Command","Get-NetAdapter | Where-Object InterfaceDescription -Match 'Wintun|WireGuard|Amnezia' | Select-Object Name,Status,InterfaceDescription; Get-NetIPAddress -IPAddress 192.0.2.3 -ErrorAction SilentlyContinue | Select-Object InterfaceAlias,AddressState"])
         # Only synthetic CI data. Report startup milestones, never configuration.
         log=path.parent/'log.bin'
         if log.exists():
@@ -42,7 +43,16 @@ try:
     run('forget',17)
     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
         sock.settimeout(2)
-        sock.bind(('192.0.2.3',0))
+        for _ in range(60):
+            try:
+                sock.bind(('192.0.2.3',0))
+                break
+            except OSError as e:
+                if e.winerror!=10049: raise
+                time.sleep(.25)
+        else:
+            run('status',2)
+            raise AssertionError('No Wintun IPv4 address after 15s')
         for _ in range(5):
             sock.sendto(b'VelaRoute-echo',('192.0.2.4',45001))
             try:
@@ -52,6 +62,10 @@ try:
         run('status',4)
         print('Encrypted AmneziaWG roundtrip OK')
 finally:
+    if (path.parent/'log.bin').exists():
+        data=(path.parent/'log.bin').read_bytes()
+        for word in [b'Setting device v4 addresses',b'Startup complete',b'Shutting down',b'handshake initiation',b'handshake response',b'Invalid handshake',b'Failed to send',b'No route']:
+            if word in data: print('Milestone',word)
     peer.kill()
     peer.wait()
     run('stop',0)

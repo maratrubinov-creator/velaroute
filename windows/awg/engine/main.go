@@ -1,6 +1,7 @@
 package main
 import (
  "bufio"
+ "net"
  "strconv"
  _ "embed"
  "bytes"
@@ -75,7 +76,7 @@ func run(cmd string)int{
   }
   if q.State!=svc.Stopped{
    if cmd!="status"{return 17}
-   if q.State==svc.Running{if recent(){return 4};return 2};return 3
+   if q.State==svc.Running{c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
  if cmd=="stop"{return 0}
@@ -99,7 +100,7 @@ func run(cmd string)int{
   if e!=nil{return 14};defer s.Close()
  }
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
- for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running{return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
+ for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
 }
 // Read only the handshake timestamp; never pass UAPI data to the UI or logs.
@@ -120,4 +121,15 @@ func recent()bool{
   done<-false
  }()
  select{case ok:=<-done:return ok;case <-time.After(750*time.Millisecond):return false}
+}
+
+func ready(c *conf.Config)bool{
+ iface,e:=net.InterfaceByName(name);if e!=nil{return false}
+ addrs,e:=iface.Addrs();if e!=nil{return false}
+ for _,want:=range c.Interface.Addresses{
+  found:=false
+  for _,actual:=range addrs{ip,_,_:=net.ParseCIDR(actual.String());if want.IP.Equal(ip){found=true;break}}
+  if !found{return false}
+ }
+ return true
 }
