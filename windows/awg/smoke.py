@@ -20,7 +20,7 @@ H4 = 32345
 [Peer]
 PublicKey = {pub}
 AllowedIPs = 192.0.2.4/32
-Endpoint = 127.0.0.1:51855
+Endpoint = {socket.gethostbyname(socket.gethostname())}:51855
 '''.encode()
 run('status',0)
 try:

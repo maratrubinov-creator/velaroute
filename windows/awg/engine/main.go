@@ -95,7 +95,7 @@ func run(cmd string)int{
   old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
  }
  if s==nil{
-  s,e=m.CreateService(n,exe,mgr.Config{DisplayName:"VelaRoute · AmneziaWG",StartType:mgr.StartManual},"service")
+  s,e=m.CreateService(n,exe,mgr.Config{DisplayName:"VelaRoute · AmneziaWG",StartType:mgr.StartManual,SidType:windows.SERVICE_SID_TYPE_UNRESTRICTED,Dependencies:[]string{"Nsi","BFE"}},"service")
   if e!=nil{return 14};defer s.Close()
  }
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}

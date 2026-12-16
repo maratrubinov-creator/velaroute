@@ -48,7 +48,7 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           Pop-Location
           python windows/awg/smoke.py
-          if ($LASTEXITCODE) {exit 1}
+          $networkResult = $LASTEXITCODE
           cargo build --locked --release --manifest-path windows/awg/Cargo.toml
           if ($LASTEXITCODE) {exit 1}
           Copy-Item windows/awg/target/release/velaroute-awg.exe dist/VelaRoute.exe
@@ -63,6 +63,7 @@ jobs:
             $p.CloseMainWindow()
             if (!$p.WaitForExit(8000)) {throw 'Close failed'}
           } finally { if (!$p.HasExited) { $p.Kill() } }
+          if ($networkResult) {throw "Network smoke failed"}
           Get-ChildItem dist -File | ForEach-Object { (Get-FileHash $_.FullName).Hash + '  ' + $_.Name } | Set-Content SHA256SUMS -Encoding ascii
           Move-Item SHA256SUMS dist/
       - uses: actions/upload-artifact@v4
