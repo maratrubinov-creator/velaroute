@@ -76,6 +76,12 @@ def rows(action):
 local=profile.replace(profile.split(b'Endpoint = ')[1],b'127.0.0.1:51855\n')
 run('import',1,local)
 first=rows('list')[0][0]
+for _ in range(3):
+    run('start',2)
+    run('stop',0)
+print("Three rapid start-stop cycles OK")
+run('link',26,b'\nhttp://example.com/blocked')
+assert rows('list')[0][0]==first
 run('add',1,'Тест 2\n'.encode()+local)
 pair=rows('ping')
 assert len(pair)==2 and pair[0][1]=='Тест 2' and all(v[2].endswith(' мс') for v in pair)

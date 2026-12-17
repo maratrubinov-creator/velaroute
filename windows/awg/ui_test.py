@@ -31,7 +31,7 @@ print("Win32 import error and field clearing OK")
 import subprocess,base64,json,os,zlib,struct
 h=int(sys.argv[1])
 def wait(predicate):
-    for _ in range(100):
+    for _ in range(350):
         if predicate(): return
         time.sleep(.1)
     raise AssertionError('Window did not reach expected state')
@@ -51,6 +51,14 @@ for i,title in enumerate(["Москва","Стокгольм","Нидерлан�
     typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
     command(3)
     wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
+assert not u.GetDlgItem(h,5)
+for _ in range(2):
+    wait(lambda:text(4)=="Подключить" and u.IsWindowEnabled(control(4)))
+    command(4)
+    wait(lambda:text(4)=="Отключить" and u.IsWindowEnabled(control(4)))
+    command(4)
+    wait(lambda:text(4)=="Подключить" and u.IsWindowEnabled(control(4)))
+print("Win32 one-button reconnect OK")
 command(7)
 wait(lambda:u.IsWindowEnabled(control(7)) and text(7)=="Пинг всех")
 def first():

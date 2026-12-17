@@ -42,7 +42,7 @@ pub unsafe fn paint(h:HWND){
  txt(dc,area(420,94,330,24),"Состояние туннеля",3,MUTED,0);
  txt(dc,area(420,279,326,32),"Добавить профиль",2,INK,0);
  txt(dc,area(420,317,320,22),"Название  ·  необязательно",3,MUTED,0);
- txt(dc,area(420,388,320,24),"Ключ AmneziaVPN  ·  vpn://",3,MUTED,0);
+ txt(dc,area(420,388,320,24),"Ссылка HTTPS или ключ AmneziaWG",3,MUTED,0);
  for y in [343,415]{rect(dc,area(420,y,328,36),WHITE,LINE,10)}
  EndPaint(h,&ps);
 }
@@ -76,7 +76,7 @@ pub unsafe fn draw(i:&Item){
   let enabled=IsWindowEnabled(i.hwnd)!=0;
   let primary=i.id==4&&enabled;
   let pressed=i.state&1!=0;
-  let bg=if !enabled{rgb(0xf0f2f5)}else if primary{if pressed{rgb(0x005398)}else{BLUE}}else if pressed{rgb(0xe3effc)}else{WHITE};
+  let bg=if !enabled{rgb(0xf0f2f5)}else if primary{if pressed{rgb(0x005398)}else if STATE.get()>=2{rgb(0x99401d)}else{BLUE}}else if pressed{rgb(0xe3effc)}else{WHITE};
   let fg=if !enabled{rgb(0x7d8b99)}else if primary{WHITE}else if i.id==6{rgb(0xb12c33)}else{INK};
   let mut title=[0u16;96];let n=GetWindowTextW(i.hwnd,title.as_mut_ptr(),96);
   FillRect(dc,&r,GetStockObject(WHITE_BRUSH));
@@ -98,11 +98,10 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){
  (9,"LISTBOX","",34,168,340,288,WS_TABSTOP|WS_VSCROLL|0x151,0),
  (7,"BUTTON","Пинг всех",245,94,118,36,btn,0),
  (6,"BUTTON","Удалить выбранный",44,484,320,40,btn,0),
- (4,"BUTTON","Подключить",420,193,158,40,btn,0),
- (5,"BUTTON","Отключить",590,193,158,40,btn,0),
+ (4,"BUTTON","Подключить",420,193,328,40,btn,0),
  (8,"EDIT","",429,350,310,24,WS_TABSTOP|0x80,0),
  (2,"EDIT","",429,422,310,24,WS_TABSTOP|0xa0,0),
- (3,"BUTTON","Добавить ключ",420,484,158,40,btn,0),
+ (3,"BUTTON","По ссылке",420,484,158,40,btn,0),
  (1,"BUTTON","Файл .conf",590,484,158,40,btn,0)]{
  let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_CHILD|style|if id==9{0}else{WS_VISIBLE},x,y,width,height,h,id as usize as _,instance,null());
  SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);

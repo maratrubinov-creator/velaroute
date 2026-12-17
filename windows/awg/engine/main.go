@@ -71,12 +71,23 @@ func run(cmd string)int{
  s,e:=m.OpenService(n)
  if e!=nil&&!errors.Is(e,windows.ERROR_SERVICE_DOES_NOT_EXIST){return 14}
  if s!=nil{
-  defer s.Close()
+  defer func(){if s!=nil{s.Close()}}()
   cfg,err:=s.Config();if err!=nil||!strings.EqualFold(cfg.BinaryPathName,windows.ComposeCommandLine([]string{exe,"service"})){return 15}
   q,err:=s.Query();if err!=nil{return 14}
   if cmd=="stop"{
+   var process windows.Handle
+   if q.ProcessId!=0{process,_=windows.OpenProcess(windows.SYNCHRONIZE,false,q.ProcessId);if process!=0{defer windows.CloseHandle(process)}}
    if q.State!=svc.Stopped&&q.State!=svc.StopPending{if _,e=s.Control(svc.Stop);e!=nil{return 16}}
-   for i:=0;i<150;i++{q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if s.Delete()!=nil{return 16};return 0};time.Sleep(100*time.Millisecond)}
+   for i:=0;i<150;i++{q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if process!=0{if result,err:=windows.WaitForSingleObject(process,5000);err!=nil||result!=0{return 16}}
+    if s.Delete()!=nil{return 16}
+    s.Close();s=nil
+    for j:=0;j<50;j++{
+     old,err:=m.OpenService(n)
+     if err==nil{old.Close()}
+     if errors.Is(err,windows.ERROR_SERVICE_DOES_NOT_EXIST)&&adapterGone(){return 0}
+     time.Sleep(100*time.Millisecond)
+    }
+    return 16};time.Sleep(100*time.Millisecond)}
    return 16
   }
   if q.State!=svc.Stopped{
@@ -88,12 +99,17 @@ func run(cmd string)int{
  if cmd=="status"{if _,e=os.Stat(profile);e==nil{return 1};return 0}
  if cmd=="forget"{if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
  if cmd=="select"{return choose(false)}
- if cmd=="import"||cmd=="add"{
+ if cmd=="import"||cmd=="add"||cmd=="link"{
   input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+257));if err!=nil{return 20};defer clear(input)
   raw:=string(input);title:=""
-  if cmd=="add"{
+  if cmd=="add"||cmd=="link"{
    title,raw,_=strings.Cut(raw,"\n");title=strings.Join(strings.Fields(title)," ")
    if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
+  }
+  if cmd=="link"{
+   var code int
+   raw,code=fromLink(raw,nil)
+   if code!=0{return code}
   }
   text,err:=parse(raw);if err==unsupported{return 21};if err!=nil{return 20}
   if title!=""{text="# VelaRoute: "+title+"\n"+text}
@@ -111,6 +127,22 @@ func run(cmd string)int{
   s,e=m.CreateService(n,exe,mgr.Config{DisplayName:"VelaRoute · AmneziaWG",StartType:mgr.StartManual,SidType:windows.SERVICE_SID_TYPE_UNRESTRICTED,Dependencies:[]string{"Nsi","BFE"}},"service")
   if e!=nil{return 14};defer s.Close()
  }
+ for attempt:=0;attempt<2;attempt++{
+  code:=launch(s,c)
+  if code!=33||attempt==1{return code}
+  // Only retry a stopped service after Wintun creation failed.
+  time.Sleep(800*time.Millisecond)
+  if !adapterGone(){return code}
+ }
+ return 33
+}
+func adapterGone()bool{
+ adapters,err:=net.Interfaces()
+ if err!=nil{return false}
+ for _,a:=range adapters{if a.Name==name{return false}}
+ return true
+}
+func launch(s *mgr.Service,c *conf.Config)int{
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
  for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
