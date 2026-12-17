@@ -1,7 +1,7 @@
 name: Windows AWG
 on:
   push:
-    branches: [feature/windows-awg-tun, fix/windows-endpoint-routing, feature/windows-themes]
+    branches: [feature/windows-awg-tun, fix/windows-endpoint-routing, feature/windows-themes, release/windows-0.6.3-awg.1]
   workflow_dispatch:
 permissions:
   contents: read
@@ -134,3 +134,56 @@ jobs:
             dark.png
             preview.png
             delete.png
+
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && github.ref_name == 'release/windows-0.6.3-awg.1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v0.6.3-awg.1
+          exe=VelaRoute-AWG-Setup-x64.exe
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = v0.6.2-awg.1
+          gh run download "$GITHUB_RUN_ID" -n VelaRoute-AWG-Setup-x64 -D setup
+          (cd setup && sha256sum -c SHA256SUMS)
+          cp "setup/$exe" .
+          id=$(gh api repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts --jq '.artifacts[]|select(.name=="VelaRoute-AWG-Windows-x64")|.id')
+          gh api repos/$GH_REPO/actions/artifacts/$id/zip > VelaRoute-AWG-Windows-x64.zip
+          unzip -q VelaRoute-AWG-Windows-x64.zip -d portable
+          (cd portable && sha256sum -c SHA256SUMS)
+          gh run download "$GITHUB_RUN_ID" -n AWG-UI -D ui
+          sha256sum "$exe" VelaRoute-AWG-Windows-x64.zip > SHA256SUMS
+          cat > notes.md <<'END'
+          ## Оформление
+          Кнопка «Тема» рядом с «Обновлениями» переключает системную, тёмную и светлую темы. В системном режиме окно следует настройкам приложений Windows. VelaRoute запоминает выбор для текущего пользователя.
+
+          ![Тёмная тема](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.6.3-awg.1/dark.png)
+          ![Светлая тема](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.6.3-awg.1/preview.png)
+
+          ## Обновление из приложения
+          Восстановлено имя установщика, которое ожидают предыдущие версии. Версии приложения, движка и установщика синхронизированы.
+
+          Отключите туннель и нажмите «Обновления». Для приватного репозитория требуется авторизованный GitHub CLI в Program Files. Для ручной установки запустите VelaRoute-AWG-Setup-x64.exe поверх прежней версии. Для портативного запуска распакуйте весь архив VelaRoute-AWG-Windows-x64.zip в отдельную папку.
+
+          ## Проверки и ограничения
+          Экспериментальная сборка Windows x64. В CI проверены переключение тем, сохранение выбора, распознавание версии, маршрутизация и установка поверх старой версии. Обновление на пользовательском ПК и доступ к реальной панели требуют проверки.
+
+          Сохранена маршрутизация из 0.6.2. TCP-сервисы на выбранном публичном IP VPN-сервера могут видеть ваш реальный IP.
+
+          [История изменений](https://github.com/maratrubinov-creator/velaroute/compare/v0.6.2-awg.1...v0.6.3-awg.1)
+          END
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title 'VelaRoute 0.6.3-awg.1 · Windows x64 — системная и тёмная темы' --notes-file notes.md "$exe" VelaRoute-AWG-Windows-x64.zip SHA256SUMS ui/dark.png ui/preview.png
+          gh api repos/$GH_REPO/releases/latest > latest.json
+          jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false and .prerelease==false' latest.json
+          asset=$(jq -er --arg name "$exe" --arg digest "sha256:$(sha256sum "$exe"|cut -d' ' -f1)" --argjson size "$(stat -c%s "$exe")" '.assets[]|select(.name==$name and .id>0 and .size==$size and .size<=67108864 and .digest==$digest)|.id' latest.json)
+          gh api -H 'Accept: application/octet-stream' repos/$GH_REPO/releases/assets/$asset > downloaded.exe
+          cmp "$exe" downloaded.exe
+          gh release download "$tag" -D verify
+          (cd verify && sha256sum -c SHA256SUMS)
