@@ -30,6 +30,10 @@ jobs:
             tag=$(jq -r .tag <<< "$row")
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-awg\.[0-9]+$ ]]
             sha=$(jq -r .sha <<< "$row")
+            if [[ "$tag" != "$latest" ]]; then
+              test "$(gh api "$api/commits/$tag" --jq .sha)" = "$sha"
+              continue
+            fi
             run=$(jq -r .run <<< "$row")
             source=$(jq -r .sourceBranch <<< "$row")
             test "$(gh api "$api/commits/$source" --jq .sha)" = "$sha"
@@ -47,6 +51,14 @@ jobs:
             fetch VelaRoute-AWG-Windows-x64 zip "$tag/$package"
             unzip -tq "$tag/$package" VelaRoute.exe VelaEngine.exe LICENSE
             assets=("$package")
+            exe=VelaRoute-AWG-Setup-x64.exe
+            fetch VelaRoute-AWG-Setup-x64 setup installer.zip
+            unzip -p installer.zip "$exe" > "$tag/$exe"
+            unzip -p installer.zip SHA256SUMS | tr -d '\r' > installer.sha256
+            expected=$(jq -er .exe <<< "$row")
+            [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+            (cd "$tag"; echo "$expected  $exe" | sha256sum -c -; sha256sum -c ../installer.sha256)
+            assets+=("$exe")
             if jq -e .preview <<< "$row" >/dev/null; then
               fetch AWG-UI preview preview.zip
               unzip -p preview.zip preview.png > "$tag/VelaRoute-AWG.png"
@@ -66,6 +78,7 @@ jobs:
             gh release download "$tag" --dir "$tag/check"
             cmp "$tag/SHA256SUMS" "$tag/check/SHA256SUMS"
             (cd "$tag/check"; sha256sum -c SHA256SUMS)
+            gh api "$api/releases/tags/$tag" | jq -e --arg exe "$exe" --arg digest "sha256:$expected" '.assets[]|select(.name==$exe and .digest==$digest)|.digest'
             echo "Verified $tag"
           done < <(jq -c '.[]' "$file")
           gh release list --json tagName,isLatest,isPrerelease

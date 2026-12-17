@@ -25,5 +25,16 @@
     "preview": "sha256:402d5bd1c5d26848dc1514828407ae703a995c3144e612c2f69ebaee409fcd99",
     "title": "VelaRoute AWG 0.3.0-awg.1 · Повторное подключение и импорт по ссылке",
     "sourceBranch": "feature/windows-awg-tun"
+  },
+  {
+    "tag": "v0.4.0-awg.1",
+    "run": 50115096449,
+    "sha": "b8965e364583272c830c19b8e917e9b5e453df11",
+    "zip": "sha256:8f11c1137283f76bd445c6790bb413cccd0d2b9efda2c755de7a6f0ee5803d9a",
+    "preview": "sha256:ad0582ba7c4745eca30da36e75f53ca8a9712f4acce4b8c21a89293fd70d95f4",
+    "setup": "sha256:3720c49dea2754da21b5a96958004ee34deb7a3c5235bfdad25237aeb0ef55c4",
+    "exe": "6e7eb0880854dffd0924c39651dbba9c909471df40758d8380421da4d4ec7f2e",
+    "title": "VelaRoute AWG 0.4.0-awg.1 · Установка и обновление Windows x64",
+    "sourceBranch": "release/v0.4.0-awg.1"
   }
 ]
