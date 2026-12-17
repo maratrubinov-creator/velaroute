@@ -1,17 +1,17 @@
 # VelaRoute
 
-Нативный VPN-клиент. Сейчас основное направление разработки — **AmneziaWG для Windows x64**. Прототипы VLESS для Windows и Android доступны отдельно.
+Нативный VPN-клиент. Сейчас основное направление разработки — **AmneziaWG и Hysteria 2 для Windows x64**. Прототипы VLESS для Windows и Android доступны отдельно.
 
 ## VelaRoute AWG · Windows x64
 
-**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.5.0-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.5.0-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.5.0-awg.1/SHA256SUMS) · [Описание v0.5.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.5.0-awg.1) · [Проверки](https://github.com/maratrubinov-creator/velaroute/actions/runs/50126534348)
+**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.6.0-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.6.0-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.6.0-awg.1/SHA256SUMS) · [Описание v0.6.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.6.0-awg.1) · [Проверки](https://github.com/maratrubinov-creator/velaroute/actions/runs/50132769259)
 
 > [!WARNING]
 > Тестовая сборка. Установщик без цифровой подписи. Требуются права администратора. Шифрованный обмен проверен между тестовыми узлами. Внешний сервер, полный маршрут и отсутствие утечек DNS и IPv6 требуют проверки.
 
-![VelaRoute AWG на Windows с тремя тестовыми профилями](docs/screens/awg-windows.png)
+![Окно VelaRoute с тестовыми профилями](docs/screens/awg-windows.png)
 
-В окне показаны тестовые данные.
+Окно по умолчанию развёрнуто. Дважды щёлкните по заголовку, чтобы изменить размер. На снимке тестовые данные.
 
 ### Быстрый запуск
 
@@ -21,13 +21,15 @@
 
 **Обновление и удаление.** Отключите туннель и нажмите «Обновления». Для приватного репозитория нужен авторизованный GitHub CLI либо скачивание установщика через браузер. Удаление через «Установленные приложения» сохраняет профили.
 
+**Hysteria 2 (экспериментально).** Вставьте ссылку `hy2://` или `hysteria2://` и нажмите «Добавить». Поддерживаются TLS с проверкой сертификата, SNI, Salamander и один порт. Статус TUN означает запуск адаптера. Проверьте сайты отдельно. DNS на порту 53 отправляется через туннель к Cloudflare DoH. [Движок sing-box](https://github.com/SagerNet/sing-box/tree/73bfb99ebce7923c485435e4faf8571b412065a9).
+
 **Amnezia Premium.** Нажмите **Кабинет Amnezia Premium**, скачайте файл AmneziaWG для нужной локации и откройте его кнопкой **Файл**. [Инструкция Amnezia](https://docs.amnezia.org/ru/documentation/instructions/use-amneziawg-app/). Активация подписки и синхронизация стран в самом клиенте не поддерживаются.
 
 **Пинг всех** проверяет ICMP по текущим маршрутам Windows. Сервер может не отвечать на ICMP и при этом принимать VPN-соединения. Статус «Подключено» означает успешный обмен ключами за последние три минуты.
 
 Профили зашифрованы средствами Windows и доступны администраторам компьютера. После аварийного закрытия окна служба может продолжить работу. Откройте приложение снова и отключите туннель.
 
-[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.5.0-awg.1/windows/awg) · [Разработка в PR №4](https://github.com/maratrubinov-creator/velaroute/pull/4) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
+[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.6.0-awg.1/windows/awg) · [Разработка в PR №4](https://github.com/maratrubinov-creator/velaroute/pull/4) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
 
 ## Архив · VLESS RAW/TCP + REALITY
 
