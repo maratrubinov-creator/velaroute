@@ -14,3 +14,13 @@ func TestImport(t *testing.T){
  }
  for _,bad:=range []string{"vpn://xxx","vpn://e30","[Interface]",s+"PreUp = cmd",s+"\x00",s+s}{if _,e:=parse(bad);e==nil{t.Fatal("accepted invalid input")}}
 }
+func TestNativeAndPremium(t *testing.T){
+ key:=base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9},32))
+ s:="[Interface]\nPrivateKey = "+key+"\nAddress = 192.0.2.3/32\n# Sample - PC\n[Peer]\nPublicKey = "+key+"\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = example.org:443\n"
+ for _,input:=range []string{s,"vpn://"+base64.RawURLEncoding.EncodeToString([]byte(s)),"vpn://"+base64.StdEncoding.EncodeToString([]byte(s))}{
+  title:=""
+  if _,err:=parseNamed(input,&title);err!=nil||title!="Sample - PC"{t.Fatal("native import")}
+ }
+ if _,err:=parse("vpn://"+base64.RawURLEncoding.EncodeToString([]byte(s+"PostUp = bad")));err!=unsupported{t.Fatal("script")}
+ if _,err:=parse(`{"api_endpoint":"https://example.invalid"}`);err!=subscription{t.Fatal("subscription")}
+}

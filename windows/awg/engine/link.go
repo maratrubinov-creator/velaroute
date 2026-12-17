@@ -12,6 +12,7 @@ import (
 // Only explicit link input can trigger a download. Never follow links in a file.
 func fromLink(input string, transport http.RoundTripper) (string,int) {
  s:=strings.TrimSpace(input)
+ if native([]byte(s))||strings.HasPrefix(s,"{"){return s,0}
  switch {
  case strings.HasPrefix(s,"vpn://"):
   return s,0

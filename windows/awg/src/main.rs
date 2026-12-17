@@ -98,7 +98,7 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
 }
 unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{
  let mut buf=[0u16;32768];
- let mut d:OPENFILENAMEW=zeroed();let filter=wide("AmneziaWG (*.conf)\0*.conf\0Все файлы\0*.*\0");
+ let mut d:OPENFILENAMEW=zeroed();let filter=wide("AmneziaWG (*.conf, *.json)\0*.conf;*.json\0Все файлы\0*.*\0");
  d.lStructSize=size_of::<OPENFILENAMEW>() as u32;d.hwndOwner=h;d.lpstrFilter=filter.as_ptr();
  d.lpstrFile=buf.as_mut_ptr();d.nMaxFile=buf.len() as u32;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
  if GetOpenFileNameW(&mut d)==0{return None}
@@ -150,6 +150,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   26=>"Вставьте https://, vpn:// или amneziawg://.",
   27=>"Проверьте доступность ссылки и сертификат HTTPS.",
   28=>"Нужна прямая ссылка без перенаправления.",
+  30=>"Ключ подписки. Откройте «Кабинет Amnezia Premium» и скачайте файл AmneziaWG.",
   29=>"Файл по ссылке больше 1 МБ.",
   31=>"Не удалось открыть журнал службы.",
   32=>"Служба не смогла прочитать профиль.",
@@ -179,6 +180,31 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
  for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=4).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
  label(h,13,if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
 }
+// Preserve pasted line breaks in the single-line masked field.
+unsafe fn paste_profile(h:HWND){
+ use windows_sys::Win32::System::{DataExchange::*,Memory::*};
+ let input=GetDlgItem(h,2);
+ windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus(input);
+ if OpenClipboard(h)==0{label(h,12,"Буфер обмена занят. Повторите вставку.");return}
+ let mem=GetClipboardData(13);
+ let mut data=Vec::<u16>::new();
+ if !mem.is_null(){
+  let p=GlobalLock(mem) as *const u16;
+  if !p.is_null(){
+   let buf=std::slice::from_raw_parts(p,(GlobalSize(mem)/2).min(1048577));
+   if let Some(end)=buf.iter().position(|&x|x==0){data.extend_from_slice(&buf[..end])}
+   GlobalUnlock(mem);
+  }
+ }
+ CloseClipboard();
+ if data.is_empty(){label(h,12,"Скопируйте текст профиля или ключ до 1 МБ.");return}
+ for x in &mut data{if *x==10||*x==13{*x=0x2028}}
+ data.push(0);
+ SetWindowTextW(input,data.as_ptr());
+ data.fill(0);
+ SendMessageW(input,0xCD,0,0);
+ label(h,12,if STATE.get()>=2{"Для добавления отключите туннель."}else{""});
+}
 unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  match m{
  WM_PAINT=>fluent::paint(h),
@@ -199,12 +225,10 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
-  if id==17{
-   let input=GetDlgItem(h,2);
-   windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus(input);
-   SendMessageW(input,0xB1,0,-1);
-   SendMessageW(input,WM_PASTE,0,0);
-   label(h,12,if GetWindowTextLengthW(input)==0{"Скопируйте ключ или ссылку и повторите вставку."}else{""});
+  if id==17{paste_profile(h);return 0}
+  if id==18{
+   let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://cp.amnezia.org/").as_ptr(),null(),null(),SW_SHOW);
+   label(h,12,if ret as usize<=32{"Не удалось открыть кабинет Amnezia."}else{"В кабинете скачайте файл AmneziaWG для нужной страны и откройте его через «Файл»."});
    return 0
   }
   if BUSY.get(){
@@ -221,6 +245,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
      let input=GetDlgItem(h,2);let n=GetWindowTextLengthW(input);
      if n==0{label(h,12,"Вставьте ссылку или ключ в поле.");return 0}
      let mut b=vec![0u16;n as usize+1];GetWindowTextW(input,b.as_mut_ptr(),n+1);
+     for x in &mut b{if *x==0x2028{*x=10}}
      let v=String::from_utf16_lossy(&b[..n as usize]).into_bytes();b.fill(0);(String::new(),v)
     };
     let mut payload=name.into_bytes();
@@ -258,7 +283,7 @@ fn main(){unsafe{
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
   if modal.is_null()&&msg.hwnd==GetDlgItem(h,2)&&msg.message==WM_KEYDOWN{
    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
-   if (msg.wParam==86&&GetKeyState(17)<0)||(msg.wParam==45&&GetKeyState(16)<0){SendMessageW(msg.hwnd,WM_PASTE,0,0);continue}
+   if (msg.wParam==86&&GetKeyState(17)<0)||(msg.wParam==45&&GetKeyState(16)<0){paste_profile(h);continue}
   }
   if !(if modal.is_null(){IsDialogMessageW(h,&msg)!=0}else{fluent::dialog_key(modal,&msg)}){TranslateMessage(&msg);DispatchMessageW(&msg);}}
  for f in fluent::FONTS.get(){DeleteObject(f);}

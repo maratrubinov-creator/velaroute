@@ -125,7 +125,7 @@ func run(cmd string)int{
    if code!=0{return code}
   }
   if title==""{title=keyTitle(strings.TrimSpace(raw))}
-  text,err:=parseNamed(raw,&title);if err==unsupported{return 21};if err!=nil{return 20}
+  text,err:=parseNamed(raw,&title);if err==subscription{return 30};if err==unsupported{return 21};if err!=nil{return 20}
   if title!=""{text="# VelaRoute: "+title+"\n"+text}
   if prepare()!=nil||preserve()!=nil||save(text)!=nil{return 18};return 1
  }

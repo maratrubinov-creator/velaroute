@@ -4,7 +4,7 @@ def run(action, expected, data=b''):
     if p.returncode!=expected: raise AssertionError((action,p.returncode,expected))
 import socket
 peer=subprocess.Popen([os.path.abspath('peer.exe')],stdout=subprocess.PIPE)
-port,priv,pub=peer.stdout.readline().decode().strip().split()
+port,priv,pub,protection=peer.stdout.readline().decode().strip().split()
 profile=f'''[Interface]
 PrivateKey = {priv}
 Address = 192.0.2.3/32
@@ -13,6 +13,18 @@ Jmin = 15
 Jmax = 80
 S1 = 15
 S2 = 18
+S3 = 53
+S4 = 24
+I1 = <r 119>
+HeaderProtectionKey = {protection}
+ContentPaddingAddition = 24-37
+RekeyAfterTime = 107-134
+RekeyTimeout = 5-6
+RejectAfterTime = 173-211
+KeepaliveTimeout = 9-12
+MaxHandshakeAttempts = 19-25
+RandomTrailers = on
+DisableCookies = on
 H1 = 123456
 H2 = 67543
 H3 = 123123
@@ -25,7 +37,7 @@ Endpoint = {socket.gethostbyname(socket.gethostname())}:{port}
 run('status',0)
 try:
     run('import',20,b'invalid')
-    run('import',1,profile)
+    run('link',1,b'\nvpn://'+base64.urlsafe_b64encode(profile).rstrip(b'='))
     path=pathlib.Path(os.environ['ProgramFiles'])/'VelaRouteAWG'/'VelaRouteAWG.conf.dpapi'
     assert profile.splitlines()[1].split(b' = ')[1] not in path.read_bytes()
     try: run('start',2)

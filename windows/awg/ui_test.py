@@ -65,7 +65,10 @@ for i,title in enumerate(["Москва","Стокгольм","Нидерлан�
     key=lambda:base64.b64encode(os.urandom(32)).decode()
     profile=f"[Interface]\nPrivateKey = {key()}\nAddress = 192.0.2.3/32\n[Peer]\nPublicKey = {key()}\nAllowedIPs = 192.0.2.4/32\nEndpoint = 127.0.0.1:{45101+i}\n"
     export={"userName":title,"containers":[{"container":"amnezia-awg","awg":{"last_config":{"config":profile}}}]}
-    paste("vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode(),i!=1)
+    native=profile.replace('[Peer]','# '+title+'\n[Peer]')
+    if i==0: paste(native.replace('\n','\r\n'),True)
+    elif i==1: paste('vpn://'+base64.urlsafe_b64encode(native.encode()).decode(),False)
+    else: paste("vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode(),True)
     print('Adding profile',i+1)
     command(3)
     wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
