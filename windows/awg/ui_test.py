@@ -94,6 +94,7 @@ def capture(h,path):
         return struct.pack('>I',len(b))+tag+b+struct.pack('>I',zlib.crc32(tag+b))
     pixels=bytearray(width*height*3)
     for i in range(3):pixels[i::3]=raw[2-i::4]
+    assert len(set(pixels)) > 10, 'Blank window capture: '+path
     scan=b''.join(b'\0'+pixels[y*width*3:(y+1)*width*3] for y in range(height))
     open(path,'wb').write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(scan))+chunk(b'IEND',b''))
     
@@ -111,6 +112,9 @@ def unchanged():
     assert count()==3 and first()==saved
 saved=first()
 d=show_dialog()
+wait(lambda:u.IsWindowVisible(d))
+u.UpdateWindow(d)
+time.sleep(0.5)
 capture(d,'delete.png')
 u.SendMessageW(d,273,40,u.GetDlgItem(d,40))
 unchanged()
