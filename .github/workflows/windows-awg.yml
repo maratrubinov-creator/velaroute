@@ -79,6 +79,16 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           ./windows/awg/setup_test.ps1
           $file=Get-Item setup/VelaRoute-AWG-Setup-x64.exe
+          Add-Type -AssemblyName System.Drawing
+          foreach ($item in (Get-Item dist/VelaRoute.exe), $file) {
+            $icon=[System.Drawing.Icon]::ExtractAssociatedIcon($item.FullName)
+            if (!$icon) {throw "Missing icon on $item"}
+            $bitmap=$icon.ToBitmap()
+            $center=$bitmap.GetPixel([int]($bitmap.Width/2),[int]($bitmap.Height*0.68))
+            if ($center.R -lt 190 -or $center.G -lt 190 -or $center.B -lt 190) {throw "Missing white V on $item"}
+            $bitmap.Dispose()
+            $icon.Dispose()
+          }
           (Get-FileHash $file.FullName).Hash + '  ' + $file.Name | Set-Content setup/SHA256SUMS -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4

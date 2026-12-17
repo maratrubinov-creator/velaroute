@@ -31,8 +31,8 @@ unsafe fn txt(dc:HDC,mut r:RECT,s:&str,f:usize,color:u32,align:u32){
 fn area(x:i32,y:i32,w:i32,h:i32)->RECT{RECT{left:x,top:y,right:x+w,bottom:y+h}}
 pub unsafe fn paint(h:HWND){
  let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
- rect(dc,area(24,18,42,42),BLUE,BLUE,18);
- txt(dc,area(24,17,42,42),"V",1,WHITE,DT_CENTER);
+ let icon=LoadImageW(GetModuleHandleW(null()),1usize as _,IMAGE_ICON,48,48,LR_SHARED);
+ DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
  txt(dc,area(78,15,320,46),"VelaRoute",1,INK,0);
  txt(dc,area(264,18,302,42),"AmneziaWG   ·   0.4.1-awg.1",0,MUTED,DT_RIGHT);
  for r in [area(24,80,360,464),area(400,80,368,172),area(400,266,368,278)]{rect(dc,r,WHITE,LINE,22)}
@@ -174,6 +174,7 @@ pub unsafe fn confirm_delete(owner:HWND){
  let class=wide("VelaRouteDeleteProfile");
  let mut wc:WNDCLASSW=zeroed();
  wc.lpfnWndProc=Some(delete_proc);wc.lpszClassName=class.as_ptr();wc.hInstance=instance;
+ wc.hIcon=LoadIconW(instance,1usize as _);
  wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);
  wc.hbrBackground=GetSysColorBrush(COLOR_BTNFACE);
  RegisterClassW(&wc);

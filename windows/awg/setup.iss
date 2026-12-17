@@ -3,6 +3,7 @@
 #define AppVer "0.4.1"
 #endif
 [Setup]
+SetupIconFile=velaroute.ico
 AppId=VelaRoute.AWG.x64
 AppName={#Product}
 AppVersion={#AppVer}

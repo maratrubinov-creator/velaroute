@@ -241,6 +241,7 @@ fn main(){unsafe{
  let instance=GetModuleHandleW(null());
  let class=wide("VelaRouteAWGWindow");
  let mut wc:WNDCLASSW=zeroed();wc.lpfnWndProc=Some(proc);wc.hInstance=instance;wc.lpszClassName=class.as_ptr();
+ wc.hIcon=LoadIconW(instance,1usize as _);
  wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hbrBackground=CreateSolidBrush(fluent::BG);
  RegisterClassW(&wc);
  let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute  ·  AmneziaWG").as_ptr(),WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
