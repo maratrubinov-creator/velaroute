@@ -27,3 +27,61 @@ for _ in range(60):
 print('UI result',ascii(text(11)),ascii(text(12)),u.SendMessageW(control(2),14,0,0))
 assert "(20)" in text(12) and not u.SendMessageW(control(2),14,0,0)
 print("Win32 import error and field clearing OK")
+
+import subprocess,base64,json,os,zlib,struct
+h=int(sys.argv[1])
+def wait(predicate):
+    for _ in range(100):
+        if predicate(): return
+        time.sleep(.1)
+    raise AssertionError('Window did not reach expected state')
+def command(n):
+    u.SendMessageW(h,273,n,control(n))
+def typechars(n,s):
+    for char in s:
+        u.SendMessageW(control(n),258,ord(char),0)
+def count():
+    return u.SendMessageW(control(9),395,0,0)
+wait(lambda:u.IsWindowEnabled(control(3)))
+for i,title in enumerate(["Москва","Стокгольм","Нидерланды"]):
+    key=lambda:base64.b64encode(os.urandom(32)).decode()
+    profile=f"[Interface]\nPrivateKey = {key()}\nAddress = 192.0.2.3/32\n[Peer]\nPublicKey = {key()}\nAllowedIPs = 192.0.2.4/32\nEndpoint = 127.0.0.1:{45101+i}\n"
+    export={"containers":[{"container":"amnezia-awg","awg":{"last_config":{"config":profile}}}]}
+    typechars(8,title)
+    typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
+    command(3)
+    wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
+command(7)
+wait(lambda:u.IsWindowEnabled(control(7)) and text(7)=="Пинг всех")
+def first():
+    return subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines()[0].split('\t')[1]
+assert first()=="Нидерланды"
+u.SendMessageW(control(9),390,1,0)
+u.SendMessageW(h,273,65536+9,control(9))
+wait(lambda:"Отключено" in text(11) and u.SendMessageW(control(9),392,0,0)==0)
+assert first()!="Нидерланды"
+print('Profile UI and selection OK')
+time.sleep(.4)
+# Capture only the test window with synthetic profile names.
+g=c.WinDLL('gdi32')
+rect=w.RECT()
+u.GetClientRect(h,c.byref(rect))
+width,height=rect.right,rect.bottom
+u.GetDC.restype=g.CreateCompatibleDC.restype=g.CreateCompatibleBitmap.restype=g.SelectObject.restype=c.c_void_p
+dc=c.c_void_p(u.GetDC(h))
+mem=c.c_void_p(g.CreateCompatibleDC(dc))
+bmp=c.c_void_p(g.CreateCompatibleBitmap(dc,width,height))
+old=c.c_void_p(g.SelectObject(mem,bmp))
+u.PrintWindow(h,mem,3)
+g.SelectObject(mem,old)
+header=struct.pack('<IiiHHIIiiII',40,width,-height,1,32,0,0,0,0,0,0)
+buf=c.create_string_buffer(width*height*4)
+assert g.GetDIBits(mem,bmp,0,height,buf,header,0)
+raw=buf.raw
+def chunk(tag,b):
+    return struct.pack('>I',len(b))+tag+b+struct.pack('>I',zlib.crc32(tag+b))
+pixels=bytearray(width*height*3)
+for i in range(3):pixels[i::3]=raw[2-i::4]
+scan=b''.join(b'\0'+pixels[y*width*3:(y+1)*width*3] for y in range(height))
+open('preview.png','wb').write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(scan))+chunk(b'IEND',b''))
+

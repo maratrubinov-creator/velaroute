@@ -71,3 +71,8 @@ jobs:
           name: VelaRoute-AWG-Windows-x64
           path: dist/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AWG-UI
+          path: preview.png
+

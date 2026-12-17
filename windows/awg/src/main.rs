@@ -1,7 +1,10 @@
 #![windows_subsystem="windows"]
+mod fluent;
 use std::{cell::Cell,io::{Read,Write},mem::{size_of,zeroed},os::windows::{ffi::OsStringExt,process::CommandExt},process::{Command,Stdio},ptr::{null,null_mut}};
 use windows_sys::Win32::{Foundation::*,Graphics::Gdi::*,System::LibraryLoader::GetModuleHandleW,UI::{WindowsAndMessaging::*,Controls::Dialogs::*,Input::KeyboardAndMouse::EnableWindow}};
 thread_local!{
+ static ROWS:std::cell::RefCell<Vec<Row>>=const{std::cell::RefCell::new(Vec::new())};
+ static PING:Cell<bool>=const{Cell::new(false)};
  static BUSY:Cell<bool>=const{Cell::new(false)};
  static STATE:Cell<i32>=const{Cell::new(-1)};
  static EXIT:Cell<bool>=const{Cell::new(false)};
@@ -10,6 +13,61 @@ const DONE:u32=WM_APP+1;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
 unsafe fn label(h:HWND,id:i32,s:&str){SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}
 unsafe fn confirm(h:HWND,s:&str)->bool{MessageBoxW(h,wide(s).as_ptr(),wide("VelaRoute").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES}
+struct Row{id:String,title:String,ping:String}
+const LIST:u32=WM_APP+2;
+unsafe fn refresh(h:HWND,ping:bool){
+ if ping{
+  if PING.replace(true){return}
+  label(h,7,"Проверка…");EnableWindow(GetDlgItem(h,7),0);
+  ROWS.with(|rows|for r in rows.borrow_mut().iter_mut(){r.ping="…".into()});
+  InvalidateRect(GetDlgItem(h,9),null(),1);
+ }
+ let wnd=h as usize;
+ std::thread::spawn(move||{
+  let result=(||->Option<Vec<Row>>{
+   let path=std::env::current_exe().ok()?.with_file_name("VelaEngine.exe");
+   for _ in 0..15{
+    let out=Command::new(&path).arg(if ping{"ping"}else{"list"}).creation_flags(0x08000000).output().ok()?;
+    if out.status.code()==Some(13){std::thread::sleep(std::time::Duration::from_millis(100));continue}
+    if !out.status.success(){return None}
+    return String::from_utf8(out.stdout).ok()?.lines().map(|line|{
+     let mut cols=line.split('\t');
+     Some(Row{id:cols.next()?.into(),title:cols.next()?.into(),ping:cols.next()?.into()})
+    }).collect();
+   }
+   None
+  })();
+  let data=Box::into_raw(Box::new(result));
+  if PostMessageW(wnd as HWND,LIST,ping as usize,data as isize)==0{drop(Box::from_raw(data));}
+ });
+}
+unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){
+ let list=GetDlgItem(h,9);
+ if ping{PING.set(false);label(h,7,"Пинг всех");}
+ let Some(mut rows)=data else{
+  label(h,12,"Не удалось получить список профилей или пинг.");
+  EnableWindow(GetDlgItem(h,7),1);return
+ };
+ if ping{
+  ROWS.with(|old|for r in old.borrow_mut().iter_mut(){
+   r.ping=rows.iter().find(|x|x.id==r.id).map(|x|x.ping.clone()).unwrap_or("—".into());
+  });
+ }else{
+  ROWS.with(|old|{
+   let mut old=old.borrow_mut();
+   for r in &mut rows{r.ping=old.iter().find(|x|x.id==r.id).map(|x|x.ping.clone()).unwrap_or("—".into())}
+   *old=rows;
+  });
+  SendMessageW(list,LB_RESETCONTENT,0,0);
+  ROWS.with(|old|for r in old.borrow().iter(){SendMessageW(list,LB_ADDSTRING,0,wide(&r.title).as_ptr() as isize);});
+  SendMessageW(list,LB_SETCURSEL,0,0);
+ }
+ let empty=ROWS.with(|r|r.borrow().is_empty());
+ ShowWindow(list,if empty{SW_HIDE}else{SW_SHOW});
+ ShowWindow(GetDlgItem(h,15),if empty{SW_SHOW}else{SW_HIDE});
+ EnableWindow(GetDlgItem(h,7),(!empty&&!PING.get()) as i32);
+ InvalidateRect(list,null(),1);
+}
 fn engine(cmd:&str,data:&[u8])->std::io::Result<i32>{
  let exe=std::env::current_exe()?.with_file_name("VelaEngine.exe");
  let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
@@ -23,7 +81,7 @@ fn engine(cmd:&str,data:&[u8])->std::io::Result<i32>{
 unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
  if BUSY.replace(true){return}
  if cmd!="status"{
-  label(h,11,match cmd{"start"=>"Запуск туннеля…","stop"=>"Остановка службы…","import"=>"Проверка профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"start"=>"Запуск туннеля…","stop"=>"Остановка службы…","add"=>"Проверка профиля…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -54,6 +112,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   18=>"Ошибка доступа к защищённому хранилищу.",20=>"Некорректный профиль. Проверьте файл или ключ.",
   21=>"Нужен экспорт AmneziaWG для одного сервера без скриптов.",
   22=>"Ошибка запуска. Проверьте профиль и драйвер Wintun.",23=>"Служба не ответила за 40 секунд.",
+  24=>"Профиль не найден.",25=>"Введите короткое название без ссылки.",
   31=>"Не удалось открыть журнал службы.",
   32=>"Служба не смогла прочитать профиль.",
   33=>"Windows не создала адаптер Wintun.",
@@ -71,20 +130,36 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   STATE.set(-1);
  }else{
   let prev=STATE.replace(code);
+  if !poll||prev<0||prev!=code{refresh(h,false)}
   label(h,11,msg);
+  if !poll&&code==1{label(h,8,"");}
   if !poll||prev!=code&&prev!=-1{label(h,12,if poll&&prev==2&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
  }
- for (id,on) in [(1,code<2),(2,code<2),(3,code<2),(4,code==1),(5,code>=2),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
- label(h,13,if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Маршруты и DNS определяются вашим профилем."});
+ for (id,on) in [(8,code<2),(9,code==1),(1,code<2),(2,code<2),(3,code<2),(4,code==1),(5,code>=2),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
+ label(h,13,if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
 }
 unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  match m{
+ WM_PAINT=>fluent::paint(h),
+ WM_CTLCOLORSTATIC=>return fluent::color(w as HDC,l as HWND),
+ WM_DRAWITEM=>{fluent::draw(&*(l as *const fluent::Item));return 1},
+ LIST=>update_list(h,w!=0,*Box::from_raw(l as *mut Option<Vec<Row>>)),
+ WM_COMMAND if w&65535==9 && w>>16==1=>{
+  let list=GetDlgItem(h,9);
+  let i=SendMessageW(list,LB_GETCURSEL,0,0);
+  SendMessageW(list,LB_SETCURSEL,0,0);
+  if i>0&&!BUSY.get()&&STATE.get()==1{
+   let id=ROWS.with(|r|r.borrow().get(i as usize).map(|x|x.id.as_bytes().to_vec()));
+   if let Some(id)=id{request(h,"select",id)}
+  }
+ },
  DONE=>result(h,w as i32,l!=0),
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   if BUSY.get(){return 0}
   let id=w&65535;
   match id{
+   7=>refresh(h,true),
    1|3=>{
     let data=if id==1{let Some(b)=file(h) else{return 0};b}else{
      let input=GetDlgItem(h,2);let n=GetWindowTextLengthW(input);
@@ -92,9 +167,12 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
      let mut b=vec![0u16;n as usize+1];GetWindowTextW(input,b.as_mut_ptr(),n+1);
      let v=String::from_utf16_lossy(&b[..n as usize]).into_bytes();b.fill(0);v
     };
-    if STATE.get()==1&&!confirm(h,"Заменить сохранённый профиль после успешной проверки?"){return 0}
+    let mut name=[0u16;64];
+    let len=GetWindowTextW(GetDlgItem(h,8),name.as_mut_ptr(),64);
+    let mut payload=String::from_utf16_lossy(&name[..len as usize]).into_bytes();
+    payload.push(10);payload.extend(data);
     label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
-    request(h,"import",data)
+    request(h,"add",payload)
    }
    4=>request(h,"start",vec![]),5=>request(h,"stop",vec![]),
    6=>if confirm(h,"Удалить сохранённый профиль с этого компьютера?"){request(h,"forget",vec![])},
@@ -115,30 +193,13 @@ fn main(){unsafe{
  let instance=GetModuleHandleW(null());
  let class=wide("VelaRouteAWGWindow");
  let mut wc:WNDCLASSW=zeroed();wc.lpfnWndProc=Some(proc);wc.hInstance=instance;wc.lpszClassName=class.as_ptr();
- wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hbrBackground=(COLOR_WINDOW+1) as _;
+ wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hbrBackground=CreateSolidBrush(fluent::BG);
  RegisterClassW(&wc);
- let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute  ·  AmneziaWG").as_ptr(),WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,592,427,null_mut(),null_mut(),instance,null());
+ let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute  ·  AmneziaWG").as_ptr(),WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
  if h.is_null(){return}
- let font=|height,weight|CreateFontW(height,0,0,0,weight,0,0,0,1,0,0,5,0,wide("Segoe UI").as_ptr());
- let fonts=[font(-16,400),font(-26,600),font(-18,600)];
- for (id,kind,title,x,y,width,height,style,f) in [
- (10,"STATIC","VelaRoute    /    AmneziaWG",24,18,520,39,0,1),
- (11,"STATIC","Проверка службы…",24,67,520,28,0,2),
- (13,"STATIC","",24,96,526,25,0,0),
- (1,"BUTTON","Открыть файл .conf",24,137,198,38,WS_TABSTOP,0),
- (6,"BUTTON","Удалить профиль",356,137,193,38,WS_TABSTOP,0),
- (14,"STATIC","Или вставьте ключ vpn://",24,190,500,24,0,0),
- (2,"EDIT","",24,218,360,32,WS_TABSTOP|WS_BORDER|0xa0,0),
- (3,"BUTTON","Импортировать",395,216,154,36,WS_TABSTOP,0),
- (12,"STATIC","",24,263,525,48,0,0),
- (4,"BUTTON","Подключить",24,318,255,44,WS_TABSTOP|1,2),
- (5,"BUTTON","Отключить",294,318,255,44,WS_TABSTOP,2)]{
- let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_VISIBLE|WS_CHILD|style,x,y,width,height,h,id as usize as _,instance,null());
- SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);
- if id<10{EnableWindow(c,0);}
- }
- SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);
+ fluent::controls(h,instance);
  ShowWindow(h,SW_SHOW);request(h,"status",vec![]);SetTimer(h,1,4000,None);
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{if IsDialogMessageW(h,&msg)==0{TranslateMessage(&msg);DispatchMessageW(&msg);}}
- for f in fonts{DeleteObject(f);}
+ for f in fluent::FONTS.get(){DeleteObject(f);}
 }}
+
