@@ -198,6 +198,8 @@ unsafe fn paste_profile(h:HWND){
  }
  CloseClipboard();
  if data.is_empty(){label(h,12,"Скопируйте текст профиля или ключ до 1 МБ.");return}
+ let mut cr=false;
+ data.retain(|&x|{let keep=!(cr&&x==10);cr=x==13;keep});
  for x in &mut data{if *x==10||*x==13{*x=0x2028}}
  data.push(0);
  SetWindowTextW(input,data.as_ptr());

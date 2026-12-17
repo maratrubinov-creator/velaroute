@@ -60,7 +60,7 @@ def paste(s,button):
         u.CloseClipboard()
     if button: command(17)
     else: u.SendMessageW(control(2),0x302,0,0)
-    assert u.SendMessageW(control(2),14,0,0)==len(s)
+    assert u.SendMessageW(control(2),14,0,0)==len(s.replace("\r\n","\n"))
 for i,title in enumerate(["Москва","Стокгольм","Нидерланды"]):
     key=lambda:base64.b64encode(os.urandom(32)).decode()
     profile=f"[Interface]\nPrivateKey = {key()}\nAddress = 192.0.2.3/32\n[Peer]\nPublicKey = {key()}\nAllowedIPs = 192.0.2.4/32\nEndpoint = 127.0.0.1:{45101+i}\n"
@@ -72,6 +72,7 @@ for i,title in enumerate(["Москва","Стокгольм","Нидерлан�
     print('Adding profile',i+1)
     command(3)
     wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
+    assert subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines()[0].split('\t')[1]==title
 assert not u.GetDlgItem(h,5)
 for cycle in range(2):
     print("Toggle cycle",cycle+1)
