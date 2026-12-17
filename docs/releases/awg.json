@@ -1,0 +1,26 @@
+[
+  {
+    "tag": "v0.1.0-awg.1",
+    "run": 49924083254,
+    "sha": "df8ee586f03f11b19ab59938c5456b3d0f583551",
+    "zip": "sha256:0926ac2082290ec0309903e1855ffdc78b652fe62d3358d7c79fbb3819eb6594",
+    "preview": null,
+    "title": "VelaRoute AWG 0.1.0-awg.1 · Первый клиент AmneziaWG"
+  },
+  {
+    "tag": "v0.2.0-awg.1",
+    "run": 49997795855,
+    "sha": "726a8e248409c9bf5b1a44ac08b4365b5ebcb7ee",
+    "zip": "sha256:761919b9f3e0bc8122b1dd8c04fdac1c04c72f441e5dc11c43feebeda54bcbbd",
+    "preview": "sha256:fa8161a45372e4c4fafc8683ec3e108390342481a98299a775c19fc592778f1a",
+    "title": "VelaRoute AWG 0.2.0-awg.1 · Профили и пинг"
+  },
+  {
+    "tag": "v0.3.0-awg.1",
+    "run": 50110483754,
+    "sha": "6ce5b8a9b469c94ca7ee8637d18c98972d44b050",
+    "zip": "sha256:d4cb488d4923d5329918af4905b0629f08dd14ccfbc2ce9ae55fffe8fccbb586",
+    "preview": "sha256:402d5bd1c5d26848dc1514828407ae703a995c3144e612c2f69ebaee409fcd99",
+    "title": "VelaRoute AWG 0.3.0-awg.1 · Повторное подключение и импорт по ссылке"
+  }
+]

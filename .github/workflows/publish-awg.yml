@@ -1,0 +1,70 @@
+name: Publish Windows AWG
+on:
+  push:
+    branches: [release/awg]
+    paths: ['docs/releases/awg.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency: publish-windows-awg
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/release/awg'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate original Windows runs, publish and download again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          file=docs/releases/awg.json
+          gh release list --json tagName,isLatest,isPrerelease
+          latest=$(jq -r '.[-1].tag' "$file")
+          package=VelaRoute-AWG-Windows-x64.zip
+          while read -r row; do
+            tag=$(jq -r .tag <<< "$row")
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-awg\.[0-9]+$ ]]
+            sha=$(jq -r .sha <<< "$row")
+            run=$(jq -r .run <<< "$row")
+            title=$(jq -r .title <<< "$row")
+            [[ "$sha" =~ ^[0-9a-f]{40}$ && "$run" =~ ^[0-9]+$ ]]
+            gh api "$api/actions/runs/$run" | jq -e --arg sha "$sha" '.head_sha==$sha and .conclusion=="success" and .name=="Windows AWG" and .head_branch=="feature/windows-awg-tun"'
+            gh api "$api/actions/runs/$run/artifacts" > inventory.json
+            fetch() {
+              digest=$(jq -r ".$2" <<< "$row")
+              id=$(jq -er --arg n "$1" --arg d "$digest" '.artifacts[]|select(.name==$n and .digest==$d and .expired==false)|.id' inventory.json)
+              gh api "$api/actions/artifacts/$id/zip" > "$3"
+              echo "${digest#sha256:}  $3" | sha256sum -c
+            }
+            mkdir "$tag"
+            fetch VelaRoute-AWG-Windows-x64 zip "$tag/$package"
+            unzip -tq "$tag/$package" VelaRoute.exe VelaEngine.exe LICENSE
+            assets=("$package")
+            if jq -e .preview <<< "$row" >/dev/null; then
+              fetch AWG-UI preview preview.zip
+              unzip -p preview.zip preview.png > "$tag/VelaRoute-AWG.png"
+              file "$tag/VelaRoute-AWG.png" | grep 'PNG image'
+              assets+=(VelaRoute-AWG.png)
+            fi
+            (cd "$tag"; sha256sum "${assets[@]}" > SHA256SUMS)
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              if gh api "$api/git/ref/tags/$tag" >/dev/null 2>&1; then
+                test "$(gh api "$api/commits/$tag" --jq .sha)" = "$sha"
+              fi
+              flag=false
+              if [[ "$tag" == "$latest" ]]; then flag=true; fi
+              (cd "$tag"; gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$sha" --title "$title" --notes-file "../docs/releases/$tag.md" --latest="$flag" "${assets[@]}" SHA256SUMS)
+            fi
+            test "$(gh api "$api/commits/$tag" --jq .sha)" = "$sha"
+            gh release download "$tag" --dir "$tag/check"
+            cmp "$tag/SHA256SUMS" "$tag/check/SHA256SUMS"
+            (cd "$tag/check"; sha256sum -c SHA256SUMS)
+            echo "Verified $tag"
+          done < <(jq -c '.[]' "$file")
+          gh release list --json tagName,isLatest,isPrerelease
+          test "$(gh api "$api/releases/latest" --jq .tag_name)" = "$latest"

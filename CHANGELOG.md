@@ -1,5 +1,17 @@
 # История выпусков
 
+## [v0.3.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.3.0-awg.1) · 17 декабря 2026
+
+Единая кнопка подключения и отключения. Клиент ждёт завершения службы и освобождения адаптера, повторяет попытку при ошибке создания Wintun. Добавлены прямые HTTPS-ссылки и `amneziawg://` с конфигурацией в Base64.
+
+## [v0.2.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.2.0-awg.1) · 17 декабря 2026
+
+Список профилей, выбор при отключённом TUN, добавление без перезаписи, удаление выбранного профиля и фоновый ICMP-пинг. Обновлено окно в стиле Fluent Design.
+
+## [v0.1.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.1.0-awg.1) · 17 декабря 2026
+
+Отдельный клиент Windows x64 на Rust и Win32. Импорт одного профиля из `.conf` или `vpn://`, защищённое хранение и запуск TUN через службу Windows.
+
 ## [v0.1.0-prototype.2](docs/releases/v0.1.0-prototype.2.md) · 14 декабря 2026
 
 - Windows перешёл с WinForms на Rust и Win32. Добавлены пароль локального прокси и завершение Xray через Job Object.
