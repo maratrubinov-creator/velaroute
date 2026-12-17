@@ -69,5 +69,16 @@
     "exe": "97cc7aabbd4881c1c3336f19dbffd9ed0c11af780f84ba1f488fa59b1d4ce261",
     "title": "VelaRoute AWG 0.5.0-awg.1 · Импорт конфигураций и профили Premium",
     "sourceBranch": "release/v0.5.0-awg.1"
+  },
+  {
+    "tag": "v0.6.0-awg.1",
+    "run": 50132769259,
+    "sha": "6189b9cafc15d0238058cd075681fe83ab0e7eb1",
+    "zip": "sha256:196bc41b548109eb92a45c2e987e948ac13ddb88ee42ddf43eff8a9579503bfa",
+    "preview": "sha256:6b26822108f115c61ff468fdc5e89cfcd025af1f7daf11678c45bad8ee7dfd0a",
+    "setup": "sha256:6a58053180d85c243c054b0b4640a83511072fb9f2d6f39e618b529e478c4904",
+    "exe": "97a8aaa5ca26d1b404098b24af6e73dcb1e46a50295aa3cc4d69f02ddffbf714",
+    "title": "VelaRoute 0.6.0-awg.1 · Адаптивное окно и Hysteria 2",
+    "sourceBranch": "release/v0.6.0-awg.1"
   }
 ]
