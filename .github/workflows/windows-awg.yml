@@ -49,8 +49,14 @@ jobs:
           Pop-Location
           $hyDigest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant()
           Push-Location upstream
-          go test -trimpath -mod=readonly -v ./tunnel -run ^TestVelaRouteEndpoint
+          # The pinned upstream wintun_test.go uses the obsolete single-packet API.
+          # Select production files for this OS and only our own tunnel tests.
+          Push-Location tunnel
+          $sources = go list -mod=readonly -f '{{range .GoFiles}}{{println .}}{{end}}' .
           if ($LASTEXITCODE) {exit 1}
+          go test -trimpath -mod=readonly -v @sources velaroute_test.go
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
           go test -trimpath -mod=readonly -v ./velaroute
           if ($LASTEXITCODE) {exit 1}
           go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest" -o ../dist/VelaEngine.exe ./velaroute
