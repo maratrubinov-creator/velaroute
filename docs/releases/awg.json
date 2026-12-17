@@ -36,5 +36,16 @@
     "exe": "6e7eb0880854dffd0924c39651dbba9c909471df40758d8380421da4d4ec7f2e",
     "title": "VelaRoute AWG 0.4.0-awg.1 · Установка и обновление Windows x64",
     "sourceBranch": "release/v0.4.0-awg.1"
+  },
+  {
+    "tag": "v0.4.1-awg.1",
+    "run": 50118620176,
+    "sha": "5e482f749dda90d129992ba154641c5c967ea5a3",
+    "zip": "sha256:3bd8412c3a901468a33e60fd1b5d6dc7d0486ca7635db5b809e284e0661ad913",
+    "preview": "sha256:85c637b52ba118e162f2a6e38429b283a88cb65555296b5e319a31b9ea795c64",
+    "setup": "sha256:05134458ca9a34b711031e75d4c741de194f044d160a8aebdcc28ff0188c420c",
+    "exe": "3bd1b3a2c5cf2d0f6da9c0ed260c36edc476d125c22b72ef16af8b2a7a9f343a",
+    "title": "VelaRoute AWG 0.4.1-awg.1 · Новый значок и подтверждение удаления",
+    "sourceBranch": "release/v0.4.1-awg.1"
   }
 ]

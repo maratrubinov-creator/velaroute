@@ -64,6 +64,10 @@ jobs:
               unzip -p preview.zip preview.png > "$tag/VelaRoute-AWG.png"
               file "$tag/VelaRoute-AWG.png" | grep 'PNG image'
               assets+=(VelaRoute-AWG.png)
+              if unzip -Z1 preview.zip | grep -qx delete.png; then
+                unzip -p preview.zip delete.png > "$tag/VelaRoute-Delete.png"
+                assets+=(VelaRoute-Delete.png)
+              fi
             fi
             (cd "$tag"; sha256sum "${assets[@]}" > SHA256SUMS)
             if ! gh release view "$tag" >/dev/null 2>&1; then
