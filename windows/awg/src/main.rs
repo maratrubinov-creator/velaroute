@@ -111,6 +111,12 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
  BUSY.set(false);
  POLL.set(false);
  let pending=QUEUED.replace(0);
+ if poll&&matches!(pending,101|103|106|107|109|120){
+  let id=pending-100;
+  let cmd=if id==9{65536+9}else{id};
+  if id==20{PostMessageW(h,WM_CLOSE,0,0);}
+  else if code<2||id==7{PostMessageW(h,WM_COMMAND,cmd as usize,GetDlgItem(h,id) as isize);}
+ }
  if poll&&pending==16&&code<2{request(h,"check-update",vec![]);return}
  if !poll&&(60..=65).contains(&code){
   match code{
@@ -179,6 +185,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_DRAWITEM=>{fluent::draw(&*(l as *const fluent::Item));return 1},
  LIST=>update_list(h,w!=0,*Box::from_raw(l as *mut Option<Vec<Row>>)),
  WM_COMMAND if w&65535==9 && w>>16==1=>{
+  if BUSY.get()&&POLL.get(){QUEUED.set(109);return 0}
   let list=GetDlgItem(h,9);
   let i=SendMessageW(list,LB_GETCURSEL,0,0);
   SendMessageW(list,LB_SETCURSEL,0,0);
@@ -192,6 +199,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
   if BUSY.get(){
+   if matches!(id,1|3|6|7)&&POLL.get(){QUEUED.set(100+id as i32)}
    if id==16&&POLL.get(){QUEUED.set(16)}
    if id==4&&POLL.get(){QUEUED.set(if STATE.get()==1{1}else{2})}
    return 0
@@ -219,7 +227,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
   }
  }
  WM_CLOSE=>{
-  if BUSY.get(){label(h,12,"Дождитесь окончания операции.");return 0}
+  if BUSY.get(){if POLL.get(){QUEUED.set(120)}else{label(h,12,"Дождитесь окончания операции.");}return 0}
   if STATE.get()>=2{
    if confirm(h,"Остановить туннель и закрыть VelaRoute?"){EXIT.set(true);request(h,"stop",vec![])}
   }else{DestroyWindow(h);}

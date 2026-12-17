@@ -50,6 +50,7 @@ for i,title in enumerate(["Москва","Стокгольм","Нидерлан�
     export={"containers":[{"container":"amnezia-awg","awg":{"last_config":{"config":profile}}}]}
     typechars(8,title)
     typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
+    print('Adding profile',i+1)
     command(3)
     wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
 assert not u.GetDlgItem(h,5)
