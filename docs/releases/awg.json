@@ -58,5 +58,16 @@
     "exe": "2c08ee3e5a9ff5fff0dd76ca0f08d2af2eec44e51acdf357f6616f0f9bb191a9",
     "title": "VelaRoute AWG 0.4.2-awg.1 · Вставка ключа и автоматические имена",
     "sourceBranch": "release/v0.4.2-awg.1"
+  },
+  {
+    "tag": "v0.5.0-awg.1",
+    "run": 50126534348,
+    "sha": "d9c4d4f47f63e430692eac4a399edbbf3d0c64d9",
+    "zip": "sha256:10ceaad88cd25e0e2e081c4655b454db947b29c2ac0de55a7bcd6f54d647247e",
+    "preview": "sha256:753a3ac3fcac8773e1a536d208d59a875a8fd73acc281a07182cc3e609e1261e",
+    "setup": "sha256:cb226fc8a564f56fda2a96e24acb7154c5416dd1cf2c50096493ae52360cc1de",
+    "exe": "97cc7aabbd4881c1c3336f19dbffd9ed0c11af780f84ba1f488fa59b1d4ce261",
+    "title": "VelaRoute AWG 0.5.0-awg.1 · Импорт конфигураций и профили Premium",
+    "sourceBranch": "release/v0.5.0-awg.1"
   }
 ]
