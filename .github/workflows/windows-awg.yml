@@ -1,7 +1,7 @@
 name: Windows AWG
 on:
   push:
-    branches: [feature/windows-awg-tun, fix/windows-endpoint-routing]
+    branches: [feature/windows-awg-tun, fix/windows-endpoint-routing, feature/windows-themes]
   workflow_dispatch:
 permissions:
   contents: read
@@ -131,5 +131,6 @@ jobs:
         with:
           name: AWG-UI
           path: |
+            dark.png
             preview.png
             delete.png

@@ -1,5 +1,6 @@
 #![windows_subsystem="windows"]
 mod fluent;
+mod theme;
 use std::{cell::Cell,io::{Read,Write},mem::{size_of,zeroed},os::windows::{ffi::OsStringExt,process::CommandExt},process::{Command,Stdio},ptr::{null,null_mut}};
 use windows_sys::Win32::{Foundation::*,Graphics::Gdi::*,System::LibraryLoader::GetModuleHandleW,UI::{WindowsAndMessaging::*,Controls::Dialogs::*,Input::KeyboardAndMouse::EnableWindow}};
 thread_local!{
@@ -220,7 +221,8 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  },
  WM_SIZE=>{if w!=1{fluent::layout(h)}},
  WM_PAINT=>fluent::paint(h),
- WM_CTLCOLORSTATIC=>return fluent::color(w as HDC,l as HWND),
+ WM_SETTINGCHANGE|WM_THEMECHANGED=>{theme::sync(h);},
+ WM_CTLCOLORSTATIC|WM_CTLCOLOREDIT|WM_CTLCOLORLISTBOX=>return fluent::color(w as HDC,l as HWND),
  WM_DRAWITEM=>{fluent::draw(&*(l as *const fluent::Item));return 1},
  LIST=>update_list(h,w!=0,*Box::from_raw(l as *mut Option<Vec<Row>>)),
  WM_COMMAND if w&65535==9 && w>>16==1=>{
@@ -237,6 +239,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
+  if id==19{theme::cycle(h);return 0}
   if id==17{paste_profile(h);return 0}
   if id==18{
    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://cp.amnezia.org/").as_ptr(),null(),null(),SW_SHOW);
@@ -286,11 +289,11 @@ fn main(){unsafe{
  let class=wide("VelaRouteAWGWindow");
  let mut wc:WNDCLASSW=zeroed();wc.lpfnWndProc=Some(proc);wc.hInstance=instance;wc.lpszClassName=class.as_ptr();
  wc.hIcon=LoadIconW(instance,1usize as _);
- wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hbrBackground=CreateSolidBrush(fluent::BG);
+ wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hbrBackground=null_mut();
  RegisterClassW(&wc);
  let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute").as_ptr(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
  if h.is_null(){return}
- fluent::controls(h,instance);
+ fluent::controls(h,instance);theme::init(h);
  fluent::layout(h);ShowWindow(h,SW_SHOWMAXIMIZED);request(h,"status",vec![]);SetTimer(h,1,4000,None);
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
   if modal.is_null()&&msg.hwnd==GetDlgItem(h,2)&&msg.message==WM_KEYDOWN{

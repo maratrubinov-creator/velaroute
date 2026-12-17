@@ -140,7 +140,25 @@ command(3)
 wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
 assert first()=='Helsinki'
 time.sleep(.5)
+import winreg
+def check_theme(expected, name):
+    assert text(19) == 'Тема: ' + name
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\VelaRoute') as k:
+        assert winreg.QueryValueEx(k,'Theme')[0] == expected
+assert text(19)=='Тема: системная'
+command(19)
+check_theme(1,'тёмная')
+u.SendMessageW(h,26,0,0)
+check_theme(1,'тёмная')
+time.sleep(.25)
+capture(h,'dark.png')
+command(19)
+check_theme(2,'светлая')
+time.sleep(.25)
 capture(h,'preview.png')
+assert open('dark.png','rb').read()!=open('preview.png','rb').read()
+command(19)
+check_theme(0,'системная')
 command(6)
 wait(lambda:u.FindWindowW('VelaRouteDeleteProfile',None))
 dlg=u.FindWindowW('VelaRouteDeleteProfile',None)

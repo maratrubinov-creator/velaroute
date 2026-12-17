@@ -1,13 +1,14 @@
 use super::*;
+use crate::theme::tone;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
 
 const fn rgb(n:u32)->u32{(n>>16)|((n&255)<<16)|(n&0xff00)}
-pub const BG:u32=rgb(0xf1f5fa);
-const INK:u32=rgb(0x172b42);
-const MUTED:u32=rgb(0x51677e);
-const LINE:u32=rgb(0xdbe4ef);
-const BLUE:u32=rgb(0x0067c0);
-const WHITE:u32=0xffffff;
+fn bg_color()->u32{tone(rgb(0xf1f5fa),rgb(0x10151d))}
+fn ink_color()->u32{tone(rgb(0x172b42),rgb(0xedf3fb))}
+fn muted_color()->u32{tone(rgb(0x51677e),rgb(0xacbdd2))}
+fn line_color()->u32{tone(rgb(0xdbe4ef),rgb(0x38485c))}
+fn blue_color()->u32{tone(rgb(0x0067c0),rgb(0x80c5ff))}
+fn white_color()->u32{tone(rgb(0xffffff),rgb(0x1b2431))}
 thread_local!{
  pub static FONTS:Cell<[HFONT;4]>=const{Cell::new([null_mut();4])};
 }
@@ -41,7 +42,7 @@ pub unsafe fn layout(h:HWND){
  let extra=(height-600).min(124);
  let half=(side-52)/2;
  for (id,left,top,width,ht) in [
-  (16,w-204,20,180,38),(7,x-155,94,118,36),
+  (19,w-348,20,164,38),(16,w-174,20,150,38),(7,x-155,94,118,36),
   (9,34,168,x-60,height-312),(15,56,222,x-104,40),
   (6,44,height-116,x-104,40),(12,26,height-46,w-52,38),
   (11,x+20,119+extra,side-40,29),(13,x+20,151+extra,side-40,40),
@@ -57,72 +58,75 @@ pub unsafe fn paint(h:HWND){
  let (w,height,x,side)=bounds(h);
  let extra=(height-600).min(124);
  let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
+ SetDCBrushColor(dc,bg_color());FillRect(dc,&ps.rcPaint,GetStockObject(DC_BRUSH));
  let icon=LoadImageW(GetModuleHandleW(null()),1usize as _,IMAGE_ICON,48,48,LR_SHARED);
  DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
- txt(dc,area(78,15,320,46),"VelaRoute",1,INK,0);
- txt(dc,area(215,18,w-441,42),"AmneziaWG   ·   Hysteria 2   ·   0.6.1-awg.1",3,MUTED,DT_RIGHT);
- for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,WHITE,LINE,22)}
- txt(dc,area(44,94,152,36),"Профили",2,INK,0);
- txt(dc,area(45,136,135,24),"Название",3,MUTED,0);
- if x>=550{txt(dc,area(x-302,136,130,24),"Протокол",3,MUTED,0);}
- txt(dc,area(x-172,136,116,24),"Пинг",3,MUTED,DT_RIGHT);
- txt(dc,area(x+20,94,side-40,24),"Состояние туннеля",3,MUTED,0);
+ txt(dc,area(78,15,320,46),"VelaRoute",1,ink_color(),0);
+ let version=env!("CARGO_PKG_VERSION");
+ let caption=if w>=925{format!("AmneziaWG   ·   Hysteria 2   ·   {version}")}else{version.to_owned()};
+ txt(dc,area(215,18,w-583,42),&caption,3,muted_color(),DT_RIGHT);
+ for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,white_color(),line_color(),22)}
+ txt(dc,area(44,94,152,36),"Профили",2,ink_color(),0);
+ txt(dc,area(45,136,135,24),"Название",3,muted_color(),0);
+ if x>=550{txt(dc,area(x-302,136,130,24),"Протокол",3,muted_color(),0);}
+ txt(dc,area(x-172,136,116,24),"Пинг",3,muted_color(),DT_RIGHT);
+ txt(dc,area(x+20,94,side-40,24),"Состояние туннеля",3,muted_color(),0);
  if extra>=78{
   ROWS.with(|rows|{
    let rows=rows.borrow();let current=rows.first().map(|r|r.title.as_str()).unwrap_or("Нет профиля");
-   txt(dc,area(x+20,126,side-40,40),current,1,INK,0);
+   txt(dc,area(x+20,126,side-40,40),current,1,ink_color(),0);
    if extra>=100&&!rows.is_empty(){
-    txt(dc,area(x+20,172,side-40,26),if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,BLUE,0);
+    txt(dc,area(x+20,172,side-40,26),if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
    }
   });
  }
- txt(dc,area(x+20,279+extra,side-40,32),"Добавить профиль",2,INK,0);
- txt(dc,area(x+20,321+extra,side-40,24),"Ключ, конфигурация или ссылка",3,MUTED,0);
- rect(dc,area(x+20,351+extra,side-149,40),WHITE,LINE,10);
- txt(dc,area(x+20,405+extra,side-40,24),"vpn://   ·   amneziawg://   ·   hy2://   ·   https://",3,MUTED,0);
+ txt(dc,area(x+20,279+extra,side-40,32),"Добавить профиль",2,ink_color(),0);
+ txt(dc,area(x+20,321+extra,side-40,24),"Ключ, конфигурация или ссылка",3,muted_color(),0);
+ rect(dc,area(x+20,351+extra,side-149,40),white_color(),line_color(),10);
+ txt(dc,area(x+20,405+extra,side-40,24),"vpn://   ·   amneziawg://   ·   hy2://   ·   https://",3,muted_color(),0);
  EndPaint(h,&ps);
 }
 pub unsafe fn color(dc:HDC,child:HWND)->isize{
  let id=GetDlgCtrlID(child);
- SetTextColor(dc,match id{11 if STATE.get()==4=>rgb(0x007758),11=>INK,12=>rgb(0x99401d),_=>MUTED});
- let bg=if id==12{BG}else{WHITE};
+ SetTextColor(dc,match id{11 if STATE.get()==4=>tone(rgb(0x007758),rgb(0x56dbb1)),11=>ink_color(),12=>tone(rgb(0x99401d),rgb(0xffbb95)),_=>muted_color()});
+ let bg=if id==12{bg_color()}else{white_color()};
  SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
  GetStockObject(DC_BRUSH) as isize
 }
 pub unsafe fn draw(i:&Item){
  let dc=i.dc;let r=i.r;
  if i.id==9{
-  FillRect(dc,&r,GetStockObject(WHITE_BRUSH));
+  SetDCBrushColor(dc,white_color());FillRect(dc,&r,GetStockObject(DC_BRUSH));
   ROWS.with(|rows|{
    let rows=rows.borrow();
    if let Some(row)=rows.get(i.index as usize){
     let active=i.index==0;
     let mut tile=r;tile.bottom-=4;
     if active{
-     rect(dc,tile,rgb(0xe4f1ff),rgb(0xe4f1ff),12);
-     rect(dc,area(r.left+2,r.top+9,4,26),BLUE,BLUE,4);
+     rect(dc,tile,tone(rgb(0xe4f1ff),rgb(0x213f60)),tone(rgb(0xe4f1ff),rgb(0x213f60)),12);
+     rect(dc,area(r.left+2,r.top+9,4,26),blue_color(),blue_color(),4);
     }
     let mut a=r;a.left+=14;a.right-=108;a.bottom-=4;
     let large=r.right>=490;
-    if !large&&row.hy{txt(dc,area(r.left+14,r.top,40,44),"HY2",3,BLUE,0);a.left+=44;}
+    if !large&&row.hy{txt(dc,area(r.left+14,r.top,40,44),"HY2",3,blue_color(),0);a.left+=44;}
     if large{
      a.right-=146;
-     txt(dc,area(r.right-260,r.top,132,44),if row.hy{"Hysteria 2"}else{"AmneziaWG"},3,MUTED,0);
+     txt(dc,area(r.right-260,r.top,132,44),if row.hy{"Hysteria 2"}else{"AmneziaWG"},3,muted_color(),0);
     }
-    txt(dc,a,&row.title,if active{2}else{0},if active{BLUE}else{INK},0);
+    txt(dc,a,&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
     let mut b=r;b.left=r.right-108;b.right-=10;b.bottom-=4;
-    txt(dc,b,&row.ping,3,if row.ping.ends_with("мс"){rgb(0x007758)}else{MUTED},DT_RIGHT);
+    txt(dc,b,&row.ping,3,if row.ping.ends_with("мс"){tone(rgb(0x007758),rgb(0x56dbb1))}else{muted_color()},DT_RIGHT);
    }
   });
  }else{
   let enabled=IsWindowEnabled(i.hwnd)!=0;
   let primary=matches!(i.id,4|41)&&enabled;
   let pressed=i.state&1!=0;
-  let bg=if !enabled{rgb(0xf0f2f5)}else if i.id==41{if pressed{rgb(0x932126)}else{rgb(0xc42b32)}}else if primary{if pressed{rgb(0x005398)}else if STATE.get()>=2{rgb(0x99401d)}else{BLUE}}else if pressed{rgb(0xe3effc)}else{WHITE};
-  let fg=if !enabled{rgb(0x7d8b99)}else if primary{WHITE}else if i.id==6{rgb(0xb12c33)}else{INK};
+  let bg=if !enabled{tone(rgb(0xf0f2f5),rgb(0x222d3b))}else if i.id==41{if pressed{rgb(0x932126)}else{rgb(0xc42b32)}}else if primary{if pressed{rgb(0x005398)}else if STATE.get()>=2{rgb(0x99401d)}else{rgb(0x0067c0)}}else if pressed{tone(rgb(0xe3effc),rgb(0x304b68))}else{white_color()};
+  let fg=if !enabled{tone(rgb(0x7d8b99),rgb(0x90a2b7))}else if primary{0xffffff}else if i.id==6{tone(rgb(0xb12c33),rgb(0xff9297))}else{ink_color()};
   let mut title=[0u16;96];let n=GetWindowTextW(i.hwnd,title.as_mut_ptr(),96);
-  if matches!(i.id,40|41){SetDCBrushColor(dc,BG);FillRect(dc,&r,GetStockObject(DC_BRUSH));}else{FillRect(dc,&r,GetStockObject(WHITE_BRUSH));}
-  rect(dc,r,bg,if primary{bg}else{LINE},12);
+  if matches!(i.id,16|19|40|41){SetDCBrushColor(dc,bg_color());FillRect(dc,&r,GetStockObject(DC_BRUSH));}else{SetDCBrushColor(dc,white_color());FillRect(dc,&r,GetStockObject(DC_BRUSH));}
+  rect(dc,r,bg,if primary{bg}else{line_color()},12);
   txt(dc,r,&String::from_utf16_lossy(&title[..n as usize]),0,fg,DT_CENTER);
  }
  if i.state&16!=0{let mut b=r;InflateRect(&mut b,-4,-4);DrawFocusRect(dc,&b);}
@@ -138,6 +142,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){
  (12,"STATIC","",26,554,740,38,0,3),
  (15,"STATIC","Добавьте первый профиль",62,237,284,36,0,0),
  (9,"LISTBOX","",34,168,340,288,WS_TABSTOP|WS_VSCROLL|0x151,0),
+ (19,"BUTTON","Тема",400,20,164,38,btn,0),
  (16,"BUTTON","Обновления",588,20,180,38,btn,0),
  (7,"BUTTON","Пинг всех",245,94,118,36,btn,0),
  (6,"BUTTON","Удалить выбранный",44,484,320,40,btn,0),
@@ -179,14 +184,14 @@ unsafe extern "system" fn delete_proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  match m{
   WM_PAINT=>{
    let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
-   SetDCBrushColor(dc,BG);FillRect(dc,&area(0,136,456,80),GetStockObject(DC_BRUSH));
-   FillRect(dc,&area(0,0,456,136),GetStockObject(WHITE_BRUSH));
-   rect(dc,area(0,135,456,1),LINE,LINE,0);
-   txt(dc,area(24,16,408,35),"Удалить профиль?",1,INK,0);
+   SetDCBrushColor(dc,bg_color());FillRect(dc,&area(0,136,456,80),GetStockObject(DC_BRUSH));
+   SetDCBrushColor(dc,white_color());FillRect(dc,&area(0,0,456,136),GetStockObject(DC_BRUSH));
+   rect(dc,area(0,135,456,1),line_color(),line_color(),0);
+   txt(dc,area(24,16,408,35),"Удалить профиль?",1,ink_color(),0);
    TARGET.with(|t|if let Some((_,title))=t.borrow().as_ref(){
-    txt(dc,area(24,56,408,28),title,2,BLUE,0);
+    txt(dc,area(24,56,408,28),title,2,blue_color(),0);
    });
-   txt(dc,area(24,90,408,28),"Исходный файл и другие профили сохранятся.",0,MUTED,0);
+   txt(dc,area(24,90,408,28),"Исходный файл и другие профили сохранятся.",0,muted_color(),0);
    EndPaint(h,&ps);
   },
   WM_DRAWITEM=>{draw(&*(l as *const Item));return 1},
@@ -227,6 +232,7 @@ pub unsafe fn confirm_delete(owner:HWND){
  let h=CreateWindowExW(WS_EX_DLGMODALFRAME,class.as_ptr(),wide("VelaRoute · Удаление профиля").as_ptr(),style,
   (parent.left+parent.right-width)/2,(parent.top+parent.bottom-height)/2,width,height,owner,null_mut(),instance,null());
  if h.is_null(){label(owner,12,"Не удалось открыть подтверждение удаления.");return}
+ theme::title(h);
  for (id,x,title) in [(40,24,"Отмена"),(41,234,"Удалить")]{
   let b=CreateWindowExW(0,wide("BUTTON").as_ptr(),wide(title).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|11,x,156,198,40,h,id as usize as _,instance,null());
   if b.is_null(){DestroyWindow(h);return}
