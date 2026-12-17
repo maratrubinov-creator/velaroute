@@ -47,5 +47,16 @@
     "exe": "3bd1b3a2c5cf2d0f6da9c0ed260c36edc476d125c22b72ef16af8b2a7a9f343a",
     "title": "VelaRoute AWG 0.4.1-awg.1 · Новый значок и подтверждение удаления",
     "sourceBranch": "release/v0.4.1-awg.1"
+  },
+  {
+    "tag": "v0.4.2-awg.1",
+    "run": 50121818562,
+    "sha": "e4c65c2bebbd4e4c2054c5175a720a42bdc96e25",
+    "zip": "sha256:5301ca325a491fdfd6bb4757e42012cbe581fd2f37890e33013ad1f9cd1966b5",
+    "preview": "sha256:1573e84f11b27195ca6ed26e0520a828e3b91d46e1e99c8cdd0cc48073df3760",
+    "setup": "sha256:d1305ac5bdd2ce91b94474064ed57d00de334e8618770f001165519b21877e00",
+    "exe": "2c08ee3e5a9ff5fff0dd76ca0f08d2af2eec44e51acdf357f6616f0f9bb191a9",
+    "title": "VelaRoute AWG 0.4.2-awg.1 · Вставка ключа и автоматические имена",
+    "sourceBranch": "release/v0.4.2-awg.1"
   }
 ]
