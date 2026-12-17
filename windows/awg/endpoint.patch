@@ -173,10 +173,10 @@ index c4488a3..9af51ec 100644
 +}
 diff --git a/tunnel/velaroute_test.go b/tunnel/velaroute_test.go
 new file mode 100644
-index 0000000..256974f
+index 0000000..7c4ded8
 --- /dev/null
 +++ b/tunnel/velaroute_test.go
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,66 @@
 +package tunnel
 +
 +import (
@@ -223,6 +223,23 @@ index 0000000..256974f
 +			if directHost(c) != nil {
 +				t.Fatal("DNS bypass")
 +			}
++		}
++	}
++}
++
++func TestVelaRouteEndpointSplit(t *testing.T) {
++	ip := net.ParseIP("192.0.2.17")
++	c := &conf.Config{ResolvedEndpoint: ip, Peers: []conf.Peer{{AllowedIPs: []conf.IPCidr{
++		{IP: net.IPv4zero.To4(), Cidr: 1}, {IP: net.IPv6zero, Cidr: 0},
++	}}}}
++	if directHost(c) != nil {
++		t.Fatal("split IPv4 must not inherit the IPv6 default")
++	}
++	for _, prefix := range []string{"198.51.100.0/24", "::/0"} {
++		_, n, _ := net.ParseCIDR(prefix)
++		rs := withoutHost(*n, ip)
++		if len(rs) != 1 || rs[0].String() != prefix {
++			t.Fatal("unrelated route changed")
 +		}
 +	}
 +}
