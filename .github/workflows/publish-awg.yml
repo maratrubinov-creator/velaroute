@@ -31,6 +31,8 @@ jobs:
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-awg\.[0-9]+$ ]]
             sha=$(jq -r .sha <<< "$row")
             run=$(jq -r .run <<< "$row")
+            source=$(jq -r .sourceBranch <<< "$row")
+            test "$(gh api "$api/commits/$source" --jq .sha)" = "$sha"
             title=$(jq -r .title <<< "$row")
             [[ "$sha" =~ ^[0-9a-f]{40}$ && "$run" =~ ^[0-9]+$ ]]
             gh api "$api/actions/runs/$run" | jq -e --arg sha "$sha" '.head_sha==$sha and .conclusion=="success" and .name=="Windows AWG" and .head_branch=="feature/windows-awg-tun"'
@@ -58,7 +60,7 @@ jobs:
               fi
               flag=false
               if [[ "$tag" == "$latest" ]]; then flag=true; fi
-              (cd "$tag"; gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$sha" --title "$title" --notes-file "../docs/releases/$tag.md" --latest="$flag" "${assets[@]}" SHA256SUMS)
+              (cd "$tag"; gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$source" --title "$title" --notes-file "../docs/releases/$tag.md" --latest="$flag" "${assets[@]}" SHA256SUMS)
             fi
             test "$(gh api "$api/commits/$tag" --jq .sha)" = "$sha"
             gh release download "$tag" --dir "$tag/check"
