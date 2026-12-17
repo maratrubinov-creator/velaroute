@@ -121,7 +121,7 @@ func run(cmd string)int{
    if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
   }
   if raw=strings.TrimSpace(raw);isHy(raw){
-   _,e:=parseHy(raw);if e!=nil{return 31}
+   _,e:=parseHy(raw);if e!=nil{return 71}
    if prepare()!=nil||preserve()!=nil||save(hyMarker+raw)!=nil{return 18}
    return 1
   }
@@ -145,7 +145,7 @@ func run(cmd string)int{
  path,err:=os.Executable();if err!=nil{return 18}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
  data,err:=os.ReadFile(path);if err!=nil{return 18}
- if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 32}
+ if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
  for dst,blob:=range map[string][]byte{exe:data,filepath.Join(root,"wintun.dll"):driver}{
   old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
  }

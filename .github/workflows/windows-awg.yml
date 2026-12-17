@@ -40,14 +40,14 @@ jobs:
           Copy-Item windows/awg/engine/hy.go box/velahy/
           Copy-Item box/LICENSE dist/SING-BOX-LICENSE.txt
           Push-Location box
-          go test -mod=readonly -tags with_quic -v ./velahy
+          go test -trimpath -mod=readonly -tags with_quic -v ./velahy
           if ($LASTEXITCODE) {exit 1}
           go build -mod=readonly -tags with_quic -trimpath -ldflags="-s -w" -o ../dist/VelaHy.exe ./velahy
           if ($LASTEXITCODE) {exit 1}
           Pop-Location
           $hyDigest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant()
           Push-Location upstream
-          go test -mod=readonly -v ./velaroute
+          go test -trimpath -mod=readonly -v ./velaroute
           if ($LASTEXITCODE) {exit 1}
           go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
