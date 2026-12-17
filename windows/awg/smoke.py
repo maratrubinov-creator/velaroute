@@ -71,4 +71,22 @@ finally:
     run('stop',0)
     run('forget',0)
 run('status',0)
+def rows(action):
+    return [s.split('\t') for s in subprocess.check_output(['dist/VelaEngine.exe',action]).decode().splitlines()]
+local=profile.replace(profile.split(b'Endpoint = ')[1],b'127.0.0.1:51855\n')
+run('import',1,local)
+first=rows('list')[0][0]
+run('add',1,'Тест 2\n'.encode()+local)
+pair=rows('ping')
+assert len(pair)==2 and pair[0][1]=='Тест 2' and all(v[2].endswith(' мс') for v in pair)
+run('select',1,first.encode())
+assert rows('list')[0][0]==first
+run('add',20,b'invalid\ninvalid')
+assert len(rows('list'))==2
+run('forget',1)
+assert rows('list')[0][1]=='Тест 2'
+run('forget',0)
+assert not rows('list')
+print("Profile migration, selection, ping and deletion OK")
 print('Profile protection, service start, TUN and stop OK')
+

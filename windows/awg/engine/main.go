@@ -60,7 +60,12 @@ func save(s string)error{
 func run(cmd string)int{
  if !windows.GetCurrentProcessToken().IsElevated(){return 12}
  lock,_:=windows.UTF16PtrFromString("Global\\VelaRouteAWG.Control")
- h,e:=windows.CreateMutex(nil,false,lock);if e!=nil{return 13};defer windows.CloseHandle(h)
+ h,e:=windows.CreateMutex(nil,false,lock);if e!=nil{return 13};defer func(){if h!=0{windows.CloseHandle(h)}}()
+ if cmd=="list"||cmd=="ping"{
+  rows,e:=entries();if e!=nil{return 18}
+  if cmd=="ping"{windows.CloseHandle(h);h=0}
+  return report(rows,cmd=="ping")
+ }
  m,e:=mgr.Connect();if e!=nil{return 14};defer m.Disconnect()
  n,_:=services.ServiceNameOfTunnel(name)
  s,e:=m.OpenService(n)
@@ -81,11 +86,18 @@ func run(cmd string)int{
  }
  if cmd=="stop"{return 0}
  if cmd=="status"{if _,e=os.Stat(profile);e==nil{return 1};return 0}
- if cmd=="forget"{if s!=nil&&s.Delete()!=nil{return 16};if e=os.Remove(profile);e!=nil&&!os.IsNotExist(e){return 18};return 0}
- if cmd=="import"{
-  input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+1));if err!=nil{return 20};defer clear(input)
-  text,err:=parse(string(input));if err==unsupported{return 21};if err!=nil{return 20}
-  if prepare()!=nil||save(text)!=nil{return 18};return 1
+ if cmd=="forget"{if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
+ if cmd=="select"{return choose(false)}
+ if cmd=="import"||cmd=="add"{
+  input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+257));if err!=nil{return 20};defer clear(input)
+  raw:=string(input);title:=""
+  if cmd=="add"{
+   title,raw,_=strings.Cut(raw,"\n");title=strings.Join(strings.Fields(title)," ")
+   if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
+  }
+  text,err:=parse(raw);if err==unsupported{return 21};if err!=nil{return 20}
+  if title!=""{text="# VelaRoute: "+title+"\n"+text}
+  if prepare()!=nil||preserve()!=nil||save(text)!=nil{return 18};return 1
  }
  if cmd!="start"{return 10}
  if prepare()!=nil{return 18}
@@ -133,3 +145,4 @@ func ready(c *conf.Config)bool{
  }
  return true
 }
+
