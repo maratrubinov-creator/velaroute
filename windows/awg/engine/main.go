@@ -1,6 +1,8 @@
 package main
 import (
  "bufio"
+ "crypto/sha256"
+ "fmt"
  "net"
  "strconv"
  _ "embed"
@@ -21,7 +23,7 @@ import (
 )
 //go:embed wintun.dll
 var driver []byte
-var root,profile,exe string
+var root,profile,exe,hyDigest string
 
 func main(){
  if len(os.Args)!=2{os.Exit(10)}
@@ -98,7 +100,7 @@ func run(cmd string)int{
   }
   if q.State!=svc.Stopped{
    if cmd!="status"{return 17}
-   if q.State==svc.Running{c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
+   if q.State==svc.Running{if currentHy(){return 5};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
  if cmd=="check-update"||cmd=="apply-update"{return update(cmd=="apply-update")}
@@ -118,6 +120,11 @@ func run(cmd string)int{
    title,raw,_=strings.Cut(raw,"\n");title=strings.Join(strings.Fields(title)," ")
    if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
   }
+  if raw=strings.TrimSpace(raw);isHy(raw){
+   _,e:=parseHy(raw);if e!=nil{return 31}
+   if prepare()!=nil||preserve()!=nil||save(hyMarker+raw)!=nil{return 18}
+   return 1
+  }
   if cmd=="link"{
    if title==""{title=keyTitle(strings.TrimSpace(raw))}
    var code int
@@ -131,9 +138,14 @@ func run(cmd string)int{
  }
  if cmd!="start"{return 10}
  if prepare()!=nil{return 18}
- c,err:=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}
+ hy:=currentHy()
+ var c *conf.Config
+ var err error
+ if !hy{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
  path,err:=os.Executable();if err!=nil{return 18}
+ if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
  data,err:=os.ReadFile(path);if err!=nil{return 18}
+ if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 32}
  for dst,blob:=range map[string][]byte{exe:data,filepath.Join(root,"wintun.dll"):driver}{
   old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
  }
@@ -153,12 +165,12 @@ func run(cmd string)int{
 func adapterGone()bool{
  adapters,err:=net.Interfaces()
  if err!=nil{return false}
- for _,a:=range adapters{if a.Name==name{return false}}
+ for _,a:=range adapters{if a.Name==name||a.Name=="VelaRouteHY2"{return false}}
  return true
 }
 func launch(s *mgr.Service,c *conf.Config)int{
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
- for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
+ for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
 }
 // Read only the handshake timestamp; never pass UAPI data to the UI or logs.

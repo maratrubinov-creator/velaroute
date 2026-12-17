@@ -36,6 +36,7 @@ func readEntry(data []byte)entry{
  raw,e:=dpapi.Decrypt(data,name)
  if e!=nil{item.title="Ошибка чтения · "+id[:6];return item}
  defer clear(raw)
+ if strings.HasPrefix(string(raw),hyMarker){if p,e:=parseHy(string(raw[len(hyMarker):]));e==nil{item.title="HY2 · "+p.Label;item.host=p.Host};return item}
  first,_,_:=strings.Cut(string(raw),"\n")
  if title,ok:=strings.CutPrefix(first,"# VelaRoute: ");ok&&title!=""{item.title=title}
  if c,e:=conf.FromWgQuick(string(raw),name);e==nil&&len(c.Peers)==1{item.host=c.Peers[0].Endpoint.Host}
@@ -129,4 +130,10 @@ func echo(ip net.IP)(uint32,bool){
   offset=28
  }
  return binary.LittleEndian.Uint32(reply[offset+4:]),count>0&&binary.LittleEndian.Uint32(reply[offset:])==0
+}
+
+func currentHy()bool{
+ b,e:=os.ReadFile(profile);if e!=nil{return false}
+ raw,e:=dpapi.Decrypt(b,name);if e!=nil{return false};defer clear(raw)
+ return strings.HasPrefix(string(raw),hyMarker)
 }

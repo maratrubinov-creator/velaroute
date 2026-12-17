@@ -15,6 +15,12 @@ jobs:
           repository: amnezia-vpn/amneziawg-windows
           ref: e90531d15802cb976773f3b63443bc281f738ca3
           path: upstream
+      - uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box
+          ref: 73bfb99ebce7923c485435e4faf8571b412065a9
+          path: box
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version-file: upstream/go.mod
@@ -30,10 +36,20 @@ jobs:
           Copy-Item driver/wintun/LICENSE.txt dist/WINTUN-LICENSE.txt
           Copy-Item LICENSE dist/
           Copy-Item upstream/README.md dist/AMNEZIAWG-WINDOWS.md
+          Copy-Item windows/awg/hy box/velahy -Recurse
+          Copy-Item windows/awg/engine/hy.go box/velahy/
+          Copy-Item box/LICENSE dist/SING-BOX-LICENSE.txt
+          Push-Location box
+          go test -mod=readonly -tags with_quic -v ./velahy
+          if ($LASTEXITCODE) {exit 1}
+          go build -mod=readonly -tags with_quic -trimpath -ldflags="-s -w" -o ../dist/VelaHy.exe ./velahy
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
+          $hyDigest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant()
           Push-Location upstream
           go test -mod=readonly -v ./velaroute
           if ($LASTEXITCODE) {exit 1}
-          go build -mod=readonly -trimpath -ldflags="-s -w" -o ../dist/VelaEngine.exe ./velaroute
+          go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
           $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun
           $i = 0
