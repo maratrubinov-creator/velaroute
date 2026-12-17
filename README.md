@@ -4,14 +4,14 @@
 
 ## VelaRoute AWG · Windows x64
 
-**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.0-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.0-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.0-awg.1/SHA256SUMS) · [Описание v0.4.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.4.0-awg.1) · [Проверки](https://github.com/maratrubinov-creator/velaroute/actions/runs/50115096449)
+**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.1-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.1-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.1-awg.1/SHA256SUMS) · [Описание v0.4.1-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.4.1-awg.1) · [Проверки](https://github.com/maratrubinov-creator/velaroute/actions/runs/50118620176)
 
 > [!WARNING]
 > Тестовая сборка. Установщик без цифровой подписи. Требуются права администратора. Шифрованный обмен проверен между тестовыми узлами. Внешний сервер, полный маршрут и отсутствие утечек DNS и IPv6 требуют проверки.
 
 ![VelaRoute AWG на Windows с тремя тестовыми профилями](docs/screens/awg-windows.png)
 
-В окне показаны тестовые данные. Пинг измерен на локальной машине.
+В окне показаны тестовые данные.
 
 ### Быстрый запуск
 
@@ -25,7 +25,7 @@
 
 Профили зашифрованы средствами Windows и доступны администраторам компьютера. После аварийного закрытия окна служба может продолжить работу. Откройте приложение снова и отключите туннель.
 
-[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.4.0-awg.1/windows/awg) · [Разработка в PR №4](https://github.com/maratrubinov-creator/velaroute/pull/4) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
+[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.4.1-awg.1/windows/awg) · [Разработка в PR №4](https://github.com/maratrubinov-creator/velaroute/pull/4) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
 
 ## Архив · VLESS RAW/TCP + REALITY
 
