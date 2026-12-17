@@ -80,5 +80,16 @@
     "exe": "97a8aaa5ca26d1b404098b24af6e73dcb1e46a50295aa3cc4d69f02ddffbf714",
     "title": "VelaRoute 0.6.0-awg.1 · Адаптивное окно и Hysteria 2",
     "sourceBranch": "release/v0.6.0-awg.1"
+  },
+  {
+    "tag": "v0.6.1-awg.1",
+    "run": 50136695340,
+    "sha": "9dab5d253d0a327161288190b732005ef41961d0",
+    "zip": "sha256:806f8475517dacbcb16534d0fb3d0508e6342139c10910244aa22dfb0f53996f",
+    "preview": "sha256:0eb36add851eeffcb2ef500d9f3bb02617128947db871c0660a5210b03ef847f",
+    "setup": "sha256:0df2b2d44428e88752891d26ad53f654258c81fba909eda7b6d6b2a87a4cd579",
+    "exe": "565182432febfcb5475b68d62fab85a821a8d034ad590d6a64be85954fd2f1df",
+    "title": "VelaRoute 0.6.1-awg.1 · Исправлен импорт ссылок Hysteria 2",
+    "sourceBranch": "release/v0.6.1-awg.1"
   }
 ]
