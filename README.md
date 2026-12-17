@@ -4,10 +4,10 @@
 
 ## VelaRoute AWG · Windows x64
 
-**[Скачать VelaRoute-AWG-Windows-x64.zip](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.3.0-awg.1/VelaRoute-AWG-Windows-x64.zip)** · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.3.0-awg.1/SHA256SUMS) · [Описание v0.3.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.3.0-awg.1) · [Проверки](https://github.com/maratrubinov-creator/velaroute/actions/runs/50110483754)
+**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.0-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.0-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.4.0-awg.1/SHA256SUMS) · [Описание v0.4.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.4.0-awg.1) · [Проверки](https://github.com/maratrubinov-creator/velaroute/actions/runs/50115096449)
 
 > [!WARNING]
-> Тестовая сборка. Требуются права администратора. Шифрованный обмен проверен между тестовыми узлами. Внешний сервер, полный маршрут и отсутствие утечек DNS и IPv6 требуют проверки.
+> Тестовая сборка. Установщик без цифровой подписи. Требуются права администратора. Шифрованный обмен проверен между тестовыми узлами. Внешний сервер, полный маршрут и отсутствие утечек DNS и IPv6 требуют проверки.
 
 ![VelaRoute AWG на Windows с тремя тестовыми профилями](docs/screens/awg-windows.png)
 
@@ -15,15 +15,17 @@
 
 ### Быстрый запуск
 
-1. Отключите другой VPN. Распакуйте весь архив в отдельную папку, запустите `VelaRoute.exe` и подтвердите запрос Windows. Устанавливать AmneziaVPN не требуется.
+1. Отключите другой VPN. Закройте предыдущий клиент и запустите установщик. Для портативной версии распакуйте ZIP в отдельную папку и запустите `VelaRoute.exe`. Устанавливать AmneziaVPN не требуется.
 2. Укажите название по желанию. Выберите файл `.conf` или вставьте `vpn://`, `amneziawg://` с конфигурацией в Base64 либо прямую HTTPS-ссылку на профиль и нажмите **По ссылке**. Загрузка однократная, до 1 МБ, без перенаправлений.
 3. Выберите профиль и нажмите **Подключить**. Для остановки нажмите ту же кнопку. Перед сменой профиля отключите туннель.
+
+**Обновление и удаление.** Отключите туннель и нажмите «Обновления». Для приватного репозитория нужен авторизованный GitHub CLI либо скачивание установщика через браузер. Удаление через «Установленные приложения» сохраняет профили.
 
 **Пинг всех** проверяет ICMP по текущим маршрутам Windows. Сервер может не отвечать на ICMP и при этом принимать VPN-соединения. Статус «Подключено» означает успешный обмен ключами за последние три минуты.
 
 Профили зашифрованы средствами Windows и доступны администраторам компьютера. После аварийного закрытия окна служба может продолжить работу. Откройте приложение снова и отключите туннель.
 
-[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.3.0-awg.1/windows/awg) · [Разработка в PR №4](https://github.com/maratrubinov-creator/velaroute/pull/4) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
+[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.4.0-awg.1/windows/awg) · [Разработка в PR №4](https://github.com/maratrubinov-creator/velaroute/pull/4) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
 
 ## Архив · VLESS RAW/TCP + REALITY
 
