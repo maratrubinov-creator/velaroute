@@ -135,7 +135,7 @@ u.ShowWindow(h,3)
 wait(lambda:u.IsZoomed(h))
 time.sleep(.5)
 assert width(9)>=small
-paste('hy2://'+os.urandom(16).hex()+'@127.0.0.1:443/?sni=example.org#Helsinki',True)
+paste('hysteria2://'+os.urandom(16).hex()+'@127.0.0.1:443?alpn=h3&security=tls&sni=example.org#Helsinki',True)
 command(3)
 wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
 assert first()=='Helsinki'

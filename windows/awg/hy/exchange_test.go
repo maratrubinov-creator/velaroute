@@ -24,7 +24,7 @@ func TestLocalExchange(t *testing.T){
  server,_:=json.Marshal(obj{"inbounds":[]obj{{"type":"hysteria2","listen":"127.0.0.1","listen_port":port,"users":[]obj{{"password":"local-test"}},"tls":obj{"enabled":true,"certificate":cert,"key":pk}}},"outbounds":[]obj{{"type":"direct"}}})
  srv,e:=instance(ctx,server);if e!=nil{t.Fatal(e)}
  if e=srv.Start();e!=nil{t.Fatal(e)};defer srv.Close()
- p,e:=parseHy(fmt.Sprintf("hy2://local-test@127.0.0.1:%d?sni=example.com",port));if e!=nil{t.Fatal(e)}
+ p,e:=parseHy(fmt.Sprintf("hy2://local-test@127.0.0.1:%d?alpn=h3&security=tls&sni=example.com",port));if e!=nil{t.Fatal(e)}
  data,e:=p.config();if e!=nil{t.Fatal(e)}
  var config struct{Outbounds []obj `json:"outbounds"`}
  if e=json.Unmarshal(data,&config);e!=nil{t.Fatal(e)}

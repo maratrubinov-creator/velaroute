@@ -60,7 +60,7 @@ pub unsafe fn paint(h:HWND){
  let icon=LoadImageW(GetModuleHandleW(null()),1usize as _,IMAGE_ICON,48,48,LR_SHARED);
  DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
  txt(dc,area(78,15,320,46),"VelaRoute",1,INK,0);
- txt(dc,area(215,18,w-441,42),"AmneziaWG   ·   Hysteria 2   ·   0.6.0-awg.1",3,MUTED,DT_RIGHT);
+ txt(dc,area(215,18,w-441,42),"AmneziaWG   ·   Hysteria 2   ·   0.6.1-awg.1",3,MUTED,DT_RIGHT);
  for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,WHITE,LINE,22)}
  txt(dc,area(44,94,152,36),"Профили",2,INK,0);
  txt(dc,area(45,136,135,24),"Название",3,MUTED,0);
