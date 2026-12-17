@@ -34,16 +34,17 @@ pub unsafe fn paint(h:HWND){
  let icon=LoadImageW(GetModuleHandleW(null()),1usize as _,IMAGE_ICON,48,48,LR_SHARED);
  DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
  txt(dc,area(78,15,320,46),"VelaRoute",1,INK,0);
- txt(dc,area(264,18,302,42),"AmneziaWG   ·   0.4.1-awg.1",0,MUTED,DT_RIGHT);
+ txt(dc,area(264,18,302,42),"AmneziaWG   ·   0.4.2-awg.1",0,MUTED,DT_RIGHT);
  for r in [area(24,80,360,464),area(400,80,368,172),area(400,266,368,278)]{rect(dc,r,WHITE,LINE,22)}
  txt(dc,area(44,94,152,36),"Профили",2,INK,0);
  txt(dc,area(45,136,135,24),"Название",3,MUTED,0);
  txt(dc,area(228,136,116,24),"Пинг",3,MUTED,DT_RIGHT);
  txt(dc,area(420,94,330,24),"Состояние туннеля",3,MUTED,0);
  txt(dc,area(420,279,326,32),"Добавить профиль",2,INK,0);
- txt(dc,area(420,317,320,22),"Название  ·  необязательно",3,MUTED,0);
- txt(dc,area(420,388,320,24),"Ссылка HTTPS или ключ AmneziaWG",3,MUTED,0);
- for y in [343,415]{rect(dc,area(420,y,328,36),WHITE,LINE,10)}
+ txt(dc,area(420,321,328,24),"Ключ AmneziaVPN или ссылка HTTPS",3,MUTED,0);
+ rect(dc,area(420,351,219,40),WHITE,LINE,10);
+ txt(dc,area(420,405,328,24),"Имя профиля берётся из ключа или файла.",3,MUTED,0);
+ txt(dc,area(420,431,328,24),"Для добавления отключите туннель.",3,MUTED,0);
  EndPaint(h,&ps);
 }
 pub unsafe fn color(dc:HDC,child:HWND)->isize{
@@ -100,16 +101,15 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){
  (7,"BUTTON","Пинг всех",245,94,118,36,btn,0),
  (6,"BUTTON","Удалить выбранный",44,484,320,40,btn,0),
  (4,"BUTTON","Подключить",420,193,328,40,btn,0),
- (8,"EDIT","",429,350,310,24,WS_TABSTOP|0x80,0),
- (2,"EDIT","",429,422,310,24,WS_TABSTOP|0xa0,0),
- (3,"BUTTON","По ссылке",420,484,158,40,btn,0),
+ (17,"BUTTON","Вставить",648,351,100,40,btn,0),
+ (2,"EDIT","",429,359,201,24,WS_TABSTOP|0xa0,0),
+ (3,"BUTTON","Добавить",420,484,158,40,btn,0),
  (1,"BUTTON","Файл .conf",590,484,158,40,btn,0)]{
  let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_CHILD|style|if id==9{0}else{WS_VISIBLE},x,y,width,height,h,id as usize as _,instance,null());
  SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);
  if id<10||id==16{EnableWindow(c,0);}
  }
  SendMessageW(GetDlgItem(h,9),LB_SETITEMHEIGHT,0,48);
- SendMessageW(GetDlgItem(h,8),0x00C5,48,0);
  SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);
 }
 

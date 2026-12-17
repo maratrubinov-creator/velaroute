@@ -119,11 +119,13 @@ func run(cmd string)int{
    if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
   }
   if cmd=="link"{
+   if title==""{title=keyTitle(strings.TrimSpace(raw))}
    var code int
    raw,code=fromLink(raw,nil)
    if code!=0{return code}
   }
-  text,err:=parse(raw);if err==unsupported{return 21};if err!=nil{return 20}
+  if title==""{title=keyTitle(strings.TrimSpace(raw))}
+  text,err:=parseNamed(raw,&title);if err==unsupported{return 21};if err!=nil{return 20}
   if title!=""{text="# VelaRoute: "+title+"\n"+text}
   if prepare()!=nil||preserve()!=nil||save(text)!=nil{return 18};return 1
  }

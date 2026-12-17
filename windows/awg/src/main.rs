@@ -84,7 +84,7 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
  if BUSY.replace(true){return}
  POLL.set(cmd=="status");
  if cmd!="status"{
-  for id in [1,2,3,4,6,8,9,16]{EnableWindow(GetDlgItem(h,id),0);}
+  for id in [1,3,4,6,9,16]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
   label(h,11,match cmd{"check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
@@ -96,7 +96,7 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
   PostMessageW(window as HWND,DONE,code as usize,(cmd=="status") as isize);
  });
 }
-unsafe fn file(h:HWND)->Option<Vec<u8>>{
+unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{
  let mut buf=[0u16;32768];
  let mut d:OPENFILENAMEW=zeroed();let filter=wide("AmneziaWG (*.conf)\0*.conf\0Все файлы\0*.*\0");
  d.lStructSize=size_of::<OPENFILENAMEW>() as u32;d.hwndOwner=h;d.lpstrFilter=filter.as_ptr();
@@ -104,8 +104,9 @@ unsafe fn file(h:HWND)->Option<Vec<u8>>{
  if GetOpenFileNameW(&mut d)==0{return None}
  let path=std::ffi::OsString::from_wide(&buf[..buf.iter().position(|&x|x==0)?]);
  let mut b=Vec::new();
- if std::fs::File::open(path).and_then(|f|f.take(1048577).read_to_end(&mut b)).is_err(){label(h,12,"Не удалось прочитать файл.");return None}
- Some(b)
+ if std::fs::File::open(&path).and_then(|f|f.take(1048577).read_to_end(&mut b)).is_err(){label(h,12,"Не удалось прочитать файл.");return None}
+ let stem=std::path::Path::new(&path).file_stem()?.to_string_lossy().into_owned();
+ Some((stem,b))
 }
 unsafe fn result(h:HWND,code:i32,poll:bool){
  BUSY.set(false);
@@ -145,7 +146,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   18=>"Ошибка доступа к защищённому хранилищу.",20=>"Некорректный профиль. Проверьте файл или ключ.",
   21=>"Нужен экспорт AmneziaWG для одного сервера без скриптов.",
   22=>"Ошибка запуска. Проверьте профиль и драйвер Wintun.",23=>"Служба не ответила за 40 секунд.",
-  24=>"Профиль изменился. Проверьте выбор.",25=>"Введите короткое название без ссылки.",
+  24=>"Профиль изменился. Проверьте выбор.",25=>"Проверьте имя файла.",
   26=>"Вставьте https://, vpn:// или amneziawg://.",
   27=>"Проверьте доступность ссылки и сертификат HTTPS.",
   28=>"Нужна прямая ссылка без перенаправления.",
@@ -170,12 +171,12 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   let prev=STATE.replace(code);
   if prev<0||code==0||(!poll&&code==1&&prev<2){refresh(h,false)}
   label(h,11,msg);
-  if !poll&&code==1&&prev<2{label(h,8,"");}
+
   if !poll||poll&&prev==2&&code==1{label(h,12,if poll&&prev==2&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
  }
  label(h,4,if (2..=4).contains(&code){"Отключить"}else{"Подключить"});
  InvalidateRect(GetDlgItem(h,4),null(),1);
- for (id,on) in [(16,code<2),(8,code<2),(9,code==1),(1,code<2),(2,code<2),(3,code<2),(4,(1..=4).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
+ for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=4).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
  label(h,13,if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
 }
 unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
@@ -198,6 +199,14 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
+  if id==17{
+   let input=GetDlgItem(h,2);
+   windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus(input);
+   SendMessageW(input,0xB1,0,-1);
+   SendMessageW(input,WM_PASTE,0,0);
+   label(h,12,if GetWindowTextLengthW(input)==0{"Скопируйте ключ или ссылку и повторите вставку."}else{""});
+   return 0
+  }
   if BUSY.get(){
    if matches!(id,1|3|6|7)&&POLL.get(){QUEUED.set(100+id as i32)}
    if id==16&&POLL.get(){QUEUED.set(16)}
@@ -208,15 +217,13 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
    16=>request(h,"check-update",vec![]),
    7=>refresh(h,true),
    1|3=>{
-    let data=if id==1{let Some(b)=file(h) else{return 0};b}else{
+    let (name,data)=if id==1{let Some(b)=file(h) else{return 0};b}else{
      let input=GetDlgItem(h,2);let n=GetWindowTextLengthW(input);
      if n==0{label(h,12,"Вставьте ссылку или ключ в поле.");return 0}
      let mut b=vec![0u16;n as usize+1];GetWindowTextW(input,b.as_mut_ptr(),n+1);
-     let v=String::from_utf16_lossy(&b[..n as usize]).into_bytes();b.fill(0);v
+     let v=String::from_utf16_lossy(&b[..n as usize]).into_bytes();b.fill(0);(String::new(),v)
     };
-    let mut name=[0u16;64];
-    let len=GetWindowTextW(GetDlgItem(h,8),name.as_mut_ptr(),64);
-    let mut payload=String::from_utf16_lossy(&name[..len as usize]).into_bytes();
+    let mut payload=name.into_bytes();
     payload.push(10);payload.extend(data);
     label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
     request(h,if id==1{"add"}else{"link"},payload)
@@ -248,7 +255,12 @@ fn main(){unsafe{
  if h.is_null(){return}
  fluent::controls(h,instance);
  ShowWindow(h,SW_SHOW);request(h,"status",vec![]);SetTimer(h,1,4000,None);
- let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();if !(if modal.is_null(){IsDialogMessageW(h,&msg)!=0}else{fluent::dialog_key(modal,&msg)}){TranslateMessage(&msg);DispatchMessageW(&msg);}}
+ let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
+  if modal.is_null()&&msg.hwnd==GetDlgItem(h,2)&&msg.message==WM_KEYDOWN{
+   use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
+   if (msg.wParam==86&&GetKeyState(17)<0)||(msg.wParam==45&&GetKeyState(16)<0){SendMessageW(msg.hwnd,WM_PASTE,0,0);continue}
+  }
+  if !(if modal.is_null(){IsDialogMessageW(h,&msg)!=0}else{fluent::dialog_key(modal,&msg)}){TranslateMessage(&msg);DispatchMessageW(&msg);}}
  for f in fluent::FONTS.get(){DeleteObject(f);}
 }}
 

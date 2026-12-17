@@ -9,6 +9,8 @@ import (
  "errors"
  "io"
  "net"
+ "net/url"
+ "unicode"
  "strings"
  "github.com/amnezia-vpn/amneziawg-windows/v3/conf"
 )
@@ -17,7 +19,28 @@ const limit = 1<<20
 var invalid=errors.New("invalid")
 var unsupported=errors.New("unsupported")
 
-func unpack(s string)(string,error){
+type userFields struct {
+ Username,ClientName,User,Name,Description string
+ Snake string `json:"user_name"`
+ ClientSnake string `json:"client_name"`
+}
+func safeTitle(values ...string)string{
+ for _,v:=range values{
+  v=strings.TrimSpace(v)
+  if v==""||len(v)>240||strings.Contains(v,"://")||strings.IndexFunc(v,func(r rune)bool{return unicode.IsControl(r)||unicode.In(r,unicode.Cf)})>=0{continue}
+  return v
+ }
+ return ""
+}
+func keyTitle(link string)string{
+ if !strings.HasPrefix(link,"vpn://")&&!strings.HasPrefix(link,"amneziawg://"){return ""}
+ _,s,_:=strings.Cut(link,"#")
+ name,_:=url.PathUnescape(s)
+ return safeTitle(name)
+}
+func unpack(s string)(string,error){return unpackNamed(s,nil)}
+func unpackNamed(s string,title *string)(string,error){
+ s,_,_=strings.Cut(s,"#")
  raw,err:=base64.RawURLEncoding.DecodeString(strings.TrimRight(strings.NewReplacer("+","-","/","_").Replace(s),"="))
  if err!=nil || len(raw)<5{return "",invalid}
  if raw[0]!='{'{
@@ -39,6 +62,11 @@ func unpack(s string)(string,error){
   if json.Unmarshal(data,&obj)!=nil||obj.Config==""{continue}
   if profile!=""{return "",unsupported}
   profile=obj.Config
+  if title!=nil&&*title==""{
+   var user,client userFields
+   _=json.Unmarshal(raw,&user);_=json.Unmarshal(data,&client)
+   *title=safeTitle(client.Username,client.Snake,client.ClientName,client.ClientSnake,client.User,user.Username,user.Snake,user.ClientName,user.ClientSnake,user.User,client.Name,user.Name,user.Description)
+  }
  }
  if profile==""{return "",unsupported}
  for k,v:=range map[string]string{"$PRIMARY_DNS":root.DNS1,"$SECONDARY_DNS":root.DNS2}{
@@ -46,10 +74,11 @@ func unpack(s string)(string,error){
  }
  return profile,nil
 }
-func parse(s string)(string,error){
+func parse(s string)(string,error){return parseNamed(s,nil)}
+func parseNamed(s string,title *string)(string,error){
  if len(s)>limit{return "",invalid}
  s=strings.TrimSpace(strings.TrimPrefix(s,"\ufeff"))
- if strings.HasPrefix(s,"vpn://"){var e error;s,e=unpack(s[6:]);if e!=nil{return "",e}}
+ if strings.HasPrefix(s,"vpn://"){var e error;s,e=unpackNamed(s[6:],title);if e!=nil{return "",e}}
  if strings.ContainsRune(s,0){return "",invalid}
  var clean []string
  for _,line:=range strings.Split(s,"\n"){

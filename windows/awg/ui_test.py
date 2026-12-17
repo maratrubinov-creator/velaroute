@@ -44,12 +44,28 @@ def typechars(n,s):
 def count():
     return u.SendMessageW(control(9),395,0,0)
 wait(lambda:u.IsWindowEnabled(control(3)))
+assert not u.GetDlgItem(h,8)
+def paste(s,button):
+    # Synthetic data only on the disposable GitHub runner.
+    k=c.WinDLL('kernel32')
+    k.GlobalAlloc.restype=k.GlobalLock.restype=u.SetClipboardData.restype=c.c_void_p
+    data=(s+'\0').encode('utf-16le')
+    mem=c.c_void_p(k.GlobalAlloc(2,len(data)))
+    c.memmove(k.GlobalLock(mem),data,len(data))
+    k.GlobalUnlock(mem)
+    wait(lambda:u.OpenClipboard(w.HWND(h)))
+    try:
+        assert u.EmptyClipboard() and u.SetClipboardData(13,mem)
+    finally:
+        u.CloseClipboard()
+    if button: command(17)
+    else: u.SendMessageW(control(2),0x302,0,0)
+    assert u.SendMessageW(control(2),14,0,0)==len(s)
 for i,title in enumerate(["Москва","Стокгольм","Нидерланды"]):
     key=lambda:base64.b64encode(os.urandom(32)).decode()
     profile=f"[Interface]\nPrivateKey = {key()}\nAddress = 192.0.2.3/32\n[Peer]\nPublicKey = {key()}\nAllowedIPs = 192.0.2.4/32\nEndpoint = 127.0.0.1:{45101+i}\n"
-    export={"containers":[{"container":"amnezia-awg","awg":{"last_config":{"config":profile}}}]}
-    typechars(8,title)
-    typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
+    export={"userName":title,"containers":[{"container":"amnezia-awg","awg":{"last_config":{"config":profile}}}]}
+    paste("vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode(),i!=1)
     print('Adding profile',i+1)
     command(3)
     wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
@@ -129,7 +145,7 @@ d=show_dialog()
 u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==2 and u.IsWindowEnabled(control(4)))
 assert first()!=saved
-typechars(8,'Проверка')
+export['userName']='Проверка'
 typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
 command(3)
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
