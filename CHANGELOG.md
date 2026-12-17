@@ -1,5 +1,9 @@
 # История выпусков
 
+## [v0.6.1-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.6.1-awg.1) · 17 декабря 2026
+
+Исправлена ошибка 71 при добавлении ссылок Hysteria 2 с явными параметрами alpn=h3 и security=tls.
+
 ## [v0.6.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.6.0-awg.1) · 17 декабря 2026
 
 Окно запускается развёрнутым и адаптируется к размеру экрана. Добавлены профили Hysteria 2 по ссылке, защищённое хранение, служба TUN и общий список с AmneziaWG.
