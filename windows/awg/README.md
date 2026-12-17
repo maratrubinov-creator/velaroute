@@ -1,4 +1,4 @@
-# VelaRoute AWG 0.4.0-awg.1 • Windows x64
+# VelaRoute AWG 0.4.1-awg.1 • Windows x64
 
 ## Установка и обновление
 

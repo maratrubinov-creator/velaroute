@@ -104,7 +104,12 @@ func run(cmd string)int{
  if cmd=="check-update"||cmd=="apply-update"{return update(cmd=="apply-update")}
  if cmd=="stop"{return 0}
  if cmd=="status"{if _,e=os.Stat(profile);e==nil{return 1};return 0}
- if cmd=="forget"{if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
+ if cmd=="forget"||cmd=="forget-selected"{
+  if cmd=="forget-selected"{
+   id,err:=io.ReadAll(io.LimitReader(os.Stdin,65));data,readErr:=os.ReadFile(profile)
+   if err!=nil||readErr!=nil||string(id)!=identity(data){return 24}
+  }
+  if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
  if cmd=="select"{return choose(false)}
  if cmd=="import"||cmd=="add"||cmd=="link"{
   input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+257));if err!=nil{return 20};defer clear(input)

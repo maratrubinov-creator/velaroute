@@ -34,7 +34,7 @@ pub unsafe fn paint(h:HWND){
  rect(dc,area(24,18,42,42),BLUE,BLUE,18);
  txt(dc,area(24,17,42,42),"V",1,WHITE,DT_CENTER);
  txt(dc,area(78,15,320,46),"VelaRoute",1,INK,0);
- txt(dc,area(264,18,302,42),"AmneziaWG   ·   0.4.0-awg.1",0,MUTED,DT_RIGHT);
+ txt(dc,area(264,18,302,42),"AmneziaWG   ·   0.4.1-awg.1",0,MUTED,DT_RIGHT);
  for r in [area(24,80,360,464),area(400,80,368,172),area(400,266,368,278)]{rect(dc,r,WHITE,LINE,22)}
  txt(dc,area(44,94,152,36),"Профили",2,INK,0);
  txt(dc,area(45,136,135,24),"Название",3,MUTED,0);
@@ -74,12 +74,12 @@ pub unsafe fn draw(i:&Item){
   });
  }else{
   let enabled=IsWindowEnabled(i.hwnd)!=0;
-  let primary=i.id==4&&enabled;
+  let primary=matches!(i.id,4|41)&&enabled;
   let pressed=i.state&1!=0;
-  let bg=if !enabled{rgb(0xf0f2f5)}else if primary{if pressed{rgb(0x005398)}else if STATE.get()>=2{rgb(0x99401d)}else{BLUE}}else if pressed{rgb(0xe3effc)}else{WHITE};
+  let bg=if !enabled{rgb(0xf0f2f5)}else if i.id==41{if pressed{rgb(0x932126)}else{rgb(0xc42b32)}}else if primary{if pressed{rgb(0x005398)}else if STATE.get()>=2{rgb(0x99401d)}else{BLUE}}else if pressed{rgb(0xe3effc)}else{WHITE};
   let fg=if !enabled{rgb(0x7d8b99)}else if primary{WHITE}else if i.id==6{rgb(0xb12c33)}else{INK};
   let mut title=[0u16;96];let n=GetWindowTextW(i.hwnd,title.as_mut_ptr(),96);
-  FillRect(dc,&r,GetStockObject(WHITE_BRUSH));
+  if matches!(i.id,40|41){SetDCBrushColor(dc,BG);FillRect(dc,&r,GetStockObject(DC_BRUSH));}else{FillRect(dc,&r,GetStockObject(WHITE_BRUSH));}
   rect(dc,r,bg,if primary{bg}else{LINE},12);
   txt(dc,r,&String::from_utf16_lossy(&title[..n as usize]),0,fg,DT_CENTER);
  }
@@ -111,4 +111,84 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){
  SendMessageW(GetDlgItem(h,9),LB_SETITEMHEIGHT,0,48);
  SendMessageW(GetDlgItem(h,8),0x00C5,48,0);
  SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);
+}
+
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus,GetFocus};
+thread_local!{
+ static DELETE_WINDOW:Cell<HWND>=const{Cell::new(null_mut())};
+ static TARGET:std::cell::RefCell<Option<(String,String)>>=const{std::cell::RefCell::new(None)};
+}
+pub fn dialog()->HWND{DELETE_WINDOW.get()}
+
+unsafe fn finish(h:HWND,remove:bool){
+ let owner=GetWindow(h,GW_OWNER);
+ let selected=TARGET.with(|t|t.take());
+ DELETE_WINDOW.set(null_mut());
+ EnableWindow(owner,1);
+ DestroyWindow(h);
+ SetForegroundWindow(owner);
+ SetFocus(GetDlgItem(owner,6));
+ if remove{
+  if let Some((id,_))=selected{request(owner,"forget-selected",id.into_bytes())}
+ }
+}
+
+unsafe extern "system" fn delete_proc(h:HWND,m:u32,w:usize,l:isize)->isize{
+ match m{
+  WM_PAINT=>{
+   let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
+   SetDCBrushColor(dc,BG);FillRect(dc,&area(0,136,456,80),GetStockObject(DC_BRUSH));
+   FillRect(dc,&area(0,0,456,136),GetStockObject(WHITE_BRUSH));
+   rect(dc,area(0,135,456,1),LINE,LINE,0);
+   txt(dc,area(24,16,408,35),"Удалить профиль?",1,INK,0);
+   TARGET.with(|t|if let Some((_,title))=t.borrow().as_ref(){
+    txt(dc,area(24,56,408,28),title,2,BLUE,0);
+   });
+   txt(dc,area(24,90,408,28),"Исходный файл и другие профили сохранятся.",0,MUTED,0);
+   EndPaint(h,&ps);
+  },
+  WM_DRAWITEM=>{draw(&*(l as *const Item));return 1},
+  WM_CLOSE=>finish(h,false),
+  WM_COMMAND if w>>16==0=>match w&65535{
+   2|40=>finish(h,false),
+   41 if l as HWND==GetDlgItem(h,41)=>finish(h,true),
+   _=>{}
+  },
+  _=>return DefWindowProcW(h,m,w,l),
+ };0
+}
+pub unsafe fn dialog_key(h:HWND,msg:&MSG)->bool{
+ if msg.message==WM_KEYDOWN{
+  match msg.wParam{
+   27=>{finish(h,false);return true},
+   13=>{finish(h,GetFocus()==GetDlgItem(h,41));return true},
+   _=>{}
+  }
+ }
+ IsDialogMessageW(h,msg)!=0
+}
+pub unsafe fn confirm_delete(owner:HWND){
+ if !dialog().is_null()||STATE.get()!=1{return}
+ let Some(row)=ROWS.with(|rs|rs.borrow().first().map(|r|(r.id.clone(),r.title.clone()))) else{return};
+ let instance=GetModuleHandleW(null());
+ let class=wide("VelaRouteDeleteProfile");
+ let mut wc:WNDCLASSW=zeroed();
+ wc.lpfnWndProc=Some(delete_proc);wc.lpszClassName=class.as_ptr();wc.hInstance=instance;
+ wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);
+ wc.hbrBackground=GetSysColorBrush(COLOR_BTNFACE);
+ RegisterClassW(&wc);
+ let style=WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN;
+ let mut r=area(0,0,456,216);AdjustWindowRectEx(&mut r,style,0,WS_EX_DLGMODALFRAME);
+ let (width,height)=(r.right-r.left,r.bottom-r.top);
+ let mut parent:RECT=zeroed();GetWindowRect(owner,&mut parent);
+ let h=CreateWindowExW(WS_EX_DLGMODALFRAME,class.as_ptr(),wide("VelaRoute · Удаление профиля").as_ptr(),style,
+  (parent.left+parent.right-width)/2,(parent.top+parent.bottom-height)/2,width,height,owner,null_mut(),instance,null());
+ if h.is_null(){label(owner,12,"Не удалось открыть подтверждение удаления.");return}
+ for (id,x,title) in [(40,24,"Отмена"),(41,234,"Удалить")]{
+  let b=CreateWindowExW(0,wide("BUTTON").as_ptr(),wide(title).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|11,x,156,198,40,h,id as usize as _,instance,null());
+  if b.is_null(){DestroyWindow(h);return}
+  SendMessageW(b,WM_SETFONT,FONTS.get()[0] as usize,1);
+ }
+ TARGET.with(|t|t.replace(Some(row)));DELETE_WINDOW.set(h);
+ EnableWindow(owner,0);ShowWindow(h,SW_SHOW);SetFocus(GetDlgItem(h,40));
 }

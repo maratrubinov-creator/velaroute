@@ -74,25 +74,59 @@ assert first()!="Нидерланды"
 print('Profile UI and selection OK')
 time.sleep(.4)
 # Capture only the test window with synthetic profile names.
-g=c.WinDLL('gdi32')
-rect=w.RECT()
-u.GetClientRect(h,c.byref(rect))
-width,height=rect.right,rect.bottom
-u.GetDC.restype=g.CreateCompatibleDC.restype=g.CreateCompatibleBitmap.restype=g.SelectObject.restype=c.c_void_p
-dc=c.c_void_p(u.GetDC(h))
-mem=c.c_void_p(g.CreateCompatibleDC(dc))
-bmp=c.c_void_p(g.CreateCompatibleBitmap(dc,width,height))
-old=c.c_void_p(g.SelectObject(mem,bmp))
-u.PrintWindow(h,mem,3)
-g.SelectObject(mem,old)
-header=struct.pack('<IiiHHIIiiII',40,width,-height,1,32,0,0,0,0,0,0)
-buf=c.create_string_buffer(width*height*4)
-assert g.GetDIBits(mem,bmp,0,height,buf,header,0)
-raw=buf.raw
-def chunk(tag,b):
-    return struct.pack('>I',len(b))+tag+b+struct.pack('>I',zlib.crc32(tag+b))
-pixels=bytearray(width*height*3)
-for i in range(3):pixels[i::3]=raw[2-i::4]
-scan=b''.join(b'\0'+pixels[y*width*3:(y+1)*width*3] for y in range(height))
-open('preview.png','wb').write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(scan))+chunk(b'IEND',b''))
-
+def capture(h,path):
+    g=c.WinDLL('gdi32')
+    rect=w.RECT()
+    u.GetClientRect(h,c.byref(rect))
+    width,height=rect.right,rect.bottom
+    u.GetDC.restype=g.CreateCompatibleDC.restype=g.CreateCompatibleBitmap.restype=g.SelectObject.restype=c.c_void_p
+    dc=c.c_void_p(u.GetDC(h))
+    mem=c.c_void_p(g.CreateCompatibleDC(dc))
+    bmp=c.c_void_p(g.CreateCompatibleBitmap(dc,width,height))
+    old=c.c_void_p(g.SelectObject(mem,bmp))
+    u.PrintWindow(h,mem,3)
+    g.SelectObject(mem,old)
+    header=struct.pack('<IiiHHIIiiII',40,width,-height,1,32,0,0,0,0,0,0)
+    buf=c.create_string_buffer(width*height*4)
+    assert g.GetDIBits(mem,bmp,0,height,buf,header,0)
+    raw=buf.raw
+    def chunk(tag,b):
+        return struct.pack('>I',len(b))+tag+b+struct.pack('>I',zlib.crc32(tag+b))
+    pixels=bytearray(width*height*3)
+    for i in range(3):pixels[i::3]=raw[2-i::4]
+    scan=b''.join(b'\0'+pixels[y*width*3:(y+1)*width*3] for y in range(height))
+    open(path,'wb').write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(scan))+chunk(b'IEND',b''))
+    
+    
+capture(h,'preview.png')
+u.FindWindowW.restype=w.HWND
+u.FindWindowW.argtypes=[w.LPCWSTR,w.LPCWSTR]
+def dialog():return u.FindWindowW('VelaRouteDeleteProfile',None)
+def show_dialog():
+    command(6)
+    wait(lambda:dialog() and not u.IsWindowEnabled(h))
+    return dialog()
+def unchanged():
+    wait(lambda:not dialog() and u.IsWindowEnabled(h))
+    assert count()==3 and first()==saved
+saved=first()
+d=show_dialog()
+capture(d,'delete.png')
+u.SendMessageW(d,273,40,u.GetDlgItem(d,40))
+unchanged()
+d=show_dialog()
+u.SendMessageW(d,16,0,0)
+unchanged()
+for key in [27,13]:
+    d=show_dialog()
+    u.PostMessageW(d,256,key,0)
+    unchanged()
+d=show_dialog()
+u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
+wait(lambda:count()==2 and u.IsWindowEnabled(control(4)))
+assert first()!=saved
+typechars(8,'Проверка')
+typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
+command(3)
+wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
+print('Delete dialog cancel, close, Escape, Enter and confirmed deletion OK')

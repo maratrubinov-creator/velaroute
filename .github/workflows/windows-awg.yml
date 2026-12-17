@@ -94,5 +94,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: AWG-UI
-          path: preview.png
+          path: |
+            preview.png
+            delete.png
 

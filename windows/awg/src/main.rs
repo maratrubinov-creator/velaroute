@@ -145,7 +145,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   18=>"Ошибка доступа к защищённому хранилищу.",20=>"Некорректный профиль. Проверьте файл или ключ.",
   21=>"Нужен экспорт AmneziaWG для одного сервера без скриптов.",
   22=>"Ошибка запуска. Проверьте профиль и драйвер Wintun.",23=>"Служба не ответила за 40 секунд.",
-  24=>"Профиль не найден.",25=>"Введите короткое название без ссылки.",
+  24=>"Профиль изменился. Проверьте выбор.",25=>"Введите короткое название без ссылки.",
   26=>"Вставьте https://, vpn:// или amneziawg://.",
   27=>"Проверьте доступность ссылки и сертификат HTTPS.",
   28=>"Нужна прямая ссылка без перенаправления.",
@@ -222,11 +222,12 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
     request(h,if id==1{"add"}else{"link"},payload)
    }
    4=>match STATE.get(){1=>request(h,"start",vec![]),2..=4=>request(h,"stop",vec![]),_=>{}},
-   6=>if confirm(h,"Удалить сохранённый профиль с этого компьютера?"){request(h,"forget",vec![])},
+   6=>fluent::confirm_delete(h),
    _=>{}
   }
  }
  WM_CLOSE=>{
+  if !fluent::dialog().is_null(){return 0}
   if BUSY.get(){if POLL.get(){QUEUED.set(120)}else{label(h,12,"Дождитесь окончания операции.");}return 0}
   if STATE.get()>=2{
    if confirm(h,"Остановить туннель и закрыть VelaRoute?"){EXIT.set(true);request(h,"stop",vec![])}
@@ -246,7 +247,7 @@ fn main(){unsafe{
  if h.is_null(){return}
  fluent::controls(h,instance);
  ShowWindow(h,SW_SHOW);request(h,"status",vec![]);SetTimer(h,1,4000,None);
- let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{if IsDialogMessageW(h,&msg)==0{TranslateMessage(&msg);DispatchMessageW(&msg);}}
+ let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();if !(if modal.is_null(){IsDialogMessageW(h,&msg)!=0}else{fluent::dialog_key(modal,&msg)}){TranslateMessage(&msg);DispatchMessageW(&msg);}}
  for f in fluent::FONTS.get(){DeleteObject(f);}
 }}
 
