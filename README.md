@@ -1,11 +1,33 @@
 # VelaRoute
 
-Нативный VPN-клиент для Windows и Android с общим ядром на Rust.
+Нативный VPN-клиент. Сейчас основное направление разработки — **AmneziaWG для Windows x64**. Прототипы VLESS для Windows и Android доступны отдельно.
+
+## VelaRoute AWG · Windows x64
+
+**[Скачать VelaRoute-AWG-Windows-x64.zip](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.3.0-awg.1/VelaRoute-AWG-Windows-x64.zip)** · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.3.0-awg.1/SHA256SUMS) · [Описание v0.3.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.3.0-awg.1) · [Проверки](https://github.com/maratrubinov-creator/velaroute/actions/runs/50110483754)
 
 > [!WARNING]
-> Ранний прототип. Подключение к настоящему серверу и отсутствие утечек не проверены.
+> Тестовая сборка. Требуются права администратора. Шифрованный обмен проверен между тестовыми узлами. Внешний сервер, полный маршрут и отсутствие утечек DNS и IPv6 требуют проверки.
 
-## Скачать
+![VelaRoute AWG на Windows с тремя тестовыми профилями](docs/screens/awg-windows.png)
+
+В окне показаны тестовые данные. Пинг измерен на локальной машине.
+
+### Быстрый запуск
+
+1. Отключите другой VPN. Распакуйте весь архив в отдельную папку, запустите `VelaRoute.exe` и подтвердите запрос Windows. Устанавливать AmneziaVPN не требуется.
+2. Укажите название по желанию. Выберите файл `.conf` или вставьте `vpn://`, `amneziawg://` с конфигурацией в Base64 либо прямую HTTPS-ссылку на профиль и нажмите **По ссылке**. Загрузка однократная, до 1 МБ, без перенаправлений.
+3. Выберите профиль и нажмите **Подключить**. Для остановки нажмите ту же кнопку. Перед сменой профиля отключите туннель.
+
+**Пинг всех** проверяет ICMP по текущим маршрутам Windows. Сервер может не отвечать на ICMP и при этом принимать VPN-соединения. Статус «Подключено» означает успешный обмен ключами за последние три минуты.
+
+Профили зашифрованы средствами Windows и доступны администраторам компьютера. После аварийного закрытия окна служба может продолжить работу. Откройте приложение снова и отключите туннель.
+
+[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.3.0-awg.1/windows/awg) · [Разработка в PR №4](https://github.com/maratrubinov-creator/velaroute/pull/4) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
+
+## Архив · VLESS RAW/TCP + REALITY
+
+Эти сборки используют Xray и не поддерживают профили AmneziaWG.
 
 | Платформа | Файл | Что умеет |
 | --- | --- | --- |
@@ -14,7 +36,7 @@
 
 APK прототипа 2 не подписан и **не устанавливается**, поэтому для телефона указана прежняя сборка. [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
 
-## Что готово
+### Возможности прототипа 2
 
 | | Состояние |
 | --- | --- |
@@ -24,14 +46,14 @@ APK прототипа 2 не подписан и **не устанавлива�
 | XHTTP, подписки, Hysteria 2, AmneziaWG | нет |
 | Kill Switch, служба Windows | нет |
 
-## Запуск на Windows
+### Запуск VLESS на Windows
 
 1. Распакуйте ZIP в новую папку и не разделяйте файлы.
 2. Запустите `VelaRoute.exe` и вставьте ссылку `vless://`.
 3. **Proxy:** нажмите «Запустить Proxy». В нужной программе укажите `127.0.0.1`, порт `10808` (SOCKS5) или `10809` (HTTP), логин и пароль из окна.
 4. **TUN:** запустите от имени администратора и нажмите «TUN (тест)». Меняются маршруты и DNS системы.
 
-## Известные проблемы
+### Известные проблемы прототипов
 
 - **Android, TUN.** Кнопки «Отключить» и переход из TUN в Proxy, судя по коду, не закрывают VPN-интерфейс: интернет может пропасть. Отключайте VPN в настройках Android. На телефоне не проверено.
 - **Windows.** Ссылка не сохраняется, причина ошибки запуска не показывается.
@@ -42,4 +64,4 @@ APK прототипа 2 не подписан и **не устанавлива�
 
 ## English
 
-Early native VPN client prototype for Windows and Android. Windows: use prototype 2. Android: only the prototype 1 debug APK can be installed (proxy only). Real-server and leak testing are pending.
+Windows x64 development focuses on the standalone AmneziaWG client. VLESS prototypes for Windows and Android remain available separately. All builds are experimental.
