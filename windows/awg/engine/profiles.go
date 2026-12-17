@@ -21,7 +21,7 @@ import (
 
 // Keep the original encrypted service file as the current selection.
 // A crash between archiving and switching can only leave an identical copy.
-type entry struct { id, title, host, delay string }
+type entry struct { id, title, host, delay string;hy bool }
 func identity(data []byte) string { return fmt.Sprintf("%x",sha256.Sum256(data)) }
 func archive(id string) string { return filepath.Join(root,"saved-"+id+".bin") }
 func preserve() error {
@@ -36,7 +36,7 @@ func readEntry(data []byte)entry{
  raw,e:=dpapi.Decrypt(data,name)
  if e!=nil{item.title="Ошибка чтения · "+id[:6];return item}
  defer clear(raw)
- if strings.HasPrefix(string(raw),hyMarker){if p,e:=parseHy(string(raw[len(hyMarker):]));e==nil{item.title="HY2 · "+p.Label;item.host=p.Host};return item}
+ if strings.HasPrefix(string(raw),hyMarker){if p,e:=parseHy(string(raw[len(hyMarker):]));e==nil{item.hy=true;item.title=p.Label;item.host=p.Host};return item}
  first,_,_:=strings.Cut(string(raw),"\n")
  if title,ok:=strings.CutPrefix(first,"# VelaRoute: ");ok&&title!=""{item.title=title}
  if c,e:=conf.FromWgQuick(string(raw),name);e==nil&&len(c.Peers)==1{item.host=c.Peers[0].Endpoint.Host}
@@ -89,7 +89,7 @@ func report(rows []entry,ping bool)int{
   }
   for i:=range rows{jobs<-i};close(jobs);wg.Wait()
  }
- for _,r:=range rows{fmt.Printf("%s\t%s\t%s\n",r.id,r.title,r.delay)}
+ for _,r:=range rows{fmt.Printf("%s\t%s\t%s\t%t\n",r.id,r.title,r.delay,r.hy)}
  return 0
 }
 

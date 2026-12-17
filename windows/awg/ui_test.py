@@ -119,7 +119,34 @@ def capture(h,path):
     open(path,'wb').write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(scan))+chunk(b'IEND',b''))
     
     
+u.FindWindowW.restype=w.HWND
+u.FindWindowW.argtypes=[w.LPCWSTR,w.LPCWSTR]
+assert u.IsZoomed(h)
+u.ShowWindow(h,9)
+u.MoveWindow(h,0,0,808,640,1)
+time.sleep(.4)
+assert not u.IsZoomed(h) and u.IsWindowEnabled(control(2))
+def width(n):
+    r=w.RECT()
+    u.GetWindowRect(control(n),c.byref(r))
+    return r.right-r.left
+small=width(9)
+u.ShowWindow(h,3)
+wait(lambda:u.IsZoomed(h))
+time.sleep(.5)
+assert width(9)>=small
+paste('hy2://'+os.urandom(16).hex()+'@127.0.0.1:443/?sni=example.org#Helsinki',True)
+command(3)
+wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
+assert first()=='Helsinki'
+time.sleep(.5)
 capture(h,'preview.png')
+command(6)
+wait(lambda:u.FindWindowW('VelaRouteDeleteProfile',None))
+dlg=u.FindWindowW('VelaRouteDeleteProfile',None)
+u.SendMessageW(dlg,273,41,u.GetDlgItem(dlg,41))
+wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
+print("Maximize, restore, HY2 UI import and deletion OK")
 u.FindWindowW.restype=w.HWND
 u.FindWindowW.argtypes=[w.LPCWSTR,w.LPCWSTR]
 def dialog():return u.FindWindowW('VelaRouteDeleteProfile',None)

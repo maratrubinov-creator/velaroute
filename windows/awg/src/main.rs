@@ -15,7 +15,7 @@ const DONE:u32=WM_APP+1;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
 unsafe fn label(h:HWND,id:i32,s:&str){SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}
 unsafe fn confirm(h:HWND,s:&str)->bool{MessageBoxW(h,wide(s).as_ptr(),wide("VelaRoute").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES}
-struct Row{id:String,title:String,ping:String}
+struct Row{id:String,title:String,ping:String,hy:bool}
 const LIST:u32=WM_APP+2;
 unsafe fn refresh(h:HWND,ping:bool){
  if ping{
@@ -34,7 +34,7 @@ unsafe fn refresh(h:HWND,ping:bool){
     if !out.status.success(){return None}
     return String::from_utf8(out.stdout).ok()?.lines().map(|line|{
      let mut cols=line.split('\t');
-     Some(Row{id:cols.next()?.into(),title:cols.next()?.into(),ping:cols.next()?.into()})
+     Some(Row{id:cols.next()?.into(),title:cols.next()?.into(),ping:cols.next()?.into(),hy:cols.next()==Some("true")})
     }).collect();
    }
    None
@@ -69,6 +69,7 @@ unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){
  ShowWindow(GetDlgItem(h,15),if empty{SW_SHOW}else{SW_HIDE});
  EnableWindow(GetDlgItem(h,7),(!empty&&!PING.get()) as i32);
  InvalidateRect(list,null(),1);
+ InvalidateRect(h,null(),1);
 }
 fn engine(cmd:&str,data:&[u8])->std::io::Result<i32>{
  let exe=std::env::current_exe()?.with_file_name("VelaEngine.exe");
@@ -134,11 +135,12 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   }
   request(h,"status",vec![]);return
  }
- if poll&&((pending==1&&code==1)||(pending==2&&(2..=4).contains(&code))){
+ if poll&&((pending==1&&code==1)||(pending==2&&(2..=5).contains(&code))){
   request(h,if pending==1{"start"}else{"stop"},vec![]);return
  }
  if EXIT.replace(false)&&code==1{DestroyWindow(h);return}
  let msg=match code{
+  5=>"Hysteria 2   ·   TUN активен",
   0=>"Добавьте профиль",1=>"Отключено   ·   Профиль сохранён",2=>"TUN активен   ·   Ожидание обмена",4=>"Подключено   ·   AmneziaWG",3=>"Служба меняет состояние…",
   12=>"Нужны права администратора.",13=>"Клиент занят. Повторите действие.",
   14=>"Проверьте доступ к службам Windows.",15=>"Конфликт имени службы VelaRouteAWG.",
@@ -147,9 +149,12 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   21=>"Нужен экспорт AmneziaWG для одного сервера без скриптов.",
   22=>"Ошибка запуска. Проверьте профиль и драйвер Wintun.",23=>"Служба не ответила за 40 секунд.",
   24=>"Профиль изменился. Проверьте выбор.",25=>"Проверьте имя файла.",
-  26=>"Вставьте https://, vpn:// или amneziawg://.",
+  26=>"Вставьте https://, vpn://, amneziawg://, hy2:// или hysteria2://.",
   27=>"Проверьте доступность ссылки и сертификат HTTPS.",
   28=>"Нужна прямая ссылка без перенаправления.",
+  31=>"Проверьте ссылку Hysteria 2. Требуется TLS, один порт и поддерживаемые параметры.",
+  32=>"Проверьте установку VelaHy.exe.",
+  81..=84=>"Не удалось запустить Hysteria 2. Проверьте адрес сервера и адаптер TUN.",
   30=>"Ключ подписки. Откройте «Кабинет Amnezia Premium» и скачайте файл AmneziaWG.",
   29=>"Файл по ссылке больше 1 МБ.",
   31=>"Не удалось открыть журнал службы.",
@@ -162,7 +167,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   1000.. =>"Ошибка диспетчера служб Windows.",
   _=>"Проверьте наличие VelaEngine.exe рядом с клиентом."
  };
- if code>4||code<0{
+ if code>5||code<0{
   label(h,12,&format!("{}  ({})",msg,code));
   label(h,11,"Операция не выполнена");
   if code==13&&poll{return}
@@ -173,12 +178,12 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   if prev<0||code==0||(!poll&&code==1&&prev<2){refresh(h,false)}
   label(h,11,msg);
 
-  if !poll||poll&&prev==2&&code==1{label(h,12,if poll&&prev==2&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
+  if !poll||poll&&(2..=5).contains(&prev)&&code==1{label(h,12,if poll&&(2..=5).contains(&prev)&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
  }
- label(h,4,if (2..=4).contains(&code){"Отключить"}else{"Подключить"});
+ label(h,4,if (2..=5).contains(&code){"Отключить"}else{"Подключить"});
  InvalidateRect(GetDlgItem(h,4),null(),1);
- for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=4).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
- label(h,13,if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
+ for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=5).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
+ label(h,13,if code==5{"Связь с сервером проверяется при передаче трафика."}else if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
 }
 // Preserve pasted line breaks in the single-line masked field.
 unsafe fn paste_profile(h:HWND){
@@ -209,6 +214,11 @@ unsafe fn paste_profile(h:HWND){
 }
 unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  match m{
+ WM_GETMINMAXINFO=>{
+  let info=&mut *(l as *mut MINMAXINFO);
+  info.ptMinTrackSize=POINT{x:808,y:640};
+ },
+ WM_SIZE=>{if w!=1{fluent::layout(h)}},
  WM_PAINT=>fluent::paint(h),
  WM_CTLCOLORSTATIC=>return fluent::color(w as HDC,l as HWND),
  WM_DRAWITEM=>{fluent::draw(&*(l as *const fluent::Item));return 1},
@@ -255,7 +265,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
     label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
     request(h,if id==1{"add"}else{"link"},payload)
    }
-   4=>match STATE.get(){1=>request(h,"start",vec![]),2..=4=>request(h,"stop",vec![]),_=>{}},
+   4=>match STATE.get(){1=>request(h,"start",vec![]),2..=5=>request(h,"stop",vec![]),_=>{}},
    6=>fluent::confirm_delete(h),
    _=>{}
   }
@@ -278,10 +288,10 @@ fn main(){unsafe{
  wc.hIcon=LoadIconW(instance,1usize as _);
  wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hbrBackground=CreateSolidBrush(fluent::BG);
  RegisterClassW(&wc);
- let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute  ·  AmneziaWG").as_ptr(),WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
+ let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute").as_ptr(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
  if h.is_null(){return}
  fluent::controls(h,instance);
- ShowWindow(h,SW_SHOW);request(h,"status",vec![]);SetTimer(h,1,4000,None);
+ fluent::layout(h);ShowWindow(h,SW_SHOWMAXIMIZED);request(h,"status",vec![]);SetTimer(h,1,4000,None);
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
   if modal.is_null()&&msg.hwnd==GetDlgItem(h,2)&&msg.message==WM_KEYDOWN{
    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyState;

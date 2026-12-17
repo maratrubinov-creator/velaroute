@@ -108,3 +108,14 @@ assert not rows('list')
 print("Profile migration, selection, ping and deletion OK")
 print('Profile protection, service start, TUN and stop OK')
 
+
+secret=os.urandom(18).hex()
+run('link',1,('\nhy2://'+secret+'@127.0.0.1:443?sni=example.org#Local').encode())
+assert rows('list')[0][1:] == ['Local','','true'] and secret.encode() not in path.read_bytes()
+try:
+    run('start',5)
+    run('status',5)
+finally:
+    run('stop',0)
+run('forget',0)
+print("Hysteria 2 Windows service and TUN start/stop OK")

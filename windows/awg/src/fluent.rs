@@ -29,21 +29,57 @@ unsafe fn txt(dc:HDC,mut r:RECT,s:&str,f:usize,color:u32,align:u32){
  SelectObject(dc,prev);
 }
 fn area(x:i32,y:i32,w:i32,h:i32)->RECT{RECT{left:x,top:y,right:x+w,bottom:y+h}}
+// The list uses the remaining width and height. Keep the form readable on wide displays.
+unsafe fn bounds(h:HWND)->(i32,i32,i32,i32){
+ let mut r:RECT=zeroed();GetClientRect(h,&mut r);
+ let w=r.right.max(792);let height=r.bottom.max(600);
+ let side=(w*40/100).clamp(368,540);
+ (w,height,w-24-side,side)
+}
+pub unsafe fn layout(h:HWND){
+ let (w,height,x,side)=bounds(h);
+ let extra=(height-600).min(124);
+ let half=(side-52)/2;
+ for (id,left,top,width,ht) in [
+  (16,w-204,20,180,38),(7,x-155,94,118,36),
+  (9,34,168,x-60,height-312),(15,56,222,x-104,40),
+  (6,44,height-116,x-104,40),(12,26,height-46,w-52,38),
+  (11,x+20,119+extra,side-40,29),(13,x+20,151+extra,side-40,40),
+  (4,x+20,193+extra,side-40,40),(17,w-144,351+extra,100,40),
+  (2,x+29,359+extra,side-167,24),(18,x+20,435+extra,side-40,36),
+  (3,x+20,484+extra,half,40),(1,x+32+half,484+extra,side-52-half,40)]{
+  let child=GetDlgItem(h,id);
+  if !child.is_null(){MoveWindow(child,left,top,width,ht,1);}
+ }
+ InvalidateRect(h,null(),1);
+}
 pub unsafe fn paint(h:HWND){
+ let (w,height,x,side)=bounds(h);
+ let extra=(height-600).min(124);
  let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
  let icon=LoadImageW(GetModuleHandleW(null()),1usize as _,IMAGE_ICON,48,48,LR_SHARED);
  DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
  txt(dc,area(78,15,320,46),"VelaRoute",1,INK,0);
- txt(dc,area(264,18,302,42),"AmneziaWG   ·   0.5.0-awg.1",0,MUTED,DT_RIGHT);
- for r in [area(24,80,360,464),area(400,80,368,172),area(400,266,368,278)]{rect(dc,r,WHITE,LINE,22)}
+ txt(dc,area(215,18,w-441,42),"AmneziaWG   ·   Hysteria 2   ·   0.6.0-awg.1",3,MUTED,DT_RIGHT);
+ for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,WHITE,LINE,22)}
  txt(dc,area(44,94,152,36),"Профили",2,INK,0);
  txt(dc,area(45,136,135,24),"Название",3,MUTED,0);
- txt(dc,area(228,136,116,24),"Пинг",3,MUTED,DT_RIGHT);
- txt(dc,area(420,94,330,24),"Состояние туннеля",3,MUTED,0);
- txt(dc,area(420,279,326,32),"Добавить профиль",2,INK,0);
- txt(dc,area(420,321,328,24),"Ключ, текст конфигурации или ссылка HTTPS",3,MUTED,0);
- rect(dc,area(420,351,219,40),WHITE,LINE,10);
- txt(dc,area(420,405,328,24),"Имя профиля берётся из ключа или файла.",3,MUTED,0);
+ if x>=550{txt(dc,area(x-302,136,130,24),"Протокол",3,MUTED,0);}
+ txt(dc,area(x-172,136,116,24),"Пинг",3,MUTED,DT_RIGHT);
+ txt(dc,area(x+20,94,side-40,24),"Состояние туннеля",3,MUTED,0);
+ if extra>=78{
+  ROWS.with(|rows|{
+   let rows=rows.borrow();let current=rows.first().map(|r|r.title.as_str()).unwrap_or("Нет профиля");
+   txt(dc,area(x+20,126,side-40,40),current,1,INK,0);
+   if extra>=100&&!rows.is_empty(){
+    txt(dc,area(x+20,172,side-40,26),if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,BLUE,0);
+   }
+  });
+ }
+ txt(dc,area(x+20,279+extra,side-40,32),"Добавить профиль",2,INK,0);
+ txt(dc,area(x+20,321+extra,side-40,24),"Ключ, конфигурация или ссылка",3,MUTED,0);
+ rect(dc,area(x+20,351+extra,side-149,40),WHITE,LINE,10);
+ txt(dc,area(x+20,405+extra,side-40,24),"vpn://   ·   amneziawg://   ·   hy2://   ·   https://",3,MUTED,0);
  EndPaint(h,&ps);
 }
 pub unsafe fn color(dc:HDC,child:HWND)->isize{
@@ -67,8 +103,14 @@ pub unsafe fn draw(i:&Item){
      rect(dc,area(r.left+2,r.top+9,4,26),BLUE,BLUE,4);
     }
     let mut a=r;a.left+=14;a.right-=108;a.bottom-=4;
+    let large=r.right>=490;
+    if !large&&row.hy{txt(dc,area(r.left+14,r.top,40,44),"HY2",3,BLUE,0);a.left+=44;}
+    if large{
+     a.right-=146;
+     txt(dc,area(r.right-260,r.top,132,44),if row.hy{"Hysteria 2"}else{"AmneziaWG"},3,MUTED,0);
+    }
     txt(dc,a,&row.title,if active{2}else{0},if active{BLUE}else{INK},0);
-    let mut b=r;b.left=a.right;b.right-=10;b.bottom-=4;
+    let mut b=r;b.left=r.right-108;b.right-=10;b.bottom-=4;
     txt(dc,b,&row.ping,3,if row.ping.ends_with("мс"){rgb(0x007758)}else{MUTED},DT_RIGHT);
    }
   });
@@ -107,7 +149,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){
  (1,"BUTTON","Файл",590,484,158,40,btn,0)]{
  let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_CHILD|style|if id==9{0}else{WS_VISIBLE},x,y,width,height,h,id as usize as _,instance,null());
  SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);
- if id<10||id==16{EnableWindow(c,0);}
+ if (id<10&&id!=2)||id==16{EnableWindow(c,0);}
  }
  SendMessageW(GetDlgItem(h,9),LB_SETITEMHEIGHT,0,48);
  SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);
