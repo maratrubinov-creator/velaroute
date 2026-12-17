@@ -84,9 +84,9 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
  if BUSY.replace(true){return}
  POLL.set(cmd=="status");
  if cmd!="status"{
-  for id in [1,2,3,4,6,8,9]{EnableWindow(GetDlgItem(h,id),0);}
+  for id in [1,2,3,4,6,8,9,16]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -111,6 +111,22 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
  BUSY.set(false);
  POLL.set(false);
  let pending=QUEUED.replace(0);
+ if poll&&pending==16&&code<2{request(h,"check-update",vec![]);return}
+ if !poll&&(60..=65).contains(&code){
+  match code{
+   60=>{MessageBoxW(h,wide("Более новой версии AWG нет.").as_ptr(),wide("VelaRoute AWG").as_ptr(),MB_OK|MB_ICONINFORMATION);}
+   61=>if confirm(h,"Доступна новая версия. Загрузить установщик, проверить SHA-256 и закрыть VelaRoute для обновления?"){request(h,"apply-update",vec![]);return},
+   62=>if confirm(h,"Не удалось получить установщик. Для закрытого репозитория нужен авторизованный GitHub CLI. Открыть страницу выпусков в браузере?"){
+    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute/releases/latest").as_ptr(),null(),null(),SW_SHOW);
+    if ret as usize<=32{label(h,12,"Не удалось открыть браузер.")}
+   },
+   63=>label(h,12,"Контрольная сумма неверна. Установка отменена."),
+   64=>label(h,12,"Установщик не запустился."),
+   65=>{DestroyWindow(h);return},
+   _=>{}
+  }
+  request(h,"status",vec![]);return
+ }
  if poll&&((pending==1&&code==1)||(pending==2&&(2..=4).contains(&code))){
   request(h,if pending==1{"start"}else{"stop"},vec![]);return
  }
@@ -153,7 +169,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
  }
  label(h,4,if (2..=4).contains(&code){"Отключить"}else{"Подключить"});
  InvalidateRect(GetDlgItem(h,4),null(),1);
- for (id,on) in [(8,code<2),(9,code==1),(1,code<2),(2,code<2),(3,code<2),(4,(1..=4).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
+ for (id,on) in [(16,code<2),(8,code<2),(9,code==1),(1,code<2),(2,code<2),(3,code<2),(4,(1..=4).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
  label(h,13,if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
 }
 unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
@@ -176,10 +192,12 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
   if BUSY.get(){
+   if id==16&&POLL.get(){QUEUED.set(16)}
    if id==4&&POLL.get(){QUEUED.set(if STATE.get()==1{1}else{2})}
    return 0
   }
   match id{
+   16=>request(h,"check-update",vec![]),
    7=>refresh(h,true),
    1|3=>{
     let data=if id==1{let Some(b)=file(h) else{return 0};b}else{

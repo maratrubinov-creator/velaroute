@@ -66,6 +66,26 @@ jobs:
           if ($networkResult) {throw "Network smoke failed"}
           Get-ChildItem dist -File | ForEach-Object { (Get-FileHash $_.FullName).Hash + '  ' + $_.Name } | Set-Content SHA256SUMS -Encoding ascii
           Move-Item SHA256SUMS dist/
+      - name: Build and verify Windows setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (!(Test-Path $iscc)) {throw 'ISCC not found'}
+          New-Item -ItemType Directory fixture,setup
+          & $iscc /Q /DAppVer=0.3.0 "/O$pwd\fixture" windows/awg/setup.iss
+          if ($LASTEXITCODE) {exit 1}
+          & $iscc /Q windows/awg/setup.iss
+          if ($LASTEXITCODE) {exit 1}
+          ./windows/awg/setup_test.ps1
+          $file=Get-Item setup/VelaRoute-AWG-Setup-x64.exe
+          (Get-FileHash $file.FullName).Hash + '  ' + $file.Name | Set-Content setup/SHA256SUMS -Encoding ascii
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VelaRoute-AWG-Setup-x64
+          path: setup/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: VelaRoute-AWG-Windows-x64

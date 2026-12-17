@@ -101,6 +101,7 @@ func run(cmd string)int{
    if q.State==svc.Running{c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
+ if cmd=="check-update"||cmd=="apply-update"{return update(cmd=="apply-update")}
  if cmd=="stop"{return 0}
  if cmd=="status"{if _,e=os.Stat(profile);e==nil{return 1};return 0}
  if cmd=="forget"{if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
