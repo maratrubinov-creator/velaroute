@@ -34,6 +34,7 @@ def wait(predicate):
     for _ in range(350):
         if predicate(): return
         time.sleep(.1)
+    print('Window diagnostics',ascii(text(4)),ascii(text(11)),ascii(text(12)),u.IsWindowEnabled(control(4)))
     raise AssertionError('Window did not reach expected state')
 def command(n):
     u.SendMessageW(h,273,n,control(n))
@@ -52,7 +53,8 @@ for i,title in enumerate(["Москва","Стокгольм","Нидерлан�
     command(3)
     wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
 assert not u.GetDlgItem(h,5)
-for _ in range(2):
+for cycle in range(2):
+    print("Toggle cycle",cycle+1)
     wait(lambda:text(4)=="Подключить" and u.IsWindowEnabled(control(4)))
     command(4)
     wait(lambda:text(4)=="Отключить" and u.IsWindowEnabled(control(4)))

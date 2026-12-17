@@ -146,9 +146,9 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   STATE.set(-1);
  }else{
   let prev=STATE.replace(code);
-  if !poll||prev<0||prev!=code{refresh(h,false)}
+  if prev<0||code==0||(!poll&&code==1&&prev<2){refresh(h,false)}
   label(h,11,msg);
-  if !poll&&code==1{label(h,8,"");}
+  if !poll&&code==1&&prev<2{label(h,8,"");}
   if !poll||poll&&prev==2&&code==1{label(h,12,if poll&&prev==2&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
  }
  label(h,4,if (2..=4).contains(&code){"Отключить"}else{"Подключить"});

@@ -60,7 +60,13 @@ func save(s string)error{
 func run(cmd string)int{
  if !windows.GetCurrentProcessToken().IsElevated(){return 12}
  lock,_:=windows.UTF16PtrFromString("Global\\VelaRouteAWG.Control")
- h,e:=windows.CreateMutex(nil,false,lock);if e!=nil{return 13};defer func(){if h!=0{windows.CloseHandle(h)}}()
+ h,e:=windows.CreateMutex(nil,false,lock)
+ for i:=0;errors.Is(e,windows.ERROR_ALREADY_EXISTS)&&i<40;i++{
+  if h!=0{windows.CloseHandle(h)}
+  time.Sleep(50*time.Millisecond)
+  h,e=windows.CreateMutex(nil,false,lock)
+ }
+ if e!=nil{if h!=0{windows.CloseHandle(h)};return 13};defer func(){if h!=0{windows.CloseHandle(h)}}()
  if cmd=="list"||cmd=="ping"{
   rows,e:=entries();if e!=nil{return 18}
   if cmd=="ping"{windows.CloseHandle(h);h=0}
