@@ -1,0 +1,228 @@
+diff --git a/conf/config.go b/conf/config.go
+index e16f7d1..396bc5a 100644
+--- a/conf/config.go
++++ b/conf/config.go
+@@ -37,6 +37,7 @@ type HandshakeTime time.Duration
+ type Bytes uint64
+ 
+ type Config struct {
++	ResolvedEndpoint net.IP `json:"-"` // Runtime only, never persisted.
+ 	Name      string
+ 	Interface Interface
+ 	Peers     []Peer
+diff --git a/conf/writer.go b/conf/writer.go
+index 140e63a..265adbd 100644
+--- a/conf/writer.go
++++ b/conf/writer.go
+@@ -7,6 +7,7 @@ package conf
+ 
+ import (
+ 	"fmt"
++	"net"
+ 	"strings"
+ )
+ 
+@@ -283,6 +284,9 @@ func (conf *Config) ToUAPI() (uapi string, dnsErr error) {
+ 			if dnsErr != nil {
+ 				return
+ 			}
++			if len(conf.Peers) == 1 {
++				conf.ResolvedEndpoint = net.ParseIP(resolvedIP)
++			}
+ 			resolvedEndpoint := Endpoint{resolvedIP, peer.Endpoint.Port}
+ 			output.WriteString(fmt.Sprintf("endpoint=%s\n", resolvedEndpoint.String()))
+ 		}
+diff --git a/tunnel/addressconfig.go b/tunnel/addressconfig.go
+index b6e06f5..afa3976 100644
+--- a/tunnel/addressconfig.go
++++ b/tunnel/addressconfig.go
+@@ -99,7 +99,10 @@ func configureInterface(family winipcfg.AddressFamily, conf *conf.Config, tun *t
+ 				}
+ 				route.NextHop = net.IPv6zero
+ 			}
+-			routes = append(routes, route)
++			for _, dst := range withoutHost(route.Destination, directHost(conf)) {
++				route.Destination = dst
++				routes = append(routes, route)
++			}
+ 		}
+ 	}
+ 
+@@ -191,5 +194,45 @@ func enableFirewall(conf *conf.Config, tun *tun.NativeTun) error {
+ 		}
+ 	}
+ 	log.Println("Enabling firewall rules")
+-	return firewall.EnableFirewall(tun.LUID(), doNotRestrict, conf.Interface.DNS)
++	return firewall.EnableFirewall(tun.LUID(), doNotRestrict, conf.Interface.DNS, directHost(conf))
++}
++
++// Only full tunnels. Preserve profile and peer ACL, including the /0 firewall trigger.
++func directHost(c *conf.Config) net.IP {
++	ip := c.ResolvedEndpoint
++	if len(c.Peers) != 1 || c.Interface.TableOff || !ip.IsGlobalUnicast() || ip.IsPrivate() {
++		return nil
++	}
++	for _, dns := range c.Interface.DNS {
++		if ip.Equal(dns) {
++			return nil
++		}
++	}
++	for _, p := range c.Peers[0].AllowedIPs {
++		if p.Cidr == 0 && (p.IP.To4() != nil) == (ip.To4() != nil) {
++			return ip
++		}
++	}
++	return nil
++}
++
++// Emit the sibling prefix at each level on the path to the excluded leaf.
++func withoutHost(n net.IPNet, ip net.IP) []net.IPNet {
++	ones, bits := n.Mask.Size()
++	if ip == nil || !n.Contains(ip) {
++		return []net.IPNet{n}
++	}
++	if bits == 32 {
++		ip = ip.To4()
++	} else {
++		ip = ip.To16()
++	}
++	out := make([]net.IPNet, 0, bits-ones)
++	for i := ones; i < bits; i++ {
++		mask := net.CIDRMask(i+1, bits)
++		sibling := ip.Mask(mask)
++		sibling[i/8] ^= 0x80 >> (i % 8)
++		out = append(out, net.IPNet{IP: sibling, Mask: mask})
++	}
++	return out
+ }
+diff --git a/tunnel/firewall/blocker.go b/tunnel/firewall/blocker.go
+index 2cb2c7f..3854d64 100644
+--- a/tunnel/firewall/blocker.go
++++ b/tunnel/firewall/blocker.go
+@@ -101,7 +101,7 @@ func registerBaseObjects(session uintptr) (*baseObjects, error) {
+ 	return bo, nil
+ }
+ 
+-func EnableFirewall(luid uint64, doNotRestrict bool, restrictToDNSServers []net.IP) error {
++func EnableFirewall(luid uint64, doNotRestrict bool, restrictToDNSServers []net.IP, endpoint ...net.IP) error {
+ 	if wfpSession != 0 {
+ 		return errors.New("The firewall has already been enabled")
+ 	}
+@@ -163,6 +163,11 @@ func EnableFirewall(luid uint64, doNotRestrict bool, restrictToDNSServers []net.
+ 			}
+ 			*/
+ 
++			if len(endpoint) == 1 && endpoint[0] != nil {
++				if err := permitEndpointTCP(session, baseObjects, endpoint[0]); err != nil {
++					return err
++				}
++			}
+ 			err = blockAll(session, baseObjects, 0)
+ 			if err != nil {
+ 				return wrapErr(err)
+diff --git a/tunnel/firewall/rules.go b/tunnel/firewall/rules.go
+index c4488a3..9af51ec 100644
+--- a/tunnel/firewall/rules.go
++++ b/tunnel/firewall/rules.go
+@@ -1232,3 +1232,46 @@ func blockDNS(except []net.IP, session uintptr, baseObjects *baseObjects, weight
+ 
+ 	return nil
+ }
++
++// Dynamic session, outbound TCP only. Keep both standard DNS ports closed.
++func permitEndpointTCP(session uintptr, base *baseObjects, ip net.IP) error {
++	display, err := createWtFwpmDisplayData0("VelaRoute endpoint TCP", "")
++	if err != nil {
++		return wrapErr(err)
++	}
++	var v6 wtFwpByteArray16
++	layer := cFWPM_LAYER_ALE_AUTH_CONNECT_V4
++	var addr wtFwpConditionValue0
++	if v4 := ip.To4(); v4 != nil {
++		addr = wtFwpConditionValue0{_type: cFWP_UINT32, value: uintptr(binary.BigEndian.Uint32(v4))}
++	} else {
++		layer = cFWPM_LAYER_ALE_AUTH_CONNECT_V6
++		copy(v6.byteArray16[:], ip.To16())
++		addr = wtFwpConditionValue0{_type: cFWP_BYTE_ARRAY16_TYPE, value: uintptr(unsafe.Pointer(&v6))}
++	}
++	conditions := []wtFwpmFilterCondition0{
++		{fieldKey: cFWPM_CONDITION_IP_REMOTE_ADDRESS, matchType: cFWP_MATCH_EQUAL, conditionValue: addr},
++		{fieldKey: cFWPM_CONDITION_IP_PROTOCOL, matchType: cFWP_MATCH_EQUAL,
++			conditionValue: wtFwpConditionValue0{_type: cFWP_UINT8, value: uintptr(cIPPROTO_TCP)}},
++		{fieldKey: cFWPM_CONDITION_IP_REMOTE_PORT, matchType: cFWP_MATCH_EQUAL,
++			conditionValue: wtFwpConditionValue0{_type: cFWP_UINT16}},
++	}
++	f := wtFwpmFilter0{
++		displayData: *display, providerKey: &base.provider, subLayerKey: base.filters,
++		layerKey: layer, weight: filterWeight(11), numFilterConditions: 3,
++		filterCondition: &conditions[0], action: wtFwpmAction0{_type: cFWP_ACTION_BLOCK},
++	}
++	var id uint64
++	for _, port := range []uintptr{53, 853} {
++		conditions[2].conditionValue.value = port
++		if err := fwpmFilterAdd0(session, &f, 0, &id); err != nil {
++			return wrapErr(err)
++		}
++	}
++	f.weight = filterWeight(10)
++	f.numFilterConditions = 2
++	f.action._type = cFWP_ACTION_PERMIT
++	err = fwpmFilterAdd0(session, &f, 0, &id)
++	runtime.KeepAlive(&v6)
++	return err
++}
+diff --git a/tunnel/velaroute_test.go b/tunnel/velaroute_test.go
+new file mode 100644
+index 0000000..256974f
+--- /dev/null
++++ b/tunnel/velaroute_test.go
+@@ -0,0 +1,49 @@
++package tunnel
++
++import (
++	"math/big"
++	"net"
++	"testing"
++
++	"github.com/amnezia-vpn/amneziawg-windows/v3/conf"
++)
++
++func TestVelaRouteEndpoint(t *testing.T) {
++	for _, tc := range []struct{ prefix, host string }{
++		{"0.0.0.0/0", "192.0.2.17"}, {"::/0", "2001:db8::17"},
++		{"192.0.2.0/24", "192.0.2.255"}, {"2001:db8::17/128", "2001:db8::17"},
++	} {
++		_, n, _ := net.ParseCIDR(tc.prefix)
++		ip := net.ParseIP(tc.host)
++		ones, bits := n.Mask.Size()
++		want := new(big.Int).Lsh(big.NewInt(1), uint(bits-ones))
++		want.Sub(want, big.NewInt(1))
++		got := new(big.Int)
++		rs := withoutHost(*n, ip)
++		for i, r := range rs {
++			if r.Contains(ip) || !n.Contains(r.IP) {
++				t.Fatal("wrong endpoint or network")
++			}
++			for _, prev := range rs[:i] {
++				if r.Contains(prev.IP) || prev.Contains(r.IP) {
++					t.Fatal("overlap")
++				}
++			}
++			a, b := r.Mask.Size()
++			got.Add(got, new(big.Int).Lsh(big.NewInt(1), uint(b-a)))
++		}
++		if got.Cmp(want) != 0 {
++			t.Fatal("coverage gap")
++		}
++		if ones == 0 {
++			c := &conf.Config{ResolvedEndpoint: ip, Peers: []conf.Peer{{AllowedIPs: []conf.IPCidr{{IP: n.IP}}}}}
++			if !directHost(c).Equal(ip) {
++				t.Fatal("full tunnel")
++			}
++			c.Interface.DNS = []net.IP{ip}
++			if directHost(c) != nil {
++				t.Fatal("DNS bypass")
++			}
++		}
++	}
++}
