@@ -90,10 +90,10 @@ func run(cmd string)int{
    var process windows.Handle
    if q.ProcessId!=0{process,_=windows.OpenProcess(windows.SYNCHRONIZE,false,q.ProcessId);if process!=0{defer windows.CloseHandle(process)}}
    if q.State!=svc.Stopped&&q.State!=svc.StopPending{if _,e=s.Control(svc.Stop);e!=nil{return 16}}
-   for i:=0;i<150;i++{q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if process!=0{if result,err:=windows.WaitForSingleObject(process,5000);err!=nil||result!=0{return 16}}
+   for range 150 {q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if process!=0{if result,err:=windows.WaitForSingleObject(process,5000);err!=nil||result!=0{return 16}}
     if s.Delete()!=nil{return 16}
     s.Close();s=nil
-    for j:=0;j<50;j++{
+    for range 50 {
      old,err:=m.OpenService(n)
      if err==nil{old.Close()}
      if errors.Is(err,windows.ERROR_SERVICE_DOES_NOT_EXIST)&&adapterGone(){return 0}
@@ -165,7 +165,7 @@ func run(cmd string)int{
   s,e=m.CreateService(n,exe,mgr.Config{DisplayName:"VelaRoute · AmneziaWG",StartType:mgr.StartManual,SidType:windows.SERVICE_SID_TYPE_UNRESTRICTED,Dependencies:[]string{"Nsi","BFE"}},"service")
   if e!=nil{return 14};defer s.Close()
  }
- for attempt:=0;attempt<2;attempt++{
+ for attempt:=range 2 {
   code:=launch(s,c)
   if code!=33||attempt==1{return code}
   // Only retry a stopped service after Wintun creation failed.
@@ -182,7 +182,7 @@ func adapterGone()bool{
 }
 func launch(s *mgr.Service,c *conf.Config)int{
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
- for i:=0;i<150;i++{time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
+ for range 150 {time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
 }
 // Read only the handshake timestamp; never pass UAPI data to the UI or logs.

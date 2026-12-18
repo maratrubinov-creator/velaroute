@@ -7,6 +7,7 @@ import (
  "fmt"
  "io"
  "net"
+ "net/netip"
  "os"
  "path/filepath"
  "strings"
@@ -83,9 +84,18 @@ func report(rows []entry,ping bool)int{
  if ping{
   var wg sync.WaitGroup
   jobs:=make(chan int)
-  for n:=0;n<8;n++{
-   wg.Add(1)
-   go func(){defer wg.Done();for i:=range jobs{rows[i].delay=probe(rows[i].host)}}()
+  // One DNS race per batch, even when many profiles use host names.
+  resolve := sync.OnceValues(func() (resolver, error) {
+   mode, err := dnsMode(root)
+   if err != nil {return resolver{},err}
+   ctx,cancel:=context.WithTimeout(context.Background(),2*time.Second)
+   defer cancel()
+   return chooseProvider(ctx,mode)
+  })
+  for range min(len(rows),8) {
+   wg.Go(func() {
+    for i:=range jobs {rows[i].delay=probe(rows[i].host,resolve)}
+   })
   }
   for i:=range rows{jobs<-i};close(jobs);wg.Wait()
  }
@@ -94,22 +104,22 @@ func report(rows []entry,ping bool)int{
 }
 
 var iphlp=windows.NewLazySystemDLL("iphlpapi.dll")
-func probe(host string)string{
- if host==""{return "Ошибка"}
- ctx,cancel:=context.WithTimeout(context.Background(),2*time.Second);defer cancel()
- _,target,e:=endpoint(ctx,root,host)
- if e!=nil{return "Ошибка DNS"}
- ips:=[]net.IPAddr{{IP:target.AsSlice()}}
- seen:=[2]bool{}
- for _,addr:=range ips{
-  ip:=addr.IP
-  fam:=0;if ip.To4()==nil{fam=1}
-  if seen[fam]||ip.IsUnspecified()||ip.IsMulticast()||ip.Equal(net.IPv4bcast){continue}
-  seen[fam]=true
-  if ms,ok:=echo(ip);ok{
-   if ms==0{return "<1 мс"}
-   return fmt.Sprintf("%d мс",ms)
-  }
+func probe(host string, resolve func()(resolver,error)) string {
+ if host=="" {return "Ошибка"}
+ addr,err:=netip.ParseAddr(host)
+ if err!=nil {
+  r,e:=resolve()
+  if e!=nil{return "Ошибка DNS"}
+  ctx,cancel:=context.WithTimeout(context.Background(),2*time.Second)
+  defer cancel()
+  addr,err=r.lookup(ctx,host)
+  if err!=nil{return "Ошибка DNS"}
+ }
+ ip:=net.IP(addr.Unmap().AsSlice())
+ if ip.IsUnspecified()||ip.IsMulticast()||ip.Equal(net.IPv4bcast){return "Нет ответа"}
+ if ms,ok:=echo(ip);ok{
+  if ms==0{return "<1 мс"}
+  return fmt.Sprintf("%d мс",ms)
  }
  return "Нет ответа"
 }

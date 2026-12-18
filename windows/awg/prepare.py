@@ -36,6 +36,9 @@ def stage() -> None:
     for file in ("go.mod","go.sum"):
         shutil.copy2(Path("official-hy/app") / file, hy)
     support(Path("official-hy/app/internal/tun"),hy / "internal/tun",APP / "tun")
+    for root in (awg, hy.parent, hy):
+        if (root / "go.work").exists():
+            run(root, "go", "work", "edit", f"-go={GO}")
     run(awg, "go","mod","edit",f"-go={GO}",f"-require=github.com/amnezia-vpn/amneziawg-go/v3@{AWG}")
     run(awg,"go","mod","download","github.com/amnezia-vpn/amneziawg-go/v3")
     run(hy,"go","mod","edit",f"-go={GO}")
