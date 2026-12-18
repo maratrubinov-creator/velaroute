@@ -1,0 +1,36 @@
+name: Android VPN
+on:
+  push:
+    branches: [release/android]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: HyNetworks/hysteria
+          ref: 9e099131c474a699d2c310bab676d0d717c497f0
+          path: hy
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: windows/awg/.go-version
+          cache-dependency-path: hy/app/go.sum
+      - name: Test and cross-compile VPN engines
+        run: |
+          ls "$ANDROID_HOME"/{platforms,build-tools,ndk}
+          python3 mobile/stage.py
+          cd hy/app
+          export GOWORK=off
+          go mod edit -go=1.27.5 -require=github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20261116
+          gofmt -w mobile/*.go
+          go test -mod=mod -v ./mobile
+          export GOOS=android GOARCH=arm64 CGO_ENABLED=1
+          export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
+          go build -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
