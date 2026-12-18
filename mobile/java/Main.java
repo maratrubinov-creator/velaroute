@@ -61,9 +61,9 @@ public final class Main extends Activity {
         scroll.setOnApplyWindowInsetsListener((v,in)->{
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());return in;
         });
-        if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(dark?0:8,8);
         page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(22),dp(24),dp(22),dp(34));
         scroll.addView(page);setContentView(scroll);
+        if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(dark?0:8,8);
         label("VelaRoute",32,ink,0).setTypeface(Typeface.DEFAULT_BOLD);
         label("ANDROID    /    0.7.0    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
         status=label("",19,ink,26);status.setBackground(rounded(card));status.setPadding(dp(18),dp(24),dp(18),dp(24));
