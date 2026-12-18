@@ -1,5 +1,9 @@
 # История выпусков
 
+## Не выпущено · Android
+
+Интерфейс на Material 3 с Material You. Добавлена ручная проверка обновлений и установка через системный установщик. Выпуска нет: подписанного APK пока не существует. См. [docs/ANDROID.md](docs/ANDROID.md).
+
 ## [v0.6.1-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.6.1-awg.1) · 17 декабря 2026
 
 Исправлена ошибка 71 при добавлении ссылок Hysteria 2 с явными параметрами alpn=h3 и security=tls.

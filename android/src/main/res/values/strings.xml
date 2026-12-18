@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="app_name">VelaRoute</string>
+ <string name="subtitle">REALITY Proxy</string>
+ <string name="link_hint">vless://</string>
+ <string name="start_proxy">Запустить прокси</string>
+ <string name="start_tun">TUN · экспериментальный</string>
+ <string name="stop">Отключить</string>
+ <string name="copy_login">Копировать логин и пароль</string>
+ <string name="update_title">Обновление</string>
+ <string name="update_idle">Проверка запускается только вручную.</string>
+ <string name="update_check">Проверить обновления</string>
+ <string name="update_install">Скачать и установить</string>
+ <string name="update_note">Обновление ставится системным установщиком и только из APK с той же подписью.</string>
+</resources>

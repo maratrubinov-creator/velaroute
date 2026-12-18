@@ -10,5 +10,6 @@
 | serde_json, url, uuid | MIT OR Apache-2.0 | https://crates.io |
 | Kotlin standard library | Apache-2.0 | https://github.com/JetBrains/kotlin |
 | JNA 5.16.0 | Apache-2.0 OR LGPL-2.1-or-later | https://github.com/java-native-access/jna |
+| Material Components for Android 1.12.0 (with AndroidX transitive libraries) | Apache-2.0 | https://github.com/material-components/material-components-android |
 
 See core/Cargo.lock for resolved Rust versions. This list covers direct runtime dependencies. Review transitive dependencies before distribution.

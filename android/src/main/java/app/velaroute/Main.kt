@@ -4,8 +4,13 @@ import android.app.*
 import android.content.*
 import android.os.*
 import android.widget.*
+import android.view.View
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import android.view.WindowManager
-import android.text.InputType
 import java.util.concurrent.Executors
 import android.net.VpnService
 import uniffi.velaroute.tunConfig
@@ -13,65 +18,103 @@ import bridge.Bridge
 import uniffi.velaroute.config
 
 class Main: Activity() {
-    private val label by lazy { TextView(this) }
-    private val refresh = Runnable { label.text=Proxy.state }
+    private val label by lazy { findViewById<TextView>(R.id.status) }
+    private val refresh = Runnable {
+        label.text=Proxy.state
+        findViewById<TextView>(R.id.update_status).text=Updater.message.ifEmpty { getString(R.string.update_idle) }
+    }
+    @Volatile private var found:Found?=null
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        setContentView(R.layout.main)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { v, insets ->
+            val bars=insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left,bars.top,bars.right,bars.bottom)
+            insets
+        }
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),10)
-        val input=EditText(this).apply {
-            hint="vless://"
-            inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            isSaveEnabled=false
+        val input=findViewById<EditText>(R.id.link)
+        findViewById<View>(R.id.start).setOnClickListener {
+            Proxy.pending.set(input.text.toString())
+            input.text.clear()
+            stopService(Intent(this,Tunnel::class.java))
+            startForegroundService(Intent(this,Proxy::class.java))
         }
-        setContentView(LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL
-            setPadding(48,96,48,48)
-            addView(TextView(context).apply { text="VelaRoute    /    REALITY Proxy"; textSize=22f })
-            addView(input)
-            addView(Button(context).apply {
-                text="Запустить прокси"
-                setOnClickListener {
-                    Proxy.pending.set(input.text.toString())
-                    input.text.clear()
-                    stopService(Intent(context,Tunnel::class.java))
-                    startForegroundService(Intent(context,Proxy::class.java))
-                }
-            })
-            addView(Button(context).apply {
-                text="Отключить"
-                setOnClickListener { stopService(Intent(context,Proxy::class.java));stopService(Intent(context,Tunnel::class.java)) }
-            })
-            addView(Button(context).apply {
-                text="Копировать логин и пароль"
-                setOnClickListener {
-                    Proxy.serial.execute {
-                        try {
-                            val (user,pass)=Secrets.read(applicationContext)
-                            runOnUiThread {
-                                if(isFinishing || isDestroyed || !hasWindowFocus()) return@runOnUiThread
-                                val clip=ClipData.newPlainText("VelaRoute",user+":"+pass)
-                                clip.description.extras=PersistableBundle().apply {
-                                    putBoolean("android.content.extra.IS_SENSITIVE",true)
-                                }
-                                getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-                            }
-                        } catch(e:Exception){Proxy.show("Ошибка хранилища")}
+        findViewById<View>(R.id.stop).setOnClickListener {
+            stopService(Intent(this,Proxy::class.java));stopService(Intent(this,Tunnel::class.java))
+        }
+        findViewById<View>(R.id.copy).setOnClickListener {
+            Proxy.serial.execute {
+                try {
+                    val (user,pass)=Secrets.read(applicationContext)
+                    runOnUiThread {
+                        if(isFinishing || isDestroyed || !hasWindowFocus()) return@runOnUiThread
+                        val clip=ClipData.newPlainText("VelaRoute",user+":"+pass)
+                        clip.description.extras=PersistableBundle().apply {
+                            putBoolean("android.content.extra.IS_SENSITIVE",true)
+                        }
+                        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                     }
+                } catch(e:Exception){Proxy.show("Ошибка хранилища")}
+            }
+        }
+        findViewById<View>(R.id.tun).setOnClickListener {
+            Proxy.pending.set(input.text.toString())
+            input.text.clear()
+            val consent=VpnService.prepare(this@Main)
+            if(consent==null) launchTun() else startActivityForResult(consent,20)
+        }
+        findViewById<View>(R.id.update_check).setOnClickListener { checkUpdate() }
+        findViewById<View>(R.id.update_install).setOnClickListener { installUpdate() }
+    }
+    private fun checkUpdate(){
+        findViewById<View>(R.id.update_install).visibility=View.GONE
+        found=null
+        Updater.show("Проверка…")
+        Updater.io.execute {
+            try {
+                val current=packageManager.getPackageInfo(packageName,0).versionName ?: ""
+                val f=Updater.check(current)
+                found=f
+                if(f==null) Updater.show("Установлена последняя версия")
+                else {
+                    Updater.show("Доступна версия "+f.tag)
+                    runOnUiThread { findViewById<View>(R.id.update_install).visibility=View.VISIBLE }
                 }
-            })
-            addView(Button(context).apply {
-                text="TUN · экспериментальный"
-                setOnClickListener {
-                    Proxy.pending.set(input.text.toString())
-                    input.text.clear()
-                    val consent=VpnService.prepare(this@Main)
-                    if(consent==null) launchTun() else startActivityForResult(consent,20)
+            } catch(e:Exception){
+                Updater.show(e.message ?: "Не удалось проверить обновления")
+            }
+        }
+    }
+    private fun installUpdate(){
+        val f=found ?: return
+        if(!packageManager.canRequestPackageInstalls()){
+            Updater.show("Разрешите установку из VelaRoute в настройках и нажмите снова")
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+packageName)))
+            return
+        }
+        val bar=findViewById<LinearProgressIndicator>(R.id.update_progress)
+        bar.progress=0
+        bar.visibility=View.VISIBLE
+        findViewById<View>(R.id.update_install).isEnabled=false
+        Updater.io.execute {
+            try {
+                Updater.show("Загрузка "+f.tag)
+                val file=Updater.download(applicationContext,f){ p -> runOnUiThread { bar.progress=p } }
+                Updater.verify(applicationContext,file)
+                Updater.show("Передано системному установщику")
+                Updater.install(applicationContext,file)
+            } catch(e:Exception){
+                Updater.show(e.message ?: "Не удалось обновить")
+            } finally {
+                runOnUiThread {
+                    bar.visibility=View.GONE
+                    findViewById<View>(R.id.update_install).isEnabled=true
                 }
-            })
-            addView(label)
-        })
+            }
+        }
     }
     private fun launchTun(){
         stopService(Intent(this,Proxy::class.java))
@@ -83,8 +126,13 @@ class Main: Activity() {
             if(resultCode==RESULT_OK) launchTun() else Proxy.pending.set(null)
         }
     }
-    override fun onStart(){super.onStart(); Proxy.listener=refresh; refresh.run()}
-    override fun onStop(){Proxy.listener=null;super.onStop()}
+    override fun onStart(){
+        super.onStart()
+        Proxy.listener=refresh
+        Updater.listener=refresh
+        refresh.run()
+    }
+    override fun onStop(){Proxy.listener=null;Updater.listener=null;super.onStop()}
 }
 
 class Proxy:Service(){
