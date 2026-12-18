@@ -34,3 +34,13 @@ jobs:
           export GOOS=android GOARCH=arm64 CGO_ENABLED=1
           export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           go build -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+      - name: Package and verify Android
+        run: bash mobile/build.sh arm64-v8a
+      - uses: actions/upload-artifact@v6
+        with:
+          name: VelaRoute-Android
+          path: |
+            build/*.apk
+            !build/raw.apk
+            !build/aligned.apk
+            build/SHA256SUMS

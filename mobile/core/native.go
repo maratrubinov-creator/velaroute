@@ -37,3 +37,19 @@ func start(fd int,p *plan)error{
  done:=make(chan error,1);go func(){done<-b.Serve()}()
  select{case <-b.Ready:return nil;case e:=<-done:return e;case <-time.After(8*time.Second):return invalid}
 }
+
+var current *plan
+
+//export Prepare
+func Prepare(data *C.char,size,mode C.int)*C.char{
+ p,value,e:=prepare(C.GoStringN(data,size),byte(mode),mode<0)
+ if e!=nil{return nil}
+ if mode>=0{current=p}
+ return C.CString(value)
+}
+
+//export Connect
+func Connect(fd C.int)C.int{
+ if current==nil||start(int(fd),current)!=nil{return 0}
+ return 1
+}
