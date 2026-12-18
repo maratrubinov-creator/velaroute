@@ -4,6 +4,7 @@ import (
  "net"
  "net/netip"
  "time"
+ "sync"
  "github.com/apernet/hysteria/app/v2/internal/tun"
  "github.com/apernet/hysteria/core/v2/client"
  "github.com/apernet/hysteria/extras/v2/obfs"
@@ -34,6 +35,28 @@ func(s salamander) New(a net.Addr)(net.PacketConn,error){
  if e!=nil{pc.Close();return nil,e}
  return wrapped,nil
 }
+// A reconnect attempt holds the upstream client's lock. Cancel its actual
+// UDP socket before closing the TUN and waiting on the upstream client.
+type serviceSocket struct{
+ mu sync.Mutex
+ stopped bool
+ pc net.PacketConn
+ password string
+}
+func (s *serviceSocket) New(a net.Addr)(net.PacketConn,error){
+ s.mu.Lock();defer s.mu.Unlock()
+ if s.stopped{return nil,net.ErrClosed}
+ var pc net.PacketConn
+ var err error
+ if s.password!=""{pc,err=salamander(s.password).New(a)}else{pc,err=net.ListenUDP("udp",nil)}
+ if err!=nil{return nil,err}
+ s.pc=pc
+ return pc,nil
+}
+func (s *serviceSocket) stop(){
+ s.mu.Lock();s.stopped=true;pc:=s.pc;s.pc=nil;s.mu.Unlock()
+ if pc!=nil{_ = pc.Close()}
+}
 func(p hyProfile) config(ip netip.Addr)*client.Config{
  c:=&client.Config{Auth:p.Password,ServerAddr:net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip,uint16(p.Port))),
   TLSConfig:client.TLSConfig{ServerName:p.SNI}}
@@ -57,7 +80,10 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  pf,e:=windows.KnownFolderPath(windows.FOLDERID_ProgramFiles,0);if e!=nil{return true,51}
  ctx,cancel:=context.WithTimeout(context.Background(),9*time.Second);defer cancel()
  r,ip,e:=endpoint(ctx,filepath.Join(pf,"VelaRouteAWG"),p.Host);if e!=nil{return true,52}
- c,e:=client.NewReconnectableClient(func()(*client.Config,error){return p.config(ip),nil},nil,true)
+ socket:=&serviceSocket{password:p.Obfs}
+ c,e:=client.NewReconnectableClient(func()(*client.Config,error){
+  cfg:=p.config(ip);cfg.ConnFactory=socket;return cfg,nil
+ },nil,true)
  if e!=nil{return true,53}
  defer c.Close()
  transport:=r.transport(func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
@@ -65,6 +91,7 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  b:=makeTun(c,ip,r)
  b.Query=func(ctx context.Context,q []byte)([]byte,error){return r.exchange(ctx,transport,q)}
  defer b.Close()
+ defer socket.stop()
  done:=make(chan error,1)
  go func(){done<-b.Serve()}()
  select{case <-b.Ready:case <-done:return true,54;case <-time.After(6*time.Second):return true,54}
@@ -75,6 +102,7 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
   if req.Cmd==svc.Stop||req.Cmd==svc.Shutdown{break}
  }
  s<-svc.Status{State:svc.StopPending,WaitHint:10000}
+ socket.stop()
  if b.Close()!=nil{return true,54}
  return false,0
 }

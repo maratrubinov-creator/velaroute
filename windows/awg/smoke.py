@@ -125,7 +125,10 @@ try:
     assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[-1]==b'2'
     subprocess.run(['powershell','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
 finally:
-    run('stop',0)
+    try: run('stop',0)
+    except AssertionError:
+        subprocess.run(["powershell","-NoProfile","-Command","Get-Service '*VelaRouteAWG' | Select-Object Name,Status; Get-NetAdapter -IncludeHidden | Where-Object Name -eq VelaRouteHY2 | Select-Object Name,Status"])
+        raise
 run('forget',0)
 run('dns-0',95)
 print("Hysteria 2 Windows service and TUN start/stop OK")
