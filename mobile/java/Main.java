@@ -74,7 +74,7 @@ public final class Main extends Activity {
         scroll.addView(page);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(dark?0:8,8);
         label("VelaRoute",32,ink,0).setTypeface(Typeface.DEFAULT_BOLD);
-        label("ANDROID    /    0.7.1 (5)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
+        label("ANDROID    /    0.7.2 (6)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
         status=label("",19,ink,26);status.setBackground(rounded(card));status.setPadding(dp(18),dp(24),dp(18),dp(24));
         toggle=button("Подключить",true,v->{
             if(active){toggle.setEnabled(false);timer.postDelayed(()->toggle.setEnabled(true),900);startService(new Intent(this,Tunnel.class).setAction("stop"));last="";return;}

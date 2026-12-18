@@ -2,6 +2,9 @@ name: Android VPN
 on:
   push:
     branches: [release/android]
+  pull_request:
+    branches: [main]
+    paths: ['mobile/**', 'windows/awg/**', '.github/workflows/android-vpn.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,14 +40,21 @@ jobs:
         run: |
           ls "$ANDROID_HOME"/{platforms,build-tools,ndk}
           python3 mobile/stage.py
+          if [ "${{ matrix.arch }}" = amd64 ]; then
+            cp mobile/tests/fixture.go hy/app/mobile/
+            sed -i 's/cfg.ConnFactory=sock;/cfg.ConnFactory=sock;localServer(cfg);/' hy/app/mobile/native.go
+            sed -i '/rc, err := t.HyClient.TCP(reqAddr)/i\    if reqAddr == "192.0.2.11:38081" || reqAddr == "[2001:db8::11]:38081" { reqAddr="127.0.0.1:38081" } else { return net.ErrClosed }' hy/app/internal/tun/server.go
+            sed -i 's/return c.TCP(addr)/return nil,net.ErrClosed/' hy/app/mobile/native.go
+            sed -i '/b.addDisallowedApplication/d' mobile/java/Tunnel.java
+          fi
           cd hy/app
           export GOWORK=off
           go mod edit -go=1.27.5 -require=github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20261116
           gofmt -w mobile/*.go
-          go test -mod=mod -v ./mobile
+          go test -tags with_gvisor -mod=mod -v ./mobile
           export GOOS=android GOARCH=${{ matrix.arch }} CGO_ENABLED=1
           export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}-linux-android26-clang
-          go build -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+          go build -tags with_gvisor -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
       - name: Add emulator-only fixture
         if: matrix.arch == 'amd64'
         run: |

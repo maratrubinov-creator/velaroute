@@ -1,6 +1,6 @@
 ﻿#define Product "VelaRoute AWG"
 #ifndef AppVer
-#define AppVer "0.7.0"
+#define AppVer "0.7.1"
 #endif
 [Setup]
 SetupIconFile=velaroute.ico
@@ -42,6 +42,7 @@ Name: "{autodesktop}\{#Product}"; Filename: "{app}\VelaRoute.exe"; Tasks: deskto
 [Run]
 Filename: "{app}\VelaRoute.exe"; Description: "{cm:LaunchProgram,{#Product}}"; Flags: nowait postinstall skipifsilent runascurrentuser
 [UninstallDelete]
+Type: files; Name: "{autopf}\VelaRouteAWG\hy.health"
 Type: files; Name: "{autopf}\VelaRouteAWG\VelaService.exe"
 Type: files; Name: "{autopf}\VelaRouteAWG\wintun.dll"
 Type: files; Name: "{autopf}\VelaRouteAWG\log.bin"

@@ -2,6 +2,9 @@ name: Windows AWG
 on:
   push:
     branches: [feature/windows-awg-tun, fix/windows-endpoint-routing, feature/windows-themes, feature/native-hy-settings, feature/windows-toolchain, release/windows]
+  pull_request:
+    branches: [main]
+    paths: ['windows/awg/**', '.github/workflows/windows-awg.yml']
   workflow_dispatch:
 permissions:
   contents: read

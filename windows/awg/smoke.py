@@ -120,10 +120,16 @@ run('link',1,('\nhy2://'+secret+'@127.0.0.1:443?sni=example.org#Local').encode()
 assert rows('list')[0][1:] == ['Local','','true'] and secret.encode() not in path.read_bytes()
 try:
     run('start',5)
-    run('status',5)
+    for _ in range(24):
+        state=subprocess.run(['dist/VelaEngine.exe','status'],timeout=10).returncode
+        if state==7: break
+        assert state==5, state
+        time.sleep(.5)
+    assert state==7, 'unreachable server was not detected'
+    print('HY2 negative connectivity check OK')
     run('dns-3',17)
     assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[-1]==b'2'
-    subprocess.run(['pwsh','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
+    subprocess.run(['pwsh','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; $v6=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv6).ServerAddresses; if ($v6 -notcontains '2620:fe::fe') {throw 'IPv6 DNS'}; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
 finally:
     try: run('stop',0)
     except AssertionError:
