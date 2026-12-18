@@ -48,7 +48,6 @@ public final class Main extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         prefs=getSharedPreferences("profiles",MODE_PRIVATE);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         draw();
     }
     void draw(){
@@ -65,7 +64,7 @@ public final class Main extends Activity {
         scroll.addView(page);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(dark?0:8,8);
         label("VelaRoute",32,ink,0).setTypeface(Typeface.DEFAULT_BOLD);
-        label("ANDROID    /    0.7.0    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
+        label("ANDROID    /    0.7.0 (2)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
         status=label("",19,ink,26);status.setBackground(rounded(card));status.setPadding(dp(18),dp(24),dp(18),dp(24));
         toggle=button("Подключить",true,v->{
             if(active){stopService(new Intent(this,Tunnel.class));last="";return;}
@@ -108,7 +107,7 @@ public final class Main extends Activity {
         button(title+"   ·   "+labels[value],false,v->new AlertDialog.Builder(this).setTitle(title)
          .setSingleChoiceItems(labels,value,(d,k)->{prefs.edit().putInt(key,k).apply();d.dismiss();draw();}).show());
     }
-    void editor(String raw){
+    AlertDialog editor(String raw){
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(22),0,dp(22),0);
         EditText name=new EditText(this);name.setSingleLine();name.setHint("Название (необязательно)");form.addView(name);
         EditText field=new EditText(this);field.setHint("hy2://, vpn:// или [Interface]");field.setMaxLines(5);
@@ -134,6 +133,7 @@ public final class Main extends Activity {
             }catch(Exception|LinkageError e){toast("Не удалось сохранить профиль");}
             finally{Arrays.fill(data,(byte)0);}
         });
+        return dialog;
     }
     void toast(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
     int selected(){return prefs.getInt("selected",0);}

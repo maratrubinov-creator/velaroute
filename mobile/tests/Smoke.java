@@ -22,6 +22,11 @@ final class Smoke {
             a.prefs.edit().putString("data1",encrypted).putString("name1","Test").putInt("count",1)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();
             a.draw();
+            int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
+            if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
+            android.app.AlertDialog editor=a.editor("");
+            if((editor.getWindow().getAttributes().flags&secure)==0)throw new AssertionError("unprotected editor");
+            editor.dismiss();
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
             a.toggle.performClick();
             a.timer.postDelayed(()->{
