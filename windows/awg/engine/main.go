@@ -32,7 +32,7 @@ func main(){
  profile=filepath.Join(root,name+".conf.dpapi")
  exe=filepath.Join(root,"VelaService.exe")
  conf.PresetRootDirectory(root)
- if os.Args[1]=="service"{if tunnel.Run(profile)!=nil{os.Exit(11)};return}
+ if os.Args[1]=="service"{tunnel.ConfigureVelaDNS=configureDNS;if tunnel.Run(profile)!=nil{os.Exit(11)};return}
  os.Exit(run(os.Args[1]))
 }
 
@@ -203,4 +203,3 @@ func ready(c *conf.Config)bool{
  }
  return true
 }
-

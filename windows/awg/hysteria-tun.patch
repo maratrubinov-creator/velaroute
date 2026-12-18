@@ -1,0 +1,69 @@
+--- a/app/internal/tun/server.go
++++ b/app/internal/tun/server.go
+@@ -24,6 +24,9 @@
+ // Server captures TCP and UDP traffic from a TUN interface with sing-tun's
+ // "system" stack and forwards it through HyClient.
+ type Server struct {
++	Ready chan struct{}
++	DNSAddress []netip.Addr
++	Query func(context.Context, []byte)([]byte,error)
+ 	HyClient    client.Client
+ 	EventLogger EventLogger
+ 
+@@ -152,9 +155,9 @@
+ 		MTU:          s.MTU,
+ 		GSO:          true,
+ 		AutoRoute:    s.AutoRoute,
+-		// Leave the system DNS configuration alone: the default would point
+-		// it to the TUN's own next address, which nothing answers.
+-		DNSMode: tun.DNSModeDisabled,
++		DNSMode: tun.DNSModeHijack,
++		DNSAddress: s.DNSAddress,
++		StrictRoute: true,
+ 		// sing-tun owns the rule priorities [9000, 9010] and flushes the
+ 		// whole range on setup and teardown, so this must never be 0.
+ 		IPRoute2RuleIndex:        tun.DefaultIPRoute2RuleIndex,
+@@ -193,6 +196,7 @@
+ 	if err := tunIf.Start(); err != nil {
+ 		return fmt.Errorf("failed to start tun interface: %w", err)
+ 	}
++	if s.Ready != nil { close(s.Ready) }
+ 	return nil
+ }
+ 
+@@ -225,7 +229,10 @@
+ 	if t.EventLogger != nil {
+ 		t.EventLogger.TCPRequest(addr, reqAddr)
+ 	}
+-	err := t.forwardTCP(ctx, conn, reqAddr)
++	var err error
++	if destination.Port == 53 && t.Query != nil {
++		err = t.dnsTCP(ctx, conn)
++	} else {err = t.forwardTCP(ctx, conn, reqAddr)}
+ 	if onClose != nil {
+ 		onClose(err)
+ 	}
+@@ -265,7 +272,10 @@
+ 	if t.EventLogger != nil {
+ 		t.EventLogger.UDPRequest(addr)
+ 	}
+-	err := t.forwardUDP(ctx, conn)
++	var err error
++	if destination.Port == 53 && t.Query != nil {
++		err = t.dnsUDP(ctx, conn)
++	} else {err = t.forwardUDP(ctx, conn)}
+ 	if onClose != nil {
+ 		onClose(err)
+ 	}
+@@ -319,6 +329,11 @@
+ 				copyErrChan <- err
+ 				return
+ 			}
++			if reqAddr.Port == 53 && t.Query != nil {
++				reply, e := t.Query(ctx, buffer.Bytes())
++				if e == nil { _ = conn.WritePacket(buf.As(reply), reqAddr) }
++				continue
++			}
+ 			err = rc.Send(buffer.Bytes(), reqAddr.String())
+ 			if err != nil {
+ 				copyErrChan <- err

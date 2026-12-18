@@ -1,10 +1,7 @@
 package main
 import (
- "encoding/json"
  "errors"
- "net"
  "net/url"
- "net/netip"
  "strconv"
  "strings"
  "unicode"
@@ -46,28 +43,4 @@ func parseHy(s string)(hyProfile,error){
  if len(p.Label)>240||strings.Contains(p.Label,"://"){return p,bad}
  if p.Label==""{p.Label=p.Host}
  return p,nil
-}
-type obj=map[string]any
-func (p hyProfile) config()([]byte,error){
- ips,e:=net.LookupIP(p.Host);if e!=nil||len(ips)==0{return nil,errors.New("DNS")}
- ip:=ips[0];for _,v:=range ips{if v.To4()!=nil{ip=v;break}}
- addr,ok:=netip.AddrFromSlice(ip);if !ok{return nil,errors.New("invalid endpoint")}
- addr=addr.Unmap()
- rules:=[]obj{{"port":53,"action":"hijack-dns"}}
- out:=obj{"type":"hysteria2","tag":"hy","server":ip.String(),"server_port":p.Port,"password":p.Password,"tls":obj{"enabled":true,"server_name":p.SNI}}
- if p.H3{out["tls"].(obj)["alpn"]=[]string{"h3"}}
- if p.Obfs!=""{out["obfs"]=obj{"type":"salamander","password":p.Obfs}}
- outputs:=[]obj{out}
- if addr.IsGlobalUnicast() && !addr.IsPrivate(){
-  outputs=append(outputs,obj{"type":"direct","tag":"endpoint"})
-  rules=append(rules,obj{"port":853,"action":"route","outbound":"hy"},
-   obj{"network":"tcp","ip_cidr":[]string{netip.PrefixFrom(addr,addr.BitLen()).String()},"action":"route","outbound":"endpoint"})
- }
- return json.Marshal(obj{
-  "log":obj{"disabled":true},
-  "dns":obj{"servers":[]obj{{"type":"https","tag":"secure","server":"1.1.1.1","detour":"hy"}}},
-  "inbounds":[]obj{{"type":"tun","interface_name":"VelaRouteHY2","address":[]string{"172.29.231.1/30","fd8a:67b3:1::1/126"},"mtu":1400,"stack":"system","auto_route":true,"strict_route":true}},
-  "outbounds":outputs,
-  "route":obj{"auto_detect_interface":true,"final":"hy","rules":rules},
- })
 }

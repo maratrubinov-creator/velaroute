@@ -1,14 +1,16 @@
 package main
 import (
  "context"
+ "net"
+ "net/netip"
+ "time"
+ "github.com/apernet/hysteria/app/v2/internal/tun"
+ "github.com/apernet/hysteria/core/v2/client"
+ "github.com/apernet/hysteria/extras/v2/obfs"
  "os"
  "path/filepath"
  "strings"
  "unsafe"
- box "github.com/sagernet/sing-box"
- "github.com/sagernet/sing-box/include"
- "github.com/sagernet/sing-box/option"
- "github.com/sagernet/sing/common/json"
  "golang.org/x/sys/windows"
  "golang.org/x/sys/windows/svc"
 )
@@ -25,23 +27,53 @@ func loadProfile()(hyProfile,error){
  s,ok:=strings.CutPrefix(string(raw),hyMarker);if !ok{return p,os.ErrInvalid}
  return parseHy(s)
 }
-func instance(ctx context.Context,data []byte)(*box.Box,error){
- ctx=include.Context(ctx)
- options,e:=json.UnmarshalExtendedContext[option.Options](ctx,data);if e!=nil{return nil,e}
- return box.New(box.Options{Context:ctx,Options:options})
+type salamander string
+func(s salamander) New(a net.Addr)(net.PacketConn,error){
+ pc,e:=net.ListenUDP("udp",nil);if e!=nil{return nil,e}
+ wrapped,e:=obfs.WrapPacketConnSalamander(pc,[]byte(s))
+ if e!=nil{pc.Close();return nil,e}
+ return wrapped,nil
 }
-func(service) Execute(_ []string,r <-chan svc.ChangeRequest,s chan<- svc.Status)(bool,uint32){
+func(p hyProfile) config(ip netip.Addr)*client.Config{
+ c:=&client.Config{Auth:p.Password,ServerAddr:net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip,uint16(p.Port))),
+  TLSConfig:client.TLSConfig{ServerName:p.SNI}}
+ if p.Obfs!=""{c.ConnFactory=salamander(p.Obfs)}
+ return c
+}
+func makeTun(c client.Client,ip netip.Addr,r resolver)*tun.Server{
+ b:=&tun.Server{HyClient:c,IfName:"VelaRouteHY2",MTU:1400,Timeout:5*time.Minute,AutoRoute:true,
+  Ready:make(chan struct{}),DNSAddress:[]netip.Addr{netip.MustParseAddr(r.V4),netip.MustParseAddr(r.V6)},
+  Inet4Address:[]netip.Prefix{netip.MustParsePrefix("172.29.231.1/30")},
+  Inet6Address:[]netip.Prefix{netip.MustParsePrefix("fd8a:67b3:1::1/126")},
+  Inet4RouteAddress:[]netip.Prefix{netip.MustParsePrefix("0.0.0.0/0")},
+  Inet6RouteAddress:[]netip.Prefix{netip.MustParsePrefix("::/0")}}
+ host:=[]netip.Prefix{netip.PrefixFrom(ip,ip.BitLen())}
+ if ip.Is4(){b.Inet4RouteExcludeAddress=host}else{b.Inet6RouteExcludeAddress=host}
+ return b
+}
+func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.Status)(bool,uint32){
  s<-svc.Status{State:svc.StartPending,WaitHint:20000}
  p,e:=loadProfile();if e!=nil{return true,51}
- data,e:=p.config();if e!=nil{return true,52};defer clear(data)
- ctx,cancel:=context.WithCancel(context.Background());defer cancel()
- b,e:=instance(ctx,data);if e!=nil{return true,53}
- if b.Start()!=nil{return true,54}
+ pf,e:=windows.KnownFolderPath(windows.FOLDERID_ProgramFiles,0);if e!=nil{return true,51}
+ ctx,cancel:=context.WithTimeout(context.Background(),9*time.Second);defer cancel()
+ r,ip,e:=endpoint(ctx,filepath.Join(pf,"VelaRouteAWG"),p.Host);if e!=nil{return true,52}
+ c,e:=client.NewReconnectableClient(func()(*client.Config,error){return p.config(ip),nil},nil,true)
+ if e!=nil{return true,53}
+ defer c.Close()
+ transport:=r.transport(func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
+ defer transport.CloseIdleConnections()
+ b:=makeTun(c,ip,r)
+ b.Query=func(ctx context.Context,q []byte)([]byte,error){return r.exchange(ctx,transport,q)}
+ defer b.Close()
+ done:=make(chan error,1)
+ go func(){done<-b.Serve()}()
+ select{case <-b.Ready:case <-done:return true,54;case <-time.After(6*time.Second):return true,54}
  running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown};s<-running
- for req:=range r{
+ for req:=range requests{
   if req.Cmd==svc.Interrogate{s<-running}
   if req.Cmd==svc.Stop||req.Cmd==svc.Shutdown{break}
  }
  s<-svc.Status{State:svc.StopPending,WaitHint:10000}
- cancel();b.Close();return false,0
+ if b.Close()!=nil{return true,54}
+ return false,0
 }
