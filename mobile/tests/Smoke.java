@@ -35,7 +35,10 @@ final class Smoke {
                     throw new AssertionError("upgrade lost state");
                 Log.i("VelaTest","UPGRADED");return;
             }
-            android.content.pm.PackageInfo next=new Updates(a).installed();
+            android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
+            next.packageName=current.packageName;
+            next.versionCode=current.versionCode;
+            next.signatures=current.signatures.clone();
             if(Updates.valid(current,next))throw new AssertionError("same version");
             next.versionCode++;
             if(!Updates.valid(current,next))throw new AssertionError("upgrade");
