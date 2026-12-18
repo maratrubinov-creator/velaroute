@@ -1,0 +1,279 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+package app.velaroute.mobile
+
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.*
+import app.velaroute.android.R
+
+private data class Profile(val id:Int,val label:String)
+private data class Prompt(val title:String,val body:String,val action:String,val run:Runnable)
+private val themes=listOf("Системная","Тёмная","Светлая")
+private val providers=listOf("Авто","Cloudflare","Quad9","Google Public DNS")
+private val editorPolicy=DialogProperties(securePolicy=SecureFlagPolicy.SecureOn)
+
+class VelaUi(private val a:Main) {
+    private var profiles by mutableStateOf(emptyList<Profile>())
+    private var selected by mutableIntStateOf(0)
+    private var theme by mutableIntStateOf(0)
+    private var dns by mutableIntStateOf(0)
+    private var active by mutableStateOf(false)
+    private var detail by mutableStateOf("")
+    private var locked by mutableStateOf(false)
+    private var sheet by mutableStateOf(false)
+    private var draft by mutableStateOf<String?>(null)
+    private var prompt by mutableStateOf<Prompt?>(null)
+    private var loading by mutableStateOf<String?>(null)
+    private var choice by mutableStateOf("")
+    private val colors:ColorScheme @Composable get()=MaterialTheme.colorScheme
+
+    fun report(up:Boolean,text:String,busy:Boolean){active=up;detail=text;locked=busy}
+    fun progress(value:String?){loading=value}
+    fun confirm(title:String,body:String,action:String,run:Runnable){prompt=Prompt(title,body,action,run)}
+    fun add(){sheet=true}
+    fun editor(value:String){draft=value}
+    fun reload(){
+        val p=a.prefs
+        theme=p.getInt("theme",0).coerceIn(themes.indices)
+        dns=p.getInt("dns",0).coerceIn(providers.indices)
+        selected=a.selected()
+        profiles=(1..p.getInt("count",0)).filter{p.contains("data"+it)}
+            .map{Profile(it,p.getString("name"+it,null)?:"Профиль №"+it)}
+    }
+    private fun store(key:String,value:Int){a.prefs.edit().putInt(key,value).apply();reload()}
+
+    fun mount(){
+        reload()
+        a.setContent {
+            val dark=theme==1 || (theme==0 && isSystemInDarkTheme())
+            val scheme=if(Build.VERSION.SDK_INT>=31){
+                if(dark) dynamicDarkColorScheme(a) else dynamicLightColorScheme(a)
+            }else if(dark) darkColorScheme(primary=Color(0xFFA9C7FF),onPrimary=Color(0xFF003063),
+                primaryContainer=Color(0xFF184779),onPrimaryContainer=Color(0xFFD6E4FF))
+            else lightColorScheme(primary=Color(0xFF155CA5),onPrimary=Color.White,
+                primaryContainer=Color(0xFFD6E4FF),onPrimaryContainer=Color(0xFF002F62))
+            LaunchedEffect(dark){
+                val style=if(dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0,0x66000000)
+                a.enableEdgeToEdge(style,style)
+            }
+            MaterialTheme(colorScheme=scheme){
+                var settings by rememberSaveable{mutableStateOf(false)}
+                BackHandler(settings){settings=false}
+                Scaffold(
+                    topBar={TopAppBar(
+                        title={Text(if(settings)"Настройки" else "VelaRoute",fontWeight=FontWeight.SemiBold)},
+                        navigationIcon={
+                            if(settings) IconButton(onClick={settings=false}){
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack,"Назад")
+                            } else Image(painterResource(R.drawable.vela),null,Modifier.padding(start=16.dp,end=10.dp).size(32.dp))
+                        },
+                        actions={if(!settings) IconButton(onClick={settings=true}){
+                            Icon(Icons.Rounded.Settings,"Настройки")
+                        }}
+                    )},
+                    floatingActionButton={if(!settings) ExtendedFloatingActionButton(
+                        text={Text("Добавить профиль")},icon={Icon(Icons.Rounded.Add,null)},onClick={add()})}
+                ){pad->
+                    AnimatedContent(settings,Modifier.padding(pad).fillMaxSize(),label="screen"){show->
+                        if(show) Settings() else Home()
+                    }
+                }
+                Modals()
+            }
+        }
+    }
+
+    @Composable private fun Home(){
+        BoxWithConstraints(Modifier.fillMaxSize()){
+            if(maxWidth>=720.dp){
+                Row(Modifier.fillMaxSize().padding(horizontal=24.dp),horizontalArrangement=Arrangement.spacedBy(24.dp)){
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=16.dp)){Connection()}
+                    Profiles(Modifier.weight(1f),false)
+                }
+            }else Profiles(Modifier.fillMaxSize().padding(horizontal=16.dp),true)
+        }
+    }
+
+    @Composable private fun Connection(){
+        val chosen=profiles.find{it.id==selected}
+        val failed=detail.startsWith("Не удалось")||detail.startsWith("Движок")
+        val starting=detail=="Подключение…"||detail=="Отключение…"
+        val ready=active&&detail.contains("VPN активен")
+        val title=when{
+            failed->"Ошибка подключения"
+            starting->detail
+            ready->"VPN активен"
+            active->"Служба запущена"
+            else->"VPN отключён"
+        }
+        val fill by animateColorAsState(when{
+            failed->colors.errorContainer
+            ready->colors.primaryContainer
+            else->colors.surfaceContainerHigh
+        },label="status")
+        val ink=when{failed->colors.onErrorContainer;ready->colors.onPrimaryContainer;else->colors.onSurface}
+        Surface(color=fill,contentColor=ink,shape=MaterialTheme.shapes.extraLarge){
+            Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Surface(shape=CircleShape,color=ink.copy(alpha=.09f),contentColor=ink){
+                        Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){
+                            if(starting) CircularProgressIndicator(Modifier.size(24.dp),color=ink,strokeWidth=3.dp)
+                            else Icon(if(ready)Icons.Rounded.CheckCircle else if(failed)Icons.Rounded.Warning else Icons.Rounded.Lock,null)
+                        }
+                    }
+                    Text(title,Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.headlineSmall)
+                }
+                Text(chosen?.label?:"Добавьте профиль для подключения",style=MaterialTheme.typography.titleMedium,
+                    maxLines=2,overflow=TextOverflow.Ellipsis)
+                if(ready||failed) Text(detail.replace(" · VPN активен · "," · "),style=MaterialTheme.typography.bodyMedium)
+                if(chosen!=null||active) Button(onClick={a.toggle()},enabled=!locked,
+                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
+                    Icon(if(active)Icons.Rounded.Close else Icons.Rounded.PlayArrow,null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if(active)"Отключить" else "Подключить",style=MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+
+    @Composable private fun Profiles(mod:Modifier,showStatus:Boolean){
+        LazyColumn(mod.selectableGroup(),contentPadding=PaddingValues(top=12.dp,bottom=112.dp),
+            verticalArrangement=Arrangement.spacedBy(6.dp)){
+            if(showStatus)item{Connection()}
+            item{Text("Профили",Modifier.padding(start=8.dp,top=16.dp,bottom=8.dp),style=MaterialTheme.typography.titleLarge)}
+            if(profiles.isEmpty())item{
+                Text("Импортируйте ссылку AmneziaWG, Hysteria 2 или файл конфигурации.",
+                    Modifier.padding(horizontal=8.dp),color=colors.onSurfaceVariant)
+            }
+            items(profiles,key={it.id}){p->
+                var menu by remember{mutableStateOf(false)}
+                val checked=p.id==selected
+                val fill by animateColorAsState(if(checked)colors.secondaryContainer else colors.surfaceContainer,label="row")
+                Surface(shape=MaterialTheme.shapes.large,color=fill,
+                    contentColor=if(checked)colors.onSecondaryContainer else colors.onSurface){
+                    Row(Modifier.fillMaxWidth().padding(end=4.dp),verticalAlignment=Alignment.CenterVertically){
+                        Row(Modifier.weight(1f).selectable(checked,enabled=!active&&!locked,role=Role.RadioButton){
+                            store("selected",p.id)
+                        }.heightIn(min=68.dp).padding(horizontal=16.dp,vertical=10.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                            RadioButton(checked,onClick=null)
+                            Text(p.label,style=MaterialTheme.typography.titleMedium,maxLines=3,overflow=TextOverflow.Ellipsis)
+                        }
+                        Box{
+                            IconButton(enabled=!active&&!locked,onClick={menu=true}){Icon(Icons.Rounded.MoreVert,"Действия профиля "+p.label)}
+                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                DropdownMenuItem(text={Text("Удалить",color=colors.error)},leadingIcon={Icon(Icons.Rounded.Delete,null,tint=colors.error)},
+                                    onClick={menu=false;confirm("Удалить профиль?","«"+p.label+"» будет удалён с этого устройства.","Удалить"){a.remove(p.id)}})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable private fun Settings(){
+        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+            horizontalAlignment=Alignment.CenterHorizontally){
+            Column(Modifier.widthIn(max=640.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Text("Подключение",Modifier.padding(8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
+                Setting(Icons.Rounded.List,"DNS",providers[dns]){choice="dns"}
+                Text("Выбор DNS применяется при следующем подключении. Трафик к IP сервера идёт напрямую.",
+                    Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
+                Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
+                Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.9.0 (8)"){a.updates.check()}
+                Text("AmneziaWG 3.1  ·  Hysteria 2.14.1",Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+            }
+        }
+    }
+
+    @Composable private fun Setting(icon:ImageVector,title:String,sub:String,action:()->Unit){
+        ListItem(headlineContent={Text(title)},supportingContent={Text(sub)},leadingContent={Icon(icon,null)},
+            colors=ListItemDefaults.colors(containerColor=colors.surfaceContainer),
+            modifier=Modifier.clip(MaterialTheme.shapes.large).clickable(onClick=action))
+    }
+
+    @Composable private fun Modals(){
+        if(sheet) ModalBottomSheet(onDismissRequest={sheet=false}){
+            Column(Modifier.padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
+                Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","hy2://, hysteria2://, vpn://, amneziawg://"){sheet=false;editor("")}
+                Setting(Icons.Rounded.Add,"Открыть файл","Конфигурация до 256 КиБ"){sheet=false;a.file()}
+            }
+        }
+        draft?.let{Editor(it)}
+        if(choice.isNotEmpty()){
+            val isDns=choice=="dns"
+            AlertDialog(onDismissRequest={choice=""},title={Text(if(isDns)"DNS" else "Тема")},
+                text={Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())){
+                    (if(isDns)providers else themes).forEachIndexed{i,name->
+                        val checked=i==(if(isDns)dns else theme)
+                        Row(Modifier.fillMaxWidth().selectable(checked,role=Role.RadioButton){
+                            store(choice,i);choice=""
+                        }.heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically){
+                            RadioButton(checked,null);Spacer(Modifier.width(16.dp));Text(name)
+                        }
+                    }
+                }},confirmButton={TextButton(onClick={choice=""}){Text("Отмена")}})
+        }
+        prompt?.let{p->
+            AlertDialog(onDismissRequest={prompt=null},title={Text(p.title)},text={Text(p.body)},
+                dismissButton={TextButton(onClick={prompt=null}){Text("Отмена")}},
+                confirmButton={TextButton(onClick={prompt=null;p.run.run()}){
+                    Text(p.action,color=if(p.action=="Удалить")colors.error else colors.primary)
+                }})
+        }
+        loading?.let{title->
+            AlertDialog(onDismissRequest={loading=null},text={Column{
+                Text(title);Spacer(Modifier.height(16.dp));LinearProgressIndicator(Modifier.fillMaxWidth())
+            }},confirmButton={TextButton(onClick={loading=null}){Text("Свернуть")}})
+        }
+    }
+
+    @Composable private fun Editor(initial:String){
+        var name by remember{mutableStateOf("")}
+        var raw by remember{mutableStateOf(initial)}
+        var error by remember{mutableStateOf<String?>(null)}
+        AlertDialog(properties=editorPolicy,onDismissRequest={draft=null},title={Text("Новый профиль")},
+            text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                OutlinedTextField(name,{name=it;error=null},Modifier.fillMaxWidth(),label={Text("Название (необязательно)")},singleLine=true)
+                OutlinedTextField(raw,{raw=it;error=null},Modifier.fillMaxWidth(),label={Text("Ключ или конфигурация")},
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
+                    visualTransformation=PasswordVisualTransformation(),minLines=2,maxLines=5,isError=error!=null)
+                error?.let{Text(it,color=colors.error)}
+            }},
+            dismissButton={TextButton(onClick={draft=null}){Text("Отмена")}},
+            confirmButton={TextButton(enabled=raw.isNotBlank(),onClick={
+                error=a.save(name,raw)
+                if(error==null)draft=null
+            }){Text("Сохранить")}})
+    }
+}

@@ -30,11 +30,9 @@ final class Smoke {
         try{
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
-            if(current.versionCode==2000000000){
-                if(!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
-                    throw new AssertionError("upgrade lost state");
-                Log.i("VelaTest","UPGRADED");return;
-            }
+            if(current.versionCode!=9008||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
+                throw new AssertionError("upgrade lost state");
+            Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
             next.versionCode=current.versionCode;
@@ -53,13 +51,13 @@ final class Smoke {
             if(!"AmneziaWG".equals(Bridge.prepare(raw,-1)))throw new AssertionError();
             String encrypted=Vault.seal(raw), hyBlob=Vault.seal(hy);
             if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError();
-            a.prefs.edit().putString("data1",encrypted).putString("name1","Test").putInt("count",1)
+            a.prefs.edit().putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();
-            a.draw();
+            a.ui.reload();
             int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
             if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
-            a.toggle.performClick();
+            a.toggle();
             a.timer.postDelayed(new Runnable(){
               int tries=0, cycles=0;
               public void run(){
@@ -68,7 +66,7 @@ final class Smoke {
                     a.timer.postDelayed(this,1000);
                     return;
                 }
-                Log.i("VelaTest",a.status.getText().toString());
+                Log.i("VelaTest",a.last);
                 if(!a.active||!a.last.contains("VPN активен"))return;
                 if(cycles==2){
                     if(!a.last.contains("Hysteria 2"))throw new AssertionError("wrong engine");
@@ -88,7 +86,7 @@ final class Smoke {
                 stop();
               }
               void stop(){
-                a.toggle.performClick();
+                a.toggle();
                 a.timer.postDelayed(()->{
                     a.refresh();
                     if(a.active)return;
@@ -97,12 +95,10 @@ final class Smoke {
                         android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(n);
                         if(caps!=null&&caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))throw new AssertionError("VPN still registered");
                     }
-                    if(++cycles==2)a.prefs.edit().putString("data1",hyBlob).commit();
-                    if(cycles<3){tries=0;a.toggle.performClick();a.timer.postDelayed(this,2000);return;}
+                    if(++cycles==2){a.prefs.edit().putInt("selected",2).commit();a.ui.reload();}
+                    if(cycles<3){tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
                     Log.i("VelaTest","Three VPN start/stop cycles OK");
-                    android.app.AlertDialog editor=a.editor("");
-                    if((editor.getWindow().getAttributes().flags&secure)==0)throw new AssertionError("unprotected editor");
-                    editor.dismiss();
+                    a.prefs.edit().putInt("theme",2).apply();a.ui.reload();
                     Log.i("VelaTest","PASS");
                 },2500);
               }

@@ -73,7 +73,7 @@ final class Updates {
     interface Task {Runnable work()throws Exception;}
     void run(String title,Task task){
         if(!busy.compareAndSet(false,true)){a.toast("Проверка уже выполняется");return;}
-        AlertDialog dialog=new AlertDialog.Builder(a).setMessage(title).setCancelable(false).setNegativeButton("Свернуть",null).show();
+        a.ui.progress(title);
         new Thread(()->{
             Runnable result;
             try{result=task.work();}
@@ -82,7 +82,7 @@ final class Updates {
             Runnable callback=result;
             a.runOnUiThread(()->{
                 busy.set(false);
-                if(alive()){dialog.dismiss();callback.run();}
+                if(alive()){a.ui.progress(null);callback.run();}
             });
         }).start();
     }
@@ -95,9 +95,7 @@ final class Updates {
             String version=meta.getString("version"),sum=meta.getString("sha256");
             if(!version.matches("[0-9]+[.][0-9]+[.][0-9]+-android[.][0-9]+")||!sum.matches("[a-f0-9]{64}"))throw new SecurityException();
             if(code<=installed().versionCode)return ()->a.toast("Установлена актуальная версия");
-            return ()->new AlertDialog.Builder(a).setTitle("Доступна версия "+version)
-                .setMessage("Скачать и проверить обновление? Профили и настройки сохранятся. Перед установкой отключите VPN.")
-                .setNegativeButton("Позже",null).setPositiveButton("Скачать",(d,i)->fetch(code,version,sum)).show();
+            return ()->a.ui.confirm("Доступна версия "+version,"Профили и настройки сохранятся. Перед установкой отключите VPN.","Скачать",()->fetch(code,version,sum));
         });
     }
     void fetch(int code,String version,String sum){
@@ -120,11 +118,10 @@ final class Updates {
         if(a.active){a.toast("Отключите VPN и повторите проверку обновлений");return;}
         if(!a.getPackageManager().canRequestPackageInstalls()){
             if(!ask){a.toast("Установка не разрешена");return;}
-            new AlertDialog.Builder(a).setMessage("Разрешите VelaRoute устанавливать обновления в настройках Android.")
-                .setNegativeButton("Отмена",null).setPositiveButton("Настройки",(d,i)->{
+            a.ui.confirm("Разрешение на установку","Разрешите VelaRoute устанавливать обновления в настройках Android.","Настройки",()->{
                     try{a.startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())),37);}
                     catch(ActivityNotFoundException e){a.toast("Разрешите установку вручную в настройках Android");}
-                }).show();return;
+                });return;
         }
         run("Проверяем подпись…",()->{
             verify(ApkProvider.file(a));
