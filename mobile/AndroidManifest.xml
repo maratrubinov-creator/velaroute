@@ -1,15 +1,17 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.velaroute.mobile" android:versionCode="7026" android:versionName="0.7.2-android.6">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.velaroute.android" android:versionCode="8007" android:versionName="0.8.0-android.7">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <application android:allowBackup="false" android:label="VelaRoute" android:icon="@drawable/vela" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:extractNativeLibs="true" android:usesCleartextTraffic="false">
-  <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
+  <provider android:name="app.velaroute.mobile.ApkProvider" android:authorities="app.velaroute.android.updates" android:exported="false" android:grantUriPermissions="true"/>
+  <activity android:name="app.velaroute.mobile.Main" android:exported="true" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
-  <service android:name=".Tunnel" android:process=":vpn" android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="systemExempted" android:exported="false">
+  <service android:name="app.velaroute.mobile.Tunnel" android:process=":vpn" android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="systemExempted" android:exported="false">
    <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
    <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false"/>
   </service>

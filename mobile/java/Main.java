@@ -12,6 +12,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public final class Main extends Activity {
+    final Updates updates=new Updates(this);
     SharedPreferences prefs;
     LinearLayout page;
     TextView status;
@@ -74,7 +75,7 @@ public final class Main extends Activity {
         scroll.addView(page);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(dark?0:8,8);
         label("VelaRoute",32,ink,0).setTypeface(Typeface.DEFAULT_BOLD);
-        label("ANDROID    /    0.7.2 (6)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
+        label("ANDROID    /    0.8.0 (7)",11,muted,4);
         status=label("",19,ink,26);status.setBackground(rounded(card));status.setPadding(dp(18),dp(24),dp(18),dp(24));
         toggle=button("Подключить",true,v->{
             if(active){toggle.setEnabled(false);timer.postDelayed(()->toggle.setEnabled(true),900);startService(new Intent(this,Tunnel.class).setAction("stop"));last="";return;}
@@ -115,6 +116,7 @@ public final class Main extends Activity {
         label("Настройки",20,ink,24).setTypeface(Typeface.DEFAULT_BOLD);
         option("DNS","dns",new String[]{"Авто","Cloudflare","Quad9","Google Public DNS"});
         option("Тема","theme",new String[]{"Системная","Тёмная","Светлая"});
+        button("Проверить обновления",false,v->updates.check());
         label("AmneziaWG 3.1  ·  Hysteria 2.14.1\nТрафик к IP сервера идёт напрямую. Изменения DNS применяются при следующем подключении.",13,muted,16);
         refresh();
     }
@@ -161,6 +163,7 @@ public final class Main extends Activity {
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==37){updates.install(false);return;}
         if(result!=RESULT_OK)return;
         if(request==1){connect();return;}
         if(request==2&&data!=null&&data.getData()!=null){

@@ -16,7 +16,16 @@ cd build
 cp dex/classes.dex .
 zip -q -r raw.apk classes.dex lib
 zipalign -P 16 -f 4 raw.apk aligned.apk
-keytool -genkeypair -keystore debug.jks -alias androiddebugkey -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=VelaRoute Test"
-apksigner sign --ks debug.jks --ks-pass pass:android --out VelaRoute-Android-$1.apk aligned.apk
-apksigner verify --verbose VelaRoute-Android-$1.apk
-sha256sum VelaRoute-Android-$1.apk > SHA256SUMS
+# ARM64 is signed only in the isolated release job after tests.
+if [[ "$1" == arm64-v8a ]]; then exit 0; fi
+keytool -genkeypair -keystore debug.jks -alias androiddebugkey -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=VelaRoute Emulator"
+sign_test() {
+  apksigner sign --ks debug.jks --ks-pass pass:android --out "$2" "$1"
+  apksigner verify --verbose "$2"
+}
+sign_test aligned.apk VelaRoute-Android-x86_64.apk
+sed -E 's/android:versionCode="[0-9]+"/android:versionCode="2000000000"/' ../mobile/AndroidManifest.xml > upgrade.xml
+aapt2 link -I "$sdk" --manifest upgrade.xml -o next.apk res.zip
+zip -q -r next.apk classes.dex lib
+zipalign -P 16 -f 4 next.apk next-aligned.apk
+sign_test next-aligned.apk upgrade.apk

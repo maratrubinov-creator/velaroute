@@ -29,6 +29,21 @@ final class Smoke {
         once=true;
         try{
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
+            android.content.pm.PackageInfo current=new Updates(a).installed();
+            if(current.versionCode==2000000000){
+                if(!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
+                    throw new AssertionError("upgrade lost state");
+                Log.i("VelaTest","UPGRADED");return;
+            }
+            android.content.pm.PackageInfo next=new Updates(a).installed();
+            if(Updates.valid(current,next))throw new AssertionError("same version");
+            next.versionCode++;
+            if(!Updates.valid(current,next))throw new AssertionError("upgrade");
+            next.packageName="wrong";
+            if(Updates.valid(current,next))throw new AssertionError("wrong package");
+            next.packageName=current.packageName;
+            next.signatures=new android.content.pm.Signature[]{new android.content.pm.Signature(new byte[]{1})};
+            if(Updates.valid(current,next))throw new AssertionError("wrong signer");
             if(!"Hysteria 2".equals(Bridge.prepare(hy,-1)))throw new AssertionError();
             String profile="[Interface]\nPrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=\nAddress=10.4.0.2/32\nJc=3\nJmin=10\nJmax=40\nRandomTrailers=on\nDisableCookies=on\n[Peer]\nPublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI=\nEndpoint=192.0.2.9:443\nAllowedIPs=0.0.0.0/0";
             byte[] raw=profile.getBytes(StandardCharsets.UTF_8);
