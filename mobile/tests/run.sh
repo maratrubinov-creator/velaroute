@@ -16,11 +16,30 @@ capture(){
   python3 -c 'from PIL import Image; import sys,base64,io; im=Image.open(sys.argv[1]+".png").convert("RGB"); im.thumbnail((380,820)); b=io.BytesIO(); im.save(b,"JPEG",quality=78); print("SHOT"+sys.argv[1]+"="+base64.b64encode(b.getvalue()).decode())' "$1"
 }
 tap(){
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
-  adb exec-out cat /sdcard/ui.xml > ui.xml
-  read -r x y < <(python3 -c 'import re,sys,xml.etree.ElementTree as ET; el=next(n for n in ET.parse("ui.xml").iter("node") if sys.argv[1] in (n.get("content-desc"),n.get("text"))); x,y,r,b=map(int,re.findall("[0-9]+",el.get("bounds"))); print((x+r)//2,(y+b)//2)' "$1")
-  adb shell input tap "$x" "$y"
-  sleep 1
+  echo "Looking for $1"
+  for attempt in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+    adb exec-out cat /sdcard/ui.xml > ui.xml
+    if read -r x y < <(python3 - "$@" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+nodes=list(ET.parse("ui.xml").iter("node"))
+for label in sys.argv[1:]:
+    for n in nodes:
+        if any(label in (n.get(k) or "") for k in ("resource-id","content-desc","text")):
+            x,y,r,b=map(int,re.findall("[0-9]+",n.get("bounds")))
+            if x<r and y<b:
+                print((x+r)//2,(y+b)//2)
+                sys.exit(0)
+PY
+    ); then
+      adb shell input tap "$x" "$y"
+      sleep 1
+      return
+    fi
+    sleep 1
+  done
+  head -c 12000 ui.xml
+  exit 1
 }
 adb install previous/build/VelaRoute-Android-x86_64.apk
 adb logcat -c
@@ -38,9 +57,9 @@ tap Тема
 tap Тёмная
 adb shell input keyevent BACK
 capture dark
-tap 'Добавить профиль'
+tap add_profile 'Добавить профиль'
 capture sheet
-tap 'Вставить ссылку или конфигурацию'
+tap paste_profile 'Вставить ссылку'
 adb shell dumpsys window windows > windows.txt
-grep -i SECURE windows.txt >/dev/null
+grep -i -w SECURE windows.txt || { grep -E "Window #|mAttrs|fl=" windows.txt | head -80; exit 1; }
 adb shell input keyevent BACK

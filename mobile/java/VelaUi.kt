@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 package app.velaroute.mobile
 
 import android.os.Build
@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -86,7 +88,7 @@ class VelaUi(private val a:Main) {
             MaterialTheme(colorScheme=scheme){
                 var settings by rememberSaveable{mutableStateOf(false)}
                 BackHandler(settings){settings=false}
-                Scaffold(
+                Scaffold(modifier=Modifier.semantics { testTagsAsResourceId=true },
                     topBar={TopAppBar(
                         title={Text(if(settings)"Настройки" else "VelaRoute",fontWeight=FontWeight.SemiBold)},
                         navigationIcon={
@@ -99,6 +101,7 @@ class VelaUi(private val a:Main) {
                         }}
                     )},
                     floatingActionButton={if(!settings) ExtendedFloatingActionButton(
+                        modifier=Modifier.testTag("add_profile").semantics{contentDescription="Добавить профиль"},
                         text={Text("Добавить профиль")},icon={Icon(Icons.Rounded.Add,null)},onClick={add()})}
                 ){pad->
                     AnimatedContent(settings,Modifier.padding(pad).fillMaxSize(),label="screen"){show->
@@ -204,7 +207,7 @@ class VelaUi(private val a:Main) {
             horizontalAlignment=Alignment.CenterHorizontally){
             Column(Modifier.widthIn(max=640.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text("Подключение",Modifier.padding(8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
-                Setting(Icons.Rounded.List,"DNS",providers[dns]){choice="dns"}
+                Setting(Icons.AutoMirrored.Rounded.List,"DNS",providers[dns]){choice="dns"}
                 Text("Выбор DNS применяется при следующем подключении. Трафик к IP сервера идёт напрямую.",
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
@@ -215,17 +218,17 @@ class VelaUi(private val a:Main) {
         }
     }
 
-    @Composable private fun Setting(icon:ImageVector,title:String,sub:String,action:()->Unit){
+    @Composable private fun Setting(icon:ImageVector,title:String,sub:String,tag:String?=null,action:()->Unit){
         ListItem(headlineContent={Text(title)},supportingContent={Text(sub)},leadingContent={Icon(icon,null)},
             colors=ListItemDefaults.colors(containerColor=colors.surfaceContainer),
-            modifier=Modifier.clip(MaterialTheme.shapes.large).clickable(onClick=action))
+            modifier=Modifier.then(if(tag==null)Modifier else Modifier.testTag(tag).semantics{contentDescription=title}).clip(MaterialTheme.shapes.large).clickable(onClick=action))
     }
 
     @Composable private fun Modals(){
         if(sheet) ModalBottomSheet(onDismissRequest={sheet=false}){
-            Column(Modifier.padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.semantics{testTagsAsResourceId=true}.padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
-                Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","hy2://, hysteria2://, vpn://, amneziawg://"){sheet=false;editor("")}
+                Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","hy2://, hysteria2://, vpn://, amneziawg://","paste_profile"){sheet=false;editor("")}
                 Setting(Icons.Rounded.Add,"Открыть файл","Конфигурация до 256 КиБ"){sheet=false;a.file()}
             }
         }
