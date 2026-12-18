@@ -1,0 +1,114 @@
+package main
+
+import (
+ "bytes"
+ "context"
+ "crypto/tls"
+ "errors"
+ "io"
+ "net"
+ "net/http"
+ "net/netip"
+ "os"
+ "path/filepath"
+ "strings"
+ "time"
+
+ "golang.org/x/net/dns/dnsmessage"
+)
+
+type resolver struct { Host, V4, V6 string }
+var resolvers = [...]resolver{
+ {"cloudflare-dns.com","1.1.1.1","2606:4700:4700::1111"},
+ {"dns.quad9.net","9.9.9.9","2620:fe::fe"},
+ {"dns.google","8.8.8.8","2001:4860:4860::8888"},
+}
+var dnsError=errors.New("DNS unavailable")
+type connectDNS func(context.Context,string)(net.Conn,error)
+
+// Fixed IP bootstrap, verified TLS hostname, no system DNS, proxy or redirects.
+func (r resolver) transport(dial connectDNS)*http.Client{
+ t:=&http.Transport{TLSClientConfig:&tls.Config{ServerName:r.Host,MinVersion:tls.VersionTLS12},
+  DialContext:func(ctx context.Context,network,addr string)(net.Conn,error){
+   if dial!=nil{return dial(ctx,net.JoinHostPort(r.V4,"443"))}
+   d:=net.Dialer{Timeout:1800*time.Millisecond}
+   c,e:=d.DialContext(ctx,"tcp",net.JoinHostPort(r.V4,"443"))
+   if e!=nil{return d.DialContext(ctx,"tcp",net.JoinHostPort(r.V6,"443"))}
+   return c,nil
+  }}
+ return &http.Client{Timeout:5*time.Second,Transport:t,CheckRedirect:func(*http.Request,[]*http.Request)error{return dnsError}}
+}
+func (r resolver) exchange(ctx context.Context,c *http.Client,wire []byte)([]byte,error){
+ if len(wire)<12||len(wire)>65535{return nil,dnsError}
+ req,e:=http.NewRequestWithContext(ctx,"POST","https://"+r.Host+"/dns-query",bytes.NewReader(wire));if e!=nil{return nil,e}
+ req.Header.Set("Content-Type","application/dns-message");req.Header.Set("Accept","application/dns-message")
+ resp,e:=c.Do(req);if e!=nil{return nil,e};defer resp.Body.Close()
+ if resp.StatusCode!=200||!strings.HasPrefix(resp.Header.Get("Content-Type"),"application/dns-message"){return nil,dnsError}
+ data,e:=io.ReadAll(io.LimitReader(resp.Body,65536))
+ if e!=nil||len(data)<12||len(data)>65535||!bytes.Equal(data[:2],wire[:2])||data[2]&128==0{return nil,dnsError}
+ return data,nil
+}
+func (r resolver) lookup(ctx context.Context,host string)(netip.Addr,error){
+ if a,e:=netip.ParseAddr(host);e==nil{return a.Unmap(),nil}
+ c:=r.transport(nil);defer c.CloseIdleConnections()
+ return r.lookupVia(ctx,host,c)
+}
+func (r resolver) lookupVia(ctx context.Context,host string,c *http.Client)(netip.Addr,error){
+ name,e:=dnsmessage.NewName(strings.TrimSuffix(host,".")+".");if e!=nil{return netip.Addr{},e}
+ for _,typ:=range []dnsmessage.Type{dnsmessage.TypeA,dnsmessage.TypeAAAA}{
+  msg:=dnsmessage.Message{Header:dnsmessage.Header{RecursionDesired:true},Questions:[]dnsmessage.Question{{Name:name,Type:typ,Class:dnsmessage.ClassINET}}}
+  q,e:=msg.Pack();if e!=nil{break}
+  raw,e:=r.exchange(ctx,c,q);if e!=nil{break}
+  var reply dnsmessage.Message
+  if reply.Unpack(raw)!=nil||reply.RCode!=dnsmessage.RCodeSuccess{break}
+  if len(reply.Questions)!=1||reply.Questions[0]!=msg.Questions[0]{return netip.Addr{},dnsError}
+  for _,answer:=range reply.Answers{
+   switch ip:=answer.Body.(type){
+   case *dnsmessage.AResource:if typ!=dnsmessage.TypeA{continue};return netip.AddrFrom4(ip.A),nil
+   case *dnsmessage.AAAAResource:if typ!=dnsmessage.TypeAAAA{continue};return netip.AddrFrom16(ip.AAAA).Unmap(),nil
+   }
+  }
+ }
+ return netip.Addr{},dnsError
+}
+func selectDNS(ctx context.Context,mode byte,probe func(context.Context,resolver)bool)(resolver,error){
+ if mode>=1&&int(mode)<=len(resolvers){return resolvers[mode-1],nil}
+ if mode!=0{return resolver{},dnsError}
+ ctx,cancel:=context.WithCancel(ctx);defer cancel()
+ ch:=make(chan resolver,len(resolvers))
+ for _,r:=range resolvers{go func(){if probe(ctx,r){ch<-r}else{ch<-resolver{}}}()}
+ for range resolvers{select{case r:=<-ch:if r.Host!=""{return r,nil};case <-ctx.Done():return resolver{},ctx.Err()}}
+ return resolver{},dnsError
+}
+func dnsMode(dir string)(byte,error){
+ b,e:=os.ReadFile(filepath.Join(dir,"dns.mode"))
+ if os.IsNotExist(e){return 0,nil}
+ if e!=nil||len(b)!=1||int(b[0])>len(resolvers){return 0,dnsError}
+ return b[0],nil
+}
+func chooseProvider(ctx context.Context,mode byte)(resolver,error){
+ return selectDNS(ctx,mode,func(ctx context.Context,r resolver)bool{
+  _,err:=r.lookup(ctx,"example.com")
+  return err==nil
+ })
+}
+func endpoint(ctx context.Context,dir,host string)(resolver,netip.Addr,error){
+ mode,e:=dnsMode(dir);if e!=nil{return resolver{},netip.Addr{},e}
+ if a,e:=netip.ParseAddr(host);e==nil&&a.IsLoopback()&&mode==0{mode=1}
+ r,e:=chooseProvider(ctx,mode)
+ if e!=nil{return resolver{},netip.Addr{},e}
+ ip,e:=r.lookup(ctx,host)
+ return r,ip,e
+}
+
+// Only the provider ID crosses the service/UI boundary.
+func markProvider(dir string,r resolver){
+ for i,known:=range resolvers{
+  if known==r{_ = os.WriteFile(filepath.Join(dir,"dns.active"),[]byte{byte(i+1)},0600);return}
+ }
+}
+func activeProvider(dir string)byte{
+ b,e:=os.ReadFile(filepath.Join(dir,"dns.active"))
+ if e!=nil||len(b)!=1||int(b[0])>len(resolvers){return 0}
+ return b[0]
+}

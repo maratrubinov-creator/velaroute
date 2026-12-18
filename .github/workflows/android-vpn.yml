@@ -1,0 +1,105 @@
+name: Android VPN
+on:
+  push:
+    branches: [release/android]
+  pull_request:
+    branches: [main]
+    paths: ['mobile/**', 'windows/awg/**', '.github/workflows/android-vpn.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            arch: arm64
+            cc: aarch64
+          - abi: x86_64
+            arch: amd64
+            cc: x86_64
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: HyNetworks/hysteria
+          ref: 9e099131c474a699d2c310bab676d0d717c497f0
+          path: hy
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: windows/awg/.go-version
+          cache-dependency-path: hy/app/go.sum
+      - name: Test and cross-compile VPN engines
+        run: |
+          ls "$ANDROID_HOME"/{platforms,build-tools,ndk}
+          python3 mobile/stage.py
+          cd hy/app
+          export GOWORK=off
+          go mod edit -go=1.27.5 -require=github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20261116
+          gofmt -w mobile/*.go
+          go test -mod=mod -v ./mobile
+          export GOOS=android GOARCH=${{ matrix.arch }} CGO_ENABLED=1
+          export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}-linux-android26-clang
+          go build -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+      - name: Add emulator-only fixture
+        if: matrix.arch == 'amd64'
+        run: |
+          cp mobile/tests/Smoke.java mobile/java/
+          sed -i '/^        tick.run();/a\        Smoke.run(this);' mobile/java/Main.java
+      - name: Package and verify Android
+        run: bash mobile/build.sh ${{ matrix.abi }}
+      - name: Enable KVM
+        if: matrix.arch == 'amd64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.arch == 'amd64'
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: bash mobile/tests/run.sh
+      - uses: actions/upload-artifact@v6
+        if: matrix.arch == 'arm64' 
+        with:
+          name: VelaRoute-Android
+          path: |
+            build/VelaRoute-Android-arm64-v8a.apk
+            build/SHA256SUMS
+  publish:
+    needs: apk
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/android'
+    permissions:
+      contents: write
+      actions: read
+    concurrency: velaroute-android-release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Publish Android separately from Windows Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' mobile/AndroidManifest.xml)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-android\.[0-9]+$ ]]
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          gh run download "$GITHUB_RUN_ID" -n VelaRoute-Android -D release-files
+          (cd release-files && sha256sum -c SHA256SUMS)
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "VelaRoute $tag · Android ARM64" --notes-file mobile/README.md release-files/*
+          gh release download "$tag" -D verify
+          (cd verify && sha256sum -c ../release-files/SHA256SUMS)
+          test "$latest" = "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          echo "Verified $tag, Latest remains $latest"

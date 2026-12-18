@@ -1,0 +1,20 @@
+package main
+
+import(
+ "net"
+ "os"
+ "path/filepath"
+ "testing"
+ "github.com/amnezia-vpn/amneziawg-windows/v3/conf"
+)
+func TestAWGAdapterDNS(t *testing.T){
+ old:=root;defer func(){root=old}();root=t.TempDir()
+ if e:=os.WriteFile(filepath.Join(root,"dns.mode"),[]byte{2},0600);e!=nil{t.Fatal(e)}
+ c:=&conf.Config{Peers:[]conf.Peer{{Endpoint:conf.Endpoint{Host:"192.0.2.1",Port:443},AllowedIPs:[]conf.IPCidr{{IP:net.IPv4zero.To4(),Cidr:0}}}}}
+ c.Interface.Addresses=[]conf.IPCidr{{IP:net.ParseIP("192.0.2.17").To4(),Cidr:32},{IP:net.ParseIP("2001:db8::2"),Cidr:128}}
+ c.Interface.DNS=[]net.IP{net.ParseIP("192.0.2.99")}
+ if e:=configureDNS(c);e!=nil{t.Fatal(e)}
+ if len(c.Interface.DNS)!=2||c.Interface.DNS[0].String()!="9.9.9.9"||c.Interface.DNS[1].String()!="2620:fe::fe"{t.Fatal("unexpected DNS override")}
+ ips:=c.Peers[0].AllowedIPs
+ if len(ips)!=2||ips[0].Cidr!=0||ips[1].Cidr!=128||!ips[1].IP.Equal(c.Interface.DNS[1]){t.Fatal("routes")}
+}
