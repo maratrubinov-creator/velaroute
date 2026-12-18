@@ -1,0 +1,33 @@
+name: Windows dependency checks
+on:
+  push:
+    branches: [feature/windows-toolchain]
+    paths: ['.github/workflows/toolchain-audit.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: windows/awg/.go-version
+      - name: Check official versions
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go version
+          go list -m github.com/amnezia-vpn/amneziawg-go/v3@latest
+          git ls-remote --tags --refs https://github.com/amnezia-vpn/amneziawg-go.git | Select-String 'refs/tags/v3' | Select-Object -Last 6
+          gh api repos/HyNetworks/hysteria/releases/latest --jq .tag_name
+          gh api repos/jrsoftware/issrc/releases/latest --jq '.tag_name, (.assets[] | [.name,.digest]|@tsv)'
+          gh api repos/PowerShell/PowerShell/releases/latest --jq '.tag_name, (.assets[] | select(.name|endswith("win-x64.zip"))| [.name,.digest]|@tsv)'
+          rustc --version
+          (Invoke-WebRequest https://www.wintun.net/).Links | Where-Object href -Match 'wintun-.*zip' | Select-Object href
+          python --version
+      - name: Check Rust compatibility
+        run: cargo check --locked --manifest-path windows/awg/Cargo.toml

@@ -13,12 +13,18 @@ import (
  "github.com/amnezia-vpn/amneziawg-go/v3/device"
  "github.com/amnezia-vpn/amneziawg-go/v3/tun/tuntest"
 )
+// Do not log peer identities, packet bytes, or config values on the runner.
+func milestone(format string,_ ...any){
+ for _,word:=range []string{"Received handshake initiation","Sending handshake response","invalid mac1","Invalid handshake","Failed to send handshake","Failed to create response","Failed to receive"}{
+  if strings.Contains(format,word){fmt.Fprintln(os.Stderr,"Test peer:",word);return}
+ }
+}
 func main(){
  a,_:=ecdh.X25519().GenerateKey(rand.Reader)
  b,_:=ecdh.X25519().GenerateKey(rand.Reader)
  protection:=make([]byte,32);if _,err:=rand.Read(protection);err!=nil{panic(err)}
  adapter:=tuntest.NewChannelTUN()
- dev:=device.NewDevice(adapter.TUN(),conn.NewStdNetBind(),device.NewLogger(device.LogLevelSilent,""))
+ dev:=device.NewDevice(adapter.TUN(),conn.NewStdNetBind(),&device.Logger{Verbosef:milestone,Errorf:milestone})
  defer dev.Close()
  cfg:=fmt.Sprintf("private_key=%x\nlisten_port=0\njc=4\njmin=15\njmax=80\ns1=15\ns2=18\ns3=53\ns4=24\nheader_protection_key=%x\ncontent_padding_addition=24-37\nrekey_after_time=107-134\nrekey_timeout=5-6\nreject_after_time=173-211\nkeepalive_timeout=9-12\nmax_handshake_attempts=19-25\nrandom_trailers=true\ndisable_cookies=true\nh1=123456\nh2=67543\nh3=123123\nh4=32345\npublic_key=%x\nallowed_ip=192.0.2.3/32\n",b.Bytes(),protection,a.PublicKey().Bytes())
  if dev.IpcSet(cfg)!=nil{fmt.Fprintln(os.Stderr,"peer config rejected");os.Exit(1)};if dev.Up()!=nil{fmt.Fprintln(os.Stderr,"peer bind failed");os.Exit(1)}
