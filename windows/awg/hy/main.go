@@ -68,6 +68,7 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  done:=make(chan error,1)
  go func(){done<-b.Serve()}()
  select{case <-b.Ready:case <-done:return true,54;case <-time.After(6*time.Second):return true,54}
+ markProvider(filepath.Join(pf,"VelaRouteAWG"),r)
  running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown};s<-running
  for req:=range requests{
   if req.Cmd==svc.Interrogate{s<-running}

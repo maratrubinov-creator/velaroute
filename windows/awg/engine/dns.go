@@ -90,3 +90,15 @@ func endpoint(ctx context.Context,dir,host string)(resolver,netip.Addr,error){
  ip,e:=r.lookup(ctx,host)
  return r,ip,e
 }
+
+// Only the provider ID crosses the service/UI boundary.
+func markProvider(dir string,r resolver){
+ for i,known:=range resolvers{
+  if known==r{_ = os.WriteFile(filepath.Join(dir,"dns.active"),[]byte{byte(i+1)},0600);return}
+ }
+}
+func activeProvider(dir string)byte{
+ b,e:=os.ReadFile(filepath.Join(dir,"dns.active"))
+ if e!=nil||len(b)!=1||int(b[0])>len(resolvers){return 0}
+ return b[0]
+}

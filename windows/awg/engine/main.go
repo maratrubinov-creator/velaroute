@@ -71,7 +71,7 @@ func run(cmd string)int{
  if e!=nil{if h!=0{windows.CloseHandle(h)};return 13};defer func(){if h!=0{windows.CloseHandle(h)}}()
  if cmd=="settings"{
   mode,e:=dnsMode(root);if e!=nil{return 18}
-  fmt.Printf("%d %s %s",mode,cached(true).Version,cached(false).Version);return 0
+  fmt.Printf("%d %s %s %d",mode,cached(true).Version,cached(false).Version,activeProvider(root));return 0
  }
  if cmd=="list"||cmd=="ping"{
   rows,e:=entries();if e!=nil{return 18}

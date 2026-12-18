@@ -10,6 +10,7 @@ func configureDNS(c *conf.Config)error{
  ctx,cancel:=context.WithTimeout(context.Background(),9*time.Second);defer cancel()
  peer:=&c.Peers[0]
  r,ip,e:=endpoint(ctx,root,peer.Endpoint.Host);if e!=nil{return e}
+ markProvider(root,r)
  peer.Endpoint.Host=ip.String()
  c.Interface.DNS=nil;c.Interface.DNSSearch=nil
  for _,a:=range c.Interface.Addresses{

@@ -35,6 +35,8 @@ AllowedIPs = 192.0.2.4/32
 Endpoint = {socket.gethostbyname(socket.gethostname())}:{port}
 '''.encode()
 run('status',0)
+# Explicit provider keeps local CI independent of public resolvers.
+run('dns-2',95)
 try:
     run('import',20,b'invalid')
     run('link',1,b'\nvpn://'+base64.urlsafe_b64encode(profile).rstrip(b'='))
@@ -52,6 +54,9 @@ try:
         raise
     time.sleep(2)
     run('status',2)
+    run('dns-1',17)
+    run('update-hy',17)
+    run('update-awg',17)
     run('forget',17)
     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
         sock.settimeout(2)
@@ -116,7 +121,11 @@ assert rows('list')[0][1:] == ['Local','','true'] and secret.encode() not in pat
 try:
     run('start',5)
     run('status',5)
+    run('dns-3',17)
+    assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[-1]==b'2'
+    subprocess.run(['powershell','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
 finally:
     run('stop',0)
 run('forget',0)
+run('dns-0',95)
 print("Hysteria 2 Windows service and TUN start/stop OK")

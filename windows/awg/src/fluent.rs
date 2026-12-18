@@ -247,7 +247,7 @@ pub unsafe fn confirm_delete(owner:HWND){
 // Settings is an owned window, so the main timer cannot race a change.
 thread_local! {
  static SETTINGS:Cell<HWND>=const{Cell::new(null_mut())};
- static DETAILS:std::cell::RefCell<(usize,String,String)>=std::cell::RefCell::new((0,String::new(),String::new()));
+ static DETAILS:std::cell::RefCell<(usize,String,String,String)>=std::cell::RefCell::new((0,String::new(),String::new(),String::new()));
 }
 pub fn settings_window()->HWND{SETTINGS.get()}
 unsafe fn close_settings(h:HWND){
@@ -265,7 +265,7 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{
    SetDCBrushColor(dc,bg_color());FillRect(dc,&ps.rcPaint,GetStockObject(DC_BRUSH));
    rect(dc,area(16,16,528,184),white_color(),line_color(),16);
    rect(dc,area(16,214,528,196),white_color(),line_color(),16);
-   txt(dc,area(34,26,480,32),"DNS туннеля",2,ink_color(),0);
+   DETAILS.with(|v|txt(dc,area(34,26,480,32),&v.borrow().3,2,ink_color(),0));
    txt(dc,area(34,57,490,24),"Авто выбирает первый ответивший сервис при подключении.",3,muted_color(),0);
    txt(dc,area(34,224,480,30),"Сетевые движки",2,ink_color(),0);
    txt(dc,area(34,254,490,24),"Из совместимого выпуска VelaRoute. Нужен доступ к GitHub.",3,muted_color(),0);
@@ -300,9 +300,11 @@ pub unsafe fn settings(owner:HWND){
  let Ok(result)=Command::new(exe.with_file_name("VelaEngine.exe")).arg("settings").creation_flags(0x08000000).output() else{label(owner,12,"Не удалось открыть настройки.");return};
  let output=String::from_utf8_lossy(&result.stdout);
  let values:Vec<_>=output.split_whitespace().collect();
- if !result.status.success()||values.len()!=3{label(owner,12,"Не удалось прочитать настройки.");return}
+ if !result.status.success()||values.len()!=4{label(owner,12,"Не удалось прочитать настройки.");return}
  let mode=values[0].parse::<usize>().unwrap_or(0);
- DETAILS.with(|v|*v.borrow_mut()=(mode,values[1].into(),values[2].into()));
+ let active=match values[3]{"1"=>"Cloudflare","2"=>"Quad9","3"=>"Google",_=>""};
+ let title=if matches!(STATE.get(),2|4|5)&&!active.is_empty(){format!("DNS туннеля  ·  {active}")}else{"DNS туннеля".into()};
+ DETAILS.with(|v|*v.borrow_mut()=(mode,values[1].into(),values[2].into(),title));
  let instance=GetModuleHandleW(null());
  let class=wide("VelaRouteSettings");
  let mut wc:WNDCLASSW=zeroed();
