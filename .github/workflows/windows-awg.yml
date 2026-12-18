@@ -55,6 +55,14 @@ jobs:
           go build -mod=readonly -trimpath -ldflags="-s -w" -o ../../dist/VelaHy.exe ./velahy
           if ($LASTEXITCODE) {exit 1}
           Pop-Location
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream/go.mod
+          cache-dependency-path: upstream/go.sum
+      - name: Build AmneziaWG and verify Windows integration
+        shell: pwsh
+        run: |
+          go version
           $hyDigest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant()
           Push-Location upstream
           # The pinned upstream wintun_test.go uses the obsolete single-packet API.
