@@ -25,10 +25,18 @@ public final class Tunnel extends VpnService {
           .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"Отключить",stop).build()).build());
         report(text);
     }
+    // The system stays bound to a VpnService while its tunnel is open, so stopSelf() alone
+    // never reaches onDestroy and the detached fd keeps the VPN alive. End the isolated
+    // :vpn process explicitly; the system then tears the tunnel down.
+    private void shutdown(){
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+        main.postDelayed(()->android.os.Process.killProcess(android.os.Process.myPid()),300);
+    }
     public int onStartCommand(Intent intent,int flags,int id){
-        if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+        if(intent==null||"stop".equals(intent.getAction())){shutdown();return START_NOT_STICKY;}
         if(started){report(state);return START_NOT_STICKY;}
-        if(!"start".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+        if(!"start".equals(intent.getAction())){shutdown();return START_NOT_STICKY;}
         started=true;
         display("Подключение…");
         new Thread(()->{
@@ -58,12 +66,12 @@ public final class Tunnel extends VpnService {
                 main.post(()->display(label));
             }catch(Exception|LinkageError e){
                 String msg=failure;
-                main.post(()->{report(msg);stopSelf();});
+                main.post(()->{report(msg);shutdown();});
             }
         },"VPN").start();
         return START_NOT_STICKY;
     }
-    public void onRevoke(){stopSelf();}
+    public void onRevoke(){shutdown();}
     public void onDestroy(){
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();

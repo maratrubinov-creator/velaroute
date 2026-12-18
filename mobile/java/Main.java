@@ -67,7 +67,7 @@ public final class Main extends Activity {
         label("ANDROID    /    0.7.0 (2)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
         status=label("",19,ink,26);status.setBackground(rounded(card));status.setPadding(dp(18),dp(24),dp(18),dp(24));
         toggle=button("Подключить",true,v->{
-            if(active){stopService(new Intent(this,Tunnel.class));last="";return;}
+            if(active){startService(new Intent(this,Tunnel.class).setAction("stop"));last="";return;}
             if(!prefs.contains("data"+selected())){toast("Сначала добавьте профиль");return;}
             Intent ask=VpnService.prepare(this);
             if(ask==null)connect();else startActivityForResult(ask,1);
