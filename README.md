@@ -4,13 +4,13 @@
 
 [Состояние и передача проекта](HANDOFF.md) · [История версий](CHANGELOG.md)
 
-## Android ARM64 · 0.8.0 (7)
+## Android ARM64 · 0.9.0 (8)
 
-[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.8.0-android.7/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.8.0-android.7/SHA256SUMS) · [Проверки Android](https://github.com/maratrubinov-creator/velaroute/actions/runs/50380209726) · [Инструкция](mobile/README.md)
+[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.9.0-android.8/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.9.0-android.8/SHA256SUMS) · [Проверки Android](https://github.com/maratrubinov-creator/velaroute/actions/runs/50405226108) · [Инструкция](mobile/README.md)
 
-Android 8 и новее. Постоянная версия устанавливается рядом со старой (6). Отключите прежний VPN и один раз импортируйте исходные конфигурации в новый клиент. Дальше используйте «Настройки → Проверить обновления».
+Android 8 и новее. Версия 0.9.0 обновляет 0.8.0 с сохранением профилей. Постоянная версия устанавливается рядом со старой (6). Отключите прежний VPN и один раз импортируйте исходные конфигурации в новый клиент. Дальше используйте «Настройки → Проверить обновления».
 
-Выберите «Добавить профиль», импортируйте конфигурацию, нажмите «Подключить» и подтвердите разрешение VPN. Для удаления удерживайте профиль. Скриншоты доступны за исключением окна ввода ключа.
+Выберите «Добавить профиль», импортируйте конфигурацию, нажмите «Подключить» и подтвердите разрешение VPN. Для удаления отключите VPN и выберите «⋮ → Удалить» рядом с профилем. Скриншоты доступны за исключением окна ввода ключа.
 
 ## VelaRoute AWG · Windows x64
 
