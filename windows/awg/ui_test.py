@@ -152,6 +152,21 @@ u.SendMessageW(h,26,0,0)
 check_theme(1,'тёмная')
 time.sleep(.25)
 capture(h,'dark.png')
+def open_settings():
+    command(21)
+    wait(lambda:u.FindWindowW('VelaRouteSettings',None))
+    return u.FindWindowW('VelaRouteSettings',None)
+for mode in (2,1,3,0):
+    prefs=open_settings()
+    assert all(u.GetDlgItem(prefs,i) for i in range(50,58))
+    if mode==2:
+        time.sleep(.25)
+        capture(prefs,'settings.png')
+    u.SendMessageW(prefs,273,50+mode,u.GetDlgItem(prefs,50+mode))
+    wait(lambda:u.IsWindowEnabled(control(4)))
+    saved=subprocess.check_output(['dist/VelaEngine.exe','settings']).decode().split()
+    assert saved==[str(mode),'2.13.0','3.1.20260814'], saved
+print('Settings DNS choices and bundled engine versions OK')
 command(19)
 check_theme(2,'светлая')
 time.sleep(.25)

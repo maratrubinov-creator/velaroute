@@ -98,6 +98,12 @@ jobs:
             if (!$p.WaitForExit(8000)) {throw 'Close failed'}
           } finally { if (!$p.HasExited) { $p.Kill() } }
           if ($networkResult) {throw "Network smoke failed"}
+          $tag = 'v0.7.0-awg.1'
+          $manifest = @{
+            Hysteria = @{ ABI=1; Tag=$tag; Version='2.13.0'; Digest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant() }
+            Amnezia = @{ ABI=1; Tag=$tag; Version='3.1.20260814'; Digest=(Get-FileHash dist/VelaEngine.exe).Hash.ToLowerInvariant() }
+          }
+          $manifest | ConvertTo-Json | Set-Content dist/components.json -Encoding utf8NoBOM
           Get-ChildItem dist -File | ForEach-Object { (Get-FileHash $_.FullName).Hash + '  ' + $_.Name } | Set-Content SHA256SUMS -Encoding ascii
           Move-Item SHA256SUMS dist/
       - name: Build and verify Windows setup
@@ -140,5 +146,6 @@ jobs:
           name: AWG-UI
           path: |
             dark.png
+            settings.png
             preview.png
             delete.png

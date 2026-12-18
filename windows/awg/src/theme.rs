@@ -26,7 +26,7 @@ pub unsafe fn sync(h:HWND){
     let mode=MODE.get();
     DARK.set(mode==1 || (mode==0 && read(WINDOWS,"AppsUseLightTheme",1)==0));
     label(h,19,["Тема: системная","Тема: тёмная","Тема: светлая"][mode as usize]);
-    for win in [h,fluent::dialog()] {
+    for win in [h,fluent::dialog(),fluent::settings_window()] {
         if !win.is_null(){
             title(win);
             RedrawWindow(win,null(),null_mut(),RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);

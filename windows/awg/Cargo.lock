@@ -2,7 +2,7 @@ version = 4
 
 [[package]]
 name = "velaroute-awg"
-version = "0.6.3-awg.1"
+version = "0.7.0-awg.1"
 dependencies = [
  "windows-sys",
 ]
@@ -21,5 +21,3 @@ checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link",
 ]
-
-

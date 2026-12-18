@@ -97,8 +97,9 @@ var iphlp=windows.NewLazySystemDLL("iphlpapi.dll")
 func probe(host string)string{
  if host==""{return "Ошибка"}
  ctx,cancel:=context.WithTimeout(context.Background(),2*time.Second);defer cancel()
- ips,e:=net.DefaultResolver.LookupIPAddr(ctx,host)
- if e!=nil||len(ips)==0{return "Ошибка DNS"}
+ _,target,e:=endpoint(ctx,root,host)
+ if e!=nil{return "Ошибка DNS"}
+ ips:=[]net.IPAddr{{IP:target.AsSlice()}}
  seen:=[2]bool{}
  for _,addr:=range ips{
   ip:=addr.IP

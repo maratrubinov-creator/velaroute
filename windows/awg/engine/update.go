@@ -22,10 +22,11 @@ import (
 const apiRoot="repos/maratrubinov-creator/velaroute/releases/"
 const installer="VelaRoute-AWG-Setup-x64.exe"
 const maxSetup=64<<20
-var current="v0.6.3-awg.1"
+var current="v0.7.0-awg.1"
 var tagPattern=regexp.MustCompile("^v([0-9]{1,6})[.]([0-9]{1,6})[.]([0-9]{1,6})-awg[.]([0-9]{1,6})$")
 
-func newer(tag string)bool{
+func newer(tag string)bool{return later(tag,current)}
+func later(tag,current string)bool{
  a,b:=tagPattern.FindStringSubmatch(tag),tagPattern.FindStringSubmatch(current)
  if len(a)!=5||len(b)!=5{return false}
  for i:=1;i<5;i++{

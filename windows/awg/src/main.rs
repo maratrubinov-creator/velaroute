@@ -88,7 +88,7 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
  if cmd!="status"{
   for id in [1,3,4,6,9,16]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -119,6 +119,19 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
   let cmd=if id==9{65536+9}else{id};
   if id==20{PostMessageW(h,WM_CLOSE,0,0);}
   else if code<2||id==7{PostMessageW(h,WM_COMMAND,cmd as usize,GetDlgItem(h,id) as isize);}
+ }
+ if poll&&pending==121{PostMessageW(h,WM_COMMAND,21,0);}
+ if !poll&&(90..=96).contains(&code){
+  label(h,12,match code{
+   90=>"В последнем выпуске нет более новой сборки движка.",
+   91=>"Движок обновлён. Новая версия будет использована при подключении.",
+   92=>"Проверьте соединение и доступ GitHub CLI к приватному репозиторию.",
+   93=>"Контрольная сумма движка не совпадает. В настройках можно вернуть встроенную версию.",
+   94=>"В выпуске нет совместимого пакета движка. Проверьте обновления приложения.",
+   95=>"DNS сохранён. Новая настройка применяется при подключении.",
+   _=>"Восстановлена встроенная версия движка."
+  });
+  request(h,"status",vec![]);return
  }
  if poll&&pending==16&&code<2{request(h,"check-update",vec![]);return}
  if !poll&&(60..=65).contains(&code){
@@ -239,6 +252,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
+  if id==21{if BUSY.get(){if POLL.get(){QUEUED.set(121)}}else{fluent::settings(h)}return 0}
   if id==19{theme::cycle(h);return 0}
   if id==17{paste_profile(h);return 0}
   if id==18{
@@ -296,6 +310,12 @@ fn main(){unsafe{
  fluent::controls(h,instance);theme::init(h);
  fluent::layout(h);ShowWindow(h,SW_SHOWMAXIMIZED);request(h,"status",vec![]);SetTimer(h,1,4000,None);
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
+  let prefs=fluent::settings_window();
+  if !prefs.is_null(){
+   if msg.message==WM_KEYDOWN&&msg.wParam==27{SendMessageW(prefs,WM_CLOSE,0,0);continue}
+   if IsDialogMessageW(prefs,&msg)==0{TranslateMessage(&msg);DispatchMessageW(&msg);}
+   continue
+  }
   if modal.is_null()&&msg.hwnd==GetDlgItem(h,2)&&msg.message==WM_KEYDOWN{
    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
    if (msg.wParam==86&&GetKeyState(17)<0)||(msg.wParam==45&&GetKeyState(16)<0){paste_profile(h);continue}
@@ -303,4 +323,3 @@ fn main(){unsafe{
   if !(if modal.is_null(){IsDialogMessageW(h,&msg)!=0}else{fluent::dialog_key(modal,&msg)}){TranslateMessage(&msg);DispatchMessageW(&msg);}}
  for f in fluent::FONTS.get(){DeleteObject(f);}
 }}
-

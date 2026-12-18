@@ -69,6 +69,10 @@ func run(cmd string)int{
   h,e=windows.CreateMutex(nil,false,lock)
  }
  if e!=nil{if h!=0{windows.CloseHandle(h)};return 13};defer func(){if h!=0{windows.CloseHandle(h)}}()
+ if cmd=="settings"{
+  mode,e:=dnsMode(root);if e!=nil{return 18}
+  fmt.Printf("%d %s %s",mode,cached(true).Version,cached(false).Version);return 0
+ }
  if cmd=="list"||cmd=="ping"{
   rows,e:=entries();if e!=nil{return 18}
   if cmd=="ping"{windows.CloseHandle(h);h=0}
@@ -102,6 +106,12 @@ func run(cmd string)int{
    if cmd!="status"{return 17}
    if q.State==svc.Running{if currentHy(){return 5};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
+ }
+ switch cmd{
+ case "update-hy","update-awg","reset-hy","reset-awg":
+  return componentUpdate(strings.HasSuffix(cmd,"-hy"),strings.HasPrefix(cmd,"reset-"))
+ case "dns-0","dns-1","dns-2","dns-3":
+  if prepare()!=nil||atomic(filepath.Join(root,"dns.mode"),[]byte{cmd[4]-'0'})!=nil{return 18};return 95
  }
  if cmd=="check-update"||cmd=="apply-update"{return update(cmd=="apply-update")}
  if cmd=="stop"{return 0}
@@ -144,8 +154,10 @@ func run(cmd string)int{
  if !hy{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
  path,err:=os.Executable();if err!=nil{return 18}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
+ mCore:=cached(hy)
+ if mCore.valid(){path=binaryPath(mCore)}
  data,err:=os.ReadFile(path);if err!=nil{return 18}
- if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
+ if mCore.valid(){if !mCore.matches(data){return 93}}else if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
  for dst,blob:=range map[string][]byte{exe:data,filepath.Join(root,"wintun.dll"):driver}{
   old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
  }
