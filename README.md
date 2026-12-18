@@ -4,9 +4,9 @@
 
 [Состояние и передача проекта](HANDOFF.md) · [История версий](CHANGELOG.md)
 
-## Android ARM64 · 0.7.1 (5)
+## Android ARM64 · 0.7.2 (6)
 
-[Скачать APK](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.7.1-android.5/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.7.1-android.5/SHA256SUMS) · [Проверки Android](https://github.com/maratrubinov-creator/velaroute/actions/runs/50365271872) · [Инструкция](mobile/README.md)
+[Скачать APK](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.7.2-android.6/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.7.2-android.6/SHA256SUMS) · [Проверки Android](https://github.com/maratrubinov-creator/velaroute/actions/runs/50376655300) · [Инструкция](mobile/README.md)
 
 Android 8 и новее. **До удаления старого приложения сохраните исходные файлы и ссылки.** Тестовые APK подписываются разными ключами, поэтому установка поверх предыдущего выпуска недоступна. При удалении локальные профили стираются.
 

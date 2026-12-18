@@ -1,5 +1,9 @@
 # История выпусков
 
+## 0.7.2 · 18 декабря 2026
+
+- [Android ARM64](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.7.2-android.6). Для Hysteria 2 включён gVisor. На эмуляторе проверены шесть параллельных TCP-соединений через локальный сервер по IPv4 и IPv6. Telegram и Speedtest на телефоне требуют проверки. Для возврата к 0.7.1 (5) сохраните исходники профилей, удалите приложение и установите предыдущий APK.
+
 ## 0.7.1 · 18 декабря 2026
 
 - [Windows x64](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.7.1-awg.1). Добавлена проверка ответа DoH внутри Hysteria 2 с привязкой к процессу и сроком актуальности. Проверяется отказ недоступного сервера и настройка DNS обеих версий IP.
