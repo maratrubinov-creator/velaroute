@@ -1,0 +1,39 @@
+package app.velaroute.mobile;
+import android.content.Intent;
+import android.net.VpnService;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import android.util.Log;
+
+// Compiled only in the emulator fixture, never in the distributed APK.
+final class Smoke {
+    static boolean once;
+    static void run(Main a) {
+        if(once)return;
+        once=true;
+        try{
+            byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
+            if(!"Hysteria 2".equals(Bridge.prepare(hy,-1)))throw new AssertionError();
+            String profile="[Interface]\nPrivateKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=\nAddress=10.4.0.2/32\nJc=3\nJmin=10\nJmax=40\n[Peer]\nPublicKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI=\nEndpoint=192.0.2.9:443\nAllowedIPs=0.0.0.0/0";
+            byte[] raw=profile.getBytes(StandardCharsets.UTF_8);
+            if(!"AmneziaWG".equals(Bridge.prepare(raw,-1)))throw new AssertionError();
+            String encrypted=Vault.seal(raw);
+            if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError();
+            a.prefs.edit().putString("data1",encrypted).putString("name1","Test").putInt("count",1)
+                .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();
+            a.draw();
+            if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
+            a.toggle.performClick();
+            a.timer.postDelayed(()->{
+                a.refresh();
+                Log.i("VelaTest",a.status.getText().toString());
+                if(!a.active||!a.last.contains("VPN активен"))return;
+                a.toggle.performClick();
+                a.timer.postDelayed(()->{
+                    a.refresh();
+                    if(!a.active)Log.i("VelaTest","PASS");
+                },2500);
+            },12000);
+        }catch(Exception e){throw new AssertionError(e);}
+    }
+}

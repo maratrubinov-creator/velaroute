@@ -8,7 +8,7 @@ cp libvela.so build/lib/$1/
 nm -D libvela.so > build/symbols
 grep Java_app_velaroute_mobile_Bridge_prepare build/symbols
 grep Java_app_velaroute_mobile_Bridge_connect build/symbols
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$sdk" -d build/classes mobile/java/*.java
+javac -encoding UTF-8 --release 8 -classpath "$sdk" -d build/classes mobile/java/*.java
 d8 --min-api 26 --lib "$sdk" --output build/dex build/classes/app/velaroute/mobile/*.class
 aapt2 compile --dir mobile/res -o build/res.zip
 aapt2 link -I "$sdk" --manifest mobile/AndroidManifest.xml -o build/raw.apk build/res.zip
