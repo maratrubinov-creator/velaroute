@@ -20,6 +20,7 @@ func TestLocalExchange(t *testing.T){
   q,e:=io.ReadAll(r.Body)
   if e!=nil||len(q)<12||r.URL.Path!="/dns-query"||r.Method!="POST"{w.WriteHeader(400);return}
   q[2]|=128
+  if len(q)>17{q[7]=1;q=append(q,192,12,0,1,0,1,0,0,0,60,0,4,192,0,2,123)}
   w.Header().Set("Content-Type","application/dns-message");w.Write(q)
  }));defer fixture.Close()
  udp,e:=net.ListenPacket("udp4","127.0.0.1:0");if e!=nil{t.Fatal(e)}
@@ -42,6 +43,7 @@ func TestLocalExchange(t *testing.T){
  wire:=[]byte{1,2,1,0,0,1,0,0,0,0,0,0,0,0,1,0,1}
  answer,e:=r.exchange(context.Background(),doh,wire)
  if e!=nil||len(answer)!=len(wire)||answer[2]!=129{t.Fatal("DoH through original QUIC",e)}
+ if ip,e:=r.lookupVia(context.Background(),"example.com",doh);e!=nil||ip.String()!="192.0.2.123"{t.Fatal("tunneled DNS check",e)}
  ln,e:=net.Listen("tcp4","127.0.0.1:0");if e!=nil{t.Fatal(e)};defer ln.Close()
  go func(){s,e:=ln.Accept();if e==nil{defer s.Close();io.Copy(s,s)}}()
  conn,e:=c.TCP(ln.Addr().String());if e!=nil{t.Fatal(e)}

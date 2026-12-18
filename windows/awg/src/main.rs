@@ -150,12 +150,14 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   }
   request(h,"status",vec![]);return
  }
- if poll&&((pending==1&&code==1)||(pending==2&&(2..=5).contains(&code))){
+ if poll&&((pending==1&&code==1)||(pending==2&&(2..=7).contains(&code))){
   request(h,if pending==1{"start"}else{"stop"},vec![]);return
  }
  if EXIT.replace(false)&&code==1{DestroyWindow(h);return}
  let msg=match code{
-  5=>"Hysteria 2   ·   TUN активен",
+  5=>"Hysteria 2   ·   Проверка связи…",
+  6=>"Подключено   ·   Hysteria 2",
+  7=>"Hysteria 2   ·   Нет подтверждения",
   0=>"Добавьте профиль",1=>"Отключено   ·   Профиль сохранён",2=>"TUN активен   ·   Ожидание обмена",4=>"Подключено   ·   AmneziaWG",3=>"Служба меняет состояние…",
   12=>"Нужны права администратора.",13=>"Клиент занят. Повторите действие.",
   14=>"Проверьте доступ к службам Windows.",15=>"Конфликт имени службы VelaRouteAWG.",
@@ -182,7 +184,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   1000.. =>"Ошибка диспетчера служб Windows.",
   _=>"Проверьте наличие VelaEngine.exe рядом с клиентом."
  };
- if code>5||code<0{
+ if code>7||code<0{
   label(h,12,&format!("{}  ({})",msg,code));
   label(h,11,"Операция не выполнена");
   if code==13&&poll{return}
@@ -193,12 +195,12 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   if prev<0||code==0||(!poll&&code==1&&prev<2){refresh(h,false)}
   label(h,11,msg);
 
-  if !poll||poll&&(2..=5).contains(&prev)&&code==1{label(h,12,if poll&&(2..=5).contains(&prev)&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
+  if !poll||poll&&(2..=7).contains(&prev)&&code==1{label(h,12,if poll&&(2..=7).contains(&prev)&&code==1{"Служба остановилась. Проверьте доступность сервера."}else{""})}
  }
- label(h,4,if (2..=5).contains(&code){"Отключить"}else{"Подключить"});
+ label(h,4,if (2..=7).contains(&code){"Отключить"}else{"Подключить"});
  InvalidateRect(GetDlgItem(h,4),null(),1);
- for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=5).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
- label(h,13,if code==5{"Связь с сервером проверяется при передаче трафика."}else if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
+ for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=7).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
+ label(h,13,if code==5{"TUN активен. Ожидается ответ DNS через сервер."}else if code==6{"Получен ответ DNS через туннель."}else if code==7{"TUN активен. Проверьте сервер, пароль и DNS."}else if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
 }}
 // Preserve pasted line breaks in the single-line masked field.
 unsafe fn paste_profile(h:HWND){unsafe {
@@ -283,7 +285,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
     label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
     request(h,if id==1{"add"}else{"link"},payload)
    }
-   4=>match STATE.get(){1=>request(h,"start",vec![]),2..=5=>request(h,"stop",vec![]),_=>{}},
+   4=>match STATE.get(){1=>request(h,"start",vec![]),2..=7=>request(h,"stop",vec![]),_=>{}},
    6=>fluent::confirm_delete(h),
    _=>{}
   }

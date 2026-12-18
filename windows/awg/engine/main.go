@@ -104,7 +104,7 @@ func run(cmd string)int{
   }
   if q.State!=svc.Stopped{
    if cmd!="status"{return 17}
-   if q.State==svc.Running{if currentHy(){return 5};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
+   if q.State==svc.Running{if currentHy(){return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
  switch cmd{
@@ -181,6 +181,7 @@ func adapterGone()bool{
  return true
 }
 func launch(s *mgr.Service,c *conf.Config)int{
+ if c==nil{_ = os.Remove(filepath.Join(root,"hy.health"))}
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
  for range 150 {time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
@@ -214,4 +215,16 @@ func ready(c *conf.Config)bool{
   if !found{return false}
  }
  return true
+}
+
+func hyStatus(pid uint32)int{
+ path:=filepath.Join(root,"hy.health")
+ st,e:=os.Stat(path)
+ if e!=nil{return 5}
+ age:=time.Since(st.ModTime())
+ if age<0||age>75*time.Second{return 7}
+ data,e:=os.ReadFile(path);if e!=nil{return 5}
+ prefix:=strconv.FormatUint(uint64(pid),10)+" "
+ switch string(data){case prefix+"ok":return 6;case prefix+"failed":return 7}
+ return 5
 }

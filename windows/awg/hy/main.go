@@ -1,6 +1,7 @@
 package main
 import (
  "context"
+ "strconv"
  "net"
  "net/netip"
  "time"
@@ -96,12 +97,28 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  go func(){done<-b.Serve()}()
  select{case <-b.Ready:case <-done:return true,54;case <-time.After(6*time.Second):return true,54}
  markProvider(filepath.Join(pf,"VelaRouteAWG"),r)
+ // Only the HY2 transport can satisfy this probe. Never fall back to a direct connection.
+ health:=filepath.Join(pf,"VelaRouteAWG","hy.health")
+ probeCtx,stopProbe:=context.WithCancel(context.Background())
+ defer stopProbe()
+ go func(){
+  for {
+   _,err:=r.lookupVia(probeCtx,"example.com",transport)
+   if probeCtx.Err()!=nil{return}
+   result:="failed";if err==nil{result="ok"}
+   _=os.WriteFile(health,[]byte(strconv.Itoa(os.Getpid())+" "+result),0600)
+   select{case <-probeCtx.Done():return;case <-time.After(45*time.Second):}
+  }
+ }()
  running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown};s<-running
- for req:=range requests{
+ for {
+  var req svc.ChangeRequest
+  select{case <-done:return true,54;case req=<-requests:}
   if req.Cmd==svc.Interrogate{s<-running}
   if req.Cmd==svc.Stop||req.Cmd==svc.Shutdown{break}
  }
  s<-svc.Status{State:svc.StopPending,WaitHint:10000}
+ stopProbe()
  socket.stop()
  if b.Close()!=nil{return true,54}
  return false,0

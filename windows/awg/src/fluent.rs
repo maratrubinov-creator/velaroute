@@ -88,7 +88,7 @@ pub unsafe fn paint(h:HWND){unsafe {
 }}
 pub unsafe fn color(dc:HDC,child:HWND)->isize{unsafe {
  let id=GetDlgCtrlID(child);
- SetTextColor(dc,match id{11 if STATE.get()==4=>tone(rgb(0x007758),rgb(0x56dbb1)),11=>ink_color(),12=>tone(rgb(0x99401d),rgb(0xffbb95)),_=>muted_color()});
+ SetTextColor(dc,match id{11 if matches!(STATE.get(),4|6)=>tone(rgb(0x007758),rgb(0x56dbb1)),11=>ink_color(),12=>tone(rgb(0x99401d),rgb(0xffbb95)),_=>muted_color()});
  let bg=if id==12{bg_color()}else{white_color()};
  SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
  GetStockObject(DC_BRUSH) as isize
@@ -303,7 +303,7 @@ pub unsafe fn settings(owner:HWND){unsafe {
  if !result.status.success()||values.len()!=4{label(owner,12,"Не удалось прочитать настройки.");return}
  let mode=values[0].parse::<usize>().unwrap_or(0);
  let active=match values[3]{"1"=>"Cloudflare","2"=>"Quad9","3"=>"Google",_=>""};
- let title=if matches!(STATE.get(),2|4|5)&&!active.is_empty(){format!("DNS туннеля  ·  {active}")}else{"DNS туннеля".into()};
+ let title=if matches!(STATE.get(),2|4|5|6|7)&&!active.is_empty(){format!("DNS туннеля  ·  {active}")}else{"DNS туннеля".into()};
  DETAILS.with(|v|*v.borrow_mut()=(mode,values[1].into(),values[2].into(),title));
  let instance=GetModuleHandleW(null());
  let class=wide("VelaRouteSettings");
