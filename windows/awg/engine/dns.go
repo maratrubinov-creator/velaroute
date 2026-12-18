@@ -83,7 +83,10 @@ func dnsMode(dir string)(byte,error){
  return b[0],nil
 }
 func chooseProvider(ctx context.Context,mode byte)(resolver,error){
- return selectDNS(ctx,mode,func(ctx context.Context,r resolver)bool{_,err
+ return selectDNS(ctx,mode,func(ctx context.Context,r resolver)bool{
+  _,err:=r.lookup(ctx,"example.com")
+  return err==nil
+ })
 }
 func endpoint(ctx context.Context,dir,host string)(resolver,netip.Addr,error){
  mode,e:=dnsMode(dir);if e!=nil{return resolver{},netip.Addr{},e}

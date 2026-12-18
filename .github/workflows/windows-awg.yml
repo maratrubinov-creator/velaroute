@@ -32,6 +32,8 @@ jobs:
           cache-dependency-path: |
             official-awg/go.sum
             official-hy/app/go.sum
+      - name: Parse Go sources before fetching modules
+        run: gofmt -l windows/awg > $null
       - uses: actions/setup-python@v6
         with:
           python-version: '3.15.3'
