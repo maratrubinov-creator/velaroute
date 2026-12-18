@@ -24,21 +24,29 @@ final class Smoke {
             a.draw();
             int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
             if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
-            android.app.AlertDialog editor=a.editor("");
-            if((editor.getWindow().getAttributes().flags&secure)==0)throw new AssertionError("unprotected editor");
-            editor.dismiss();
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
             a.toggle.performClick();
-            a.timer.postDelayed(()->{
+            a.timer.postDelayed(new Runnable(){
+              int tries=0;
+              public void run(){
                 a.refresh();
+                if(!a.last.contains("VPN активен") && ++tries<30){
+                    a.timer.postDelayed(this,1000);
+                    return;
+                }
                 Log.i("VelaTest",a.status.getText().toString());
                 if(!a.active||!a.last.contains("VPN активен"))return;
                 a.toggle.performClick();
                 a.timer.postDelayed(()->{
                     a.refresh();
-                    if(!a.active)Log.i("VelaTest","PASS");
+                    if(a.active)return;
+                    android.app.AlertDialog editor=a.editor("");
+                    if((editor.getWindow().getAttributes().flags&secure)==0)throw new AssertionError("unprotected editor");
+                    editor.dismiss();
+                    Log.i("VelaTest","PASS");
                 },2500);
-            },12000);
+              }
+            },2000);
         }catch(Exception e){throw new AssertionError(e);}
     }
 }
