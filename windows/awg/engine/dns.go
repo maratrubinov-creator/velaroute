@@ -50,18 +50,22 @@ func (r resolver) exchange(ctx context.Context,c *http.Client,wire []byte)([]byt
 }
 func (r resolver) lookup(ctx context.Context,host string)(netip.Addr,error){
  if a,e:=netip.ParseAddr(host);e==nil{return a.Unmap(),nil}
- name,e:=dnsmessage.NewName(strings.TrimSuffix(host,".")+".");if e!=nil{return netip.Addr{},e}
  c:=r.transport(nil);defer c.CloseIdleConnections()
+ return r.lookupVia(ctx,host,c)
+}
+func (r resolver) lookupVia(ctx context.Context,host string,c *http.Client)(netip.Addr,error){
+ name,e:=dnsmessage.NewName(strings.TrimSuffix(host,".")+".");if e!=nil{return netip.Addr{},e}
  for _,typ:=range []dnsmessage.Type{dnsmessage.TypeA,dnsmessage.TypeAAAA}{
   msg:=dnsmessage.Message{Header:dnsmessage.Header{RecursionDesired:true},Questions:[]dnsmessage.Question{{Name:name,Type:typ,Class:dnsmessage.ClassINET}}}
   q,e:=msg.Pack();if e!=nil{break}
   raw,e:=r.exchange(ctx,c,q);if e!=nil{break}
   var reply dnsmessage.Message
   if reply.Unpack(raw)!=nil||reply.RCode!=dnsmessage.RCodeSuccess{break}
+  if len(reply.Questions)!=1||reply.Questions[0]!=msg.Questions[0]{return netip.Addr{},dnsError}
   for _,answer:=range reply.Answers{
    switch ip:=answer.Body.(type){
-   case *dnsmessage.AResource:return netip.AddrFrom4(ip.A),nil
-   case *dnsmessage.AAAAResource:return netip.AddrFrom16(ip.AAAA).Unmap(),nil
+   case *dnsmessage.AResource:if typ!=dnsmessage.TypeA{continue};return netip.AddrFrom4(ip.A),nil
+   case *dnsmessage.AAAAResource:if typ!=dnsmessage.TypeAAAA{continue};return netip.AddrFrom16(ip.AAAA).Unmap(),nil
    }
   }
  }

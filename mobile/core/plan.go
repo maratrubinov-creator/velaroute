@@ -79,6 +79,12 @@ func prepare(raw string,mode byte,validate bool)(*plan,string,error){
    seen[k]=true
    switch k{
    case "dns":continue
+   case "randomtrailers","disablecookies":
+    switch strings.ToLower(v){
+    case "on","true","1","t":v="true"
+    case "off","false","0","f":v="false"
+    default:return nil,"",invalid
+    }
    case "endpoint":
     host,port,e=net.SplitHostPort(v)
     num,err:=strconv.ParseUint(port,10,16)

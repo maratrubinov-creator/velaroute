@@ -74,10 +74,10 @@ public final class Main extends Activity {
         scroll.addView(page);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(dark?0:8,8);
         label("VelaRoute",32,ink,0).setTypeface(Typeface.DEFAULT_BOLD);
-        label("ANDROID    /    0.7.0 (4)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
+        label("ANDROID    /    0.7.1 (5)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
         status=label("",19,ink,26);status.setBackground(rounded(card));status.setPadding(dp(18),dp(24),dp(18),dp(24));
         toggle=button("Подключить",true,v->{
-            if(active){startService(new Intent(this,Tunnel.class).setAction("stop"));last="";return;}
+            if(active){toggle.setEnabled(false);timer.postDelayed(()->toggle.setEnabled(true),900);startService(new Intent(this,Tunnel.class).setAction("stop"));last="";return;}
             if(!prefs.contains("data"+selected())){toast("Сначала добавьте профиль");return;}
             Intent ask=VpnService.prepare(this);
             if(ask==null)connect();else startActivityForResult(ask,1);
@@ -95,7 +95,13 @@ public final class Main extends Activity {
             row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setPadding(dp(16),0,dp(16),0);
             row.setOnLongClickListener(v->{
                 if(!active)new AlertDialog.Builder(this).setMessage("Удалить профиль «"+name+"»?").setPositiveButton("Удалить",(d,k)->{
-                    prefs.edit().remove("data"+id).remove("name"+id).apply();draw();
+                    SharedPreferences.Editor edit=prefs.edit().remove("data"+id).remove("name"+id);
+                    if(selected()==id){
+                        int next=0;
+                        for(int j=1;j<=count;j++)if(j!=id&&prefs.contains("data"+j)){next=j;break;}
+                        edit.putInt("selected",next);
+                    }
+                    edit.apply();draw();
                 }).setNegativeButton("Отмена",null).show();
                 return true;
             });
@@ -172,6 +178,7 @@ public final class Main extends Activity {
         for(ActivityManager.RunningServiceInfo item:getSystemService(ActivityManager.class).getRunningServices(50))
             if(item.service.getClassName().equals(Tunnel.class.getName())&&item.started)active=true;
         toggle.setText(active?"Отключить":"Подключить");
+        if(!active&&last.contains("VPN активен"))last="";
         status.setText(active?(last.isEmpty()?"Служба VPN запущена":last):
             (last.startsWith("Не удалось")||last.startsWith("Движок")?last:"VPN отключён"));
     }

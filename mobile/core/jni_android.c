@@ -16,3 +16,10 @@ JNIEXPORT jstring JNICALL Java_app_velaroute_mobile_Bridge_prepare(JNIEnv *env,j
 JNIEXPORT jboolean JNICALL Java_app_velaroute_mobile_Bridge_connect(JNIEnv *env,jclass cls,jint fd) {
     return Connect(fd) ? JNI_TRUE : JNI_FALSE;
 }
+
+JNIEXPORT void JNICALL Java_app_velaroute_mobile_Bridge_disconnect(JNIEnv *env,jclass cls) {
+    Disconnect();
+}
+JNIEXPORT jint JNICALL Java_app_velaroute_mobile_Bridge_health(JNIEnv *env,jclass cls) {
+    return Health();
+}
