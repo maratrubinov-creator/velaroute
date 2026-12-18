@@ -16,7 +16,7 @@ public final class Main extends Activity {
     LinearLayout page;
     TextView status;
     Button toggle;
-    int ink, muted, card, blue;
+    int ink, muted, card, blue, onBlue, bg;
     boolean active;
     String last="";
     final Handler timer=new Handler(Looper.getMainLooper());
@@ -32,7 +32,7 @@ public final class Main extends Activity {
     };
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     GradientDrawable rounded(int color){
-        GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(16));bg.setColor(color);return bg;
+        GradientDrawable shape=new GradientDrawable();shape.setCornerRadius(dp(28));shape.setColor(color);return shape;
     }
     void add(View v,int top){
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(top);page.addView(v,lp);
@@ -42,7 +42,7 @@ public final class Main extends Activity {
     }
     Button button(String text,boolean primary,View.OnClickListener action){
         Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(16);b.setMinHeight(dp(54));
-        b.setBackground(rounded(primary?blue:card));b.setTextColor(primary?Color.WHITE:ink);
+        b.setBackground(rounded(primary?blue:card));b.setTextColor(primary?onBlue:ink);
         b.setOnClickListener(action);add(b,10);return b;
     }
     public void onCreate(Bundle b){
@@ -54,9 +54,19 @@ public final class Main extends Activity {
         int theme=prefs.getInt("theme",0);
         boolean dark=theme==1||theme==0&&(getResources().getConfiguration().uiMode&48)==32;
         ink=dark?0xffedf3ff:0xff152541;muted=dark?0xffa4b5cd:0xff50627b;
-        card=dark?0xff1a2940:0xffffffff;blue=0xff255ce0;
+        card=dark?0xff1a2940:0xffffffff;blue=0xff255ce0;onBlue=Color.WHITE;
+        bg=dark?0xff0d1729:0xffeff4fa;
+        if(Build.VERSION.SDK_INT>=31){
+            // Material You: tones of the wallpaper palette, with the fixed colours above as the fallback.
+            ink=getColor(dark?android.R.color.system_neutral1_100:android.R.color.system_neutral1_900);
+            muted=getColor(dark?android.R.color.system_neutral2_200:android.R.color.system_neutral2_700);
+            card=getColor(dark?android.R.color.system_neutral1_800:android.R.color.system_neutral1_10);
+            bg=getColor(dark?android.R.color.system_neutral1_900:android.R.color.system_neutral1_50);
+            blue=getColor(dark?android.R.color.system_accent1_200:android.R.color.system_accent1_600);
+            onBlue=getColor(dark?android.R.color.system_accent1_800:android.R.color.system_accent1_0);
+        }
         ScrollView scroll=new ScrollView(this);
-        scroll.setBackgroundColor(dark?0xff0d1729:0xffeff4fa);
+        scroll.setBackgroundColor(bg);
         scroll.setOnApplyWindowInsetsListener((v,in)->{
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());return in;
         });
@@ -64,7 +74,7 @@ public final class Main extends Activity {
         scroll.addView(page);setContentView(scroll);
         if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(dark?0:8,8);
         label("VelaRoute",32,ink,0).setTypeface(Typeface.DEFAULT_BOLD);
-        label("ANDROID    /    0.7.0 (3)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
+        label("ANDROID    /    0.7.0 (4)    •    ТЕСТОВАЯ ВЕРСИЯ",11,muted,4);
         status=label("",19,ink,26);status.setBackground(rounded(card));status.setPadding(dp(18),dp(24),dp(18),dp(24));
         toggle=button("Подключить",true,v->{
             if(active){startService(new Intent(this,Tunnel.class).setAction("stop"));last="";return;}
