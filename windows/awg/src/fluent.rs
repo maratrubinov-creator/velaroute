@@ -17,27 +17,27 @@ thread_local!{
 #[repr(C)]
 pub struct Item{kind:u32,id:u32,index:u32,action:u32,state:u32,hwnd:HWND,dc:HDC,r:RECT,data:usize}
 
-unsafe fn rect(dc:HDC,r:RECT,fill:u32,edge:u32,radius:i32){
+unsafe fn rect(dc:HDC,r:RECT,fill:u32,edge:u32,radius:i32){unsafe {
  let b=CreateSolidBrush(fill);let p=CreatePen(PS_SOLID,1,edge);
  let ob=SelectObject(dc,b);let op=SelectObject(dc,p);
  RoundRect(dc,r.left,r.top,r.right,r.bottom,radius,radius);
  SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(b);DeleteObject(p);
-}
-unsafe fn txt(dc:HDC,mut r:RECT,s:&str,f:usize,color:u32,align:u32){
+}}
+unsafe fn txt(dc:HDC,mut r:RECT,s:&str,f:usize,color:u32,align:u32){unsafe {
  let prev=SelectObject(dc,FONTS.get()[f]);
  SetBkMode(dc,TRANSPARENT as i32);SetTextColor(dc,color);
  DrawTextW(dc,wide(s).as_ptr(),-1,&mut r,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX|align);
  SelectObject(dc,prev);
-}
+}}
 fn area(x:i32,y:i32,w:i32,h:i32)->RECT{RECT{left:x,top:y,right:x+w,bottom:y+h}}
 // The list uses the remaining width and height. Keep the form readable on wide displays.
-unsafe fn bounds(h:HWND)->(i32,i32,i32,i32){
+unsafe fn bounds(h:HWND)->(i32,i32,i32,i32){unsafe {
  let mut r:RECT=zeroed();GetClientRect(h,&mut r);
  let w=r.right.max(792);let height=r.bottom.max(600);
  let side=(w*40/100).clamp(368,540);
  (w,height,w-24-side,side)
-}
-pub unsafe fn layout(h:HWND){
+}}
+pub unsafe fn layout(h:HWND){unsafe {
  let (w,height,x,side)=bounds(h);
  let extra=(height-600).min(124);
  let half=(side-52)/2;
@@ -53,8 +53,8 @@ pub unsafe fn layout(h:HWND){
   if !child.is_null(){MoveWindow(child,left,top,width,ht,1);}
  }
  InvalidateRect(h,null(),1);
-}
-pub unsafe fn paint(h:HWND){
+}}
+pub unsafe fn paint(h:HWND){unsafe {
  let (w,height,x,side)=bounds(h);
  let extra=(height-600).min(124);
  let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
@@ -85,15 +85,15 @@ pub unsafe fn paint(h:HWND){
  rect(dc,area(x+20,351+extra,side-149,40),white_color(),line_color(),10);
  txt(dc,area(x+20,405+extra,side-40,24),"vpn://   ·   amneziawg://   ·   hy2://   ·   https://",3,muted_color(),0);
  EndPaint(h,&ps);
-}
-pub unsafe fn color(dc:HDC,child:HWND)->isize{
+}}
+pub unsafe fn color(dc:HDC,child:HWND)->isize{unsafe {
  let id=GetDlgCtrlID(child);
  SetTextColor(dc,match id{11 if STATE.get()==4=>tone(rgb(0x007758),rgb(0x56dbb1)),11=>ink_color(),12=>tone(rgb(0x99401d),rgb(0xffbb95)),_=>muted_color()});
  let bg=if id==12{bg_color()}else{white_color()};
  SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
  GetStockObject(DC_BRUSH) as isize
-}
-pub unsafe fn draw(i:&Item){
+}}
+pub unsafe fn draw(i:&Item){unsafe {
  let dc=i.dc;let r=i.r;
  if i.id==9{
   SetDCBrushColor(dc,white_color());FillRect(dc,&r,GetStockObject(DC_BRUSH));
@@ -131,8 +131,8 @@ pub unsafe fn draw(i:&Item){
   txt(dc,r,&String::from_utf16_lossy(&title[..n as usize]),0,fg,DT_CENTER);
  }
  if i.state&16!=0{let mut b=r;InflateRect(&mut b,-4,-4);DrawFocusRect(dc,&b);}
-}
-pub unsafe fn controls(h:HWND,instance:HINSTANCE){
+}}
+pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  let font=|height,weight|CreateFontW(height,0,0,0,weight,0,0,0,1,0,0,5,0,wide("Segoe UI").as_ptr());
  let fonts=[font(-16,400),font(-26,600),font(-18,600),font(-14,400)];
  FONTS.set(fonts);
@@ -160,7 +160,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){
  }
  SendMessageW(GetDlgItem(h,9),LB_SETITEMHEIGHT,0,48);
  SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);
-}
+}}
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus,GetFocus};
 thread_local!{
@@ -169,7 +169,7 @@ thread_local!{
 }
 pub fn dialog()->HWND{DELETE_WINDOW.get()}
 
-unsafe fn finish(h:HWND,remove:bool){
+unsafe fn finish(h:HWND,remove:bool){unsafe {
  let owner=GetWindow(h,GW_OWNER);
  let selected=TARGET.with(|t|t.take());
  DELETE_WINDOW.set(null_mut());
@@ -180,9 +180,9 @@ unsafe fn finish(h:HWND,remove:bool){
  if remove{
   if let Some((id,_))=selected{request(owner,"forget-selected",id.into_bytes())}
  }
-}
+}}
 
-unsafe extern "system" fn delete_proc(h:HWND,m:u32,w:usize,l:isize)->isize{
+unsafe extern "system" fn delete_proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
  match m{
   WM_PAINT=>{
    let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
@@ -205,8 +205,8 @@ unsafe extern "system" fn delete_proc(h:HWND,m:u32,w:usize,l:isize)->isize{
   },
   _=>return DefWindowProcW(h,m,w,l),
  };0
-}
-pub unsafe fn dialog_key(h:HWND,msg:&MSG)->bool{
+}}
+pub unsafe fn dialog_key(h:HWND,msg:&MSG)->bool{unsafe {
  if msg.message==WM_KEYDOWN{
   match msg.wParam{
    27=>{finish(h,false);return true},
@@ -215,8 +215,8 @@ pub unsafe fn dialog_key(h:HWND,msg:&MSG)->bool{
   }
  }
  IsDialogMessageW(h,msg)!=0
-}
-pub unsafe fn confirm_delete(owner:HWND){
+}}
+pub unsafe fn confirm_delete(owner:HWND){unsafe {
  if !dialog().is_null()||STATE.get()!=1{return}
  let Some(row)=ROWS.with(|rs|rs.borrow().first().map(|r|(r.id.clone(),r.title.clone()))) else{return};
  let instance=GetModuleHandleW(null());
@@ -242,7 +242,7 @@ pub unsafe fn confirm_delete(owner:HWND){
  }
  TARGET.with(|t|t.replace(Some(row)));DELETE_WINDOW.set(h);
  EnableWindow(owner,0);ShowWindow(h,SW_SHOW);SetFocus(GetDlgItem(h,40));
-}
+}}
 
 // Settings is an owned window, so the main timer cannot race a change.
 thread_local! {
@@ -250,15 +250,15 @@ thread_local! {
  static DETAILS:std::cell::RefCell<(usize,String,String,String)>=std::cell::RefCell::new((0,String::new(),String::new(),String::new()));
 }
 pub fn settings_window()->HWND{SETTINGS.get()}
-unsafe fn close_settings(h:HWND){
+unsafe fn close_settings(h:HWND){unsafe {
  let owner=GetWindow(h,GW_OWNER);
  SETTINGS.set(null_mut());
  EnableWindow(owner,1);
  DestroyWindow(h);
  SetForegroundWindow(owner);
  SetFocus(GetDlgItem(owner,21));
-}
-unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{
+}}
+unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
  match m{
   WM_PAINT=>{
    let mut ps:PAINTSTRUCT=zeroed();let dc=BeginPaint(h,&mut ps);
@@ -293,8 +293,8 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{
   },
   _=>return DefWindowProcW(h,m,w,l)
  };0
-}
-pub unsafe fn settings(owner:HWND){
+}}
+pub unsafe fn settings(owner:HWND){unsafe {
  if !dialog().is_null()||!settings_window().is_null(){return}
  let Ok(exe)=std::env::current_exe() else{return};
  let Ok(result)=Command::new(exe.with_file_name("VelaEngine.exe")).arg("settings").creation_flags(0x08000000).output() else{label(owner,12,"Не удалось открыть настройки.");return};
@@ -328,4 +328,4 @@ pub unsafe fn settings(owner:HWND){
   if STATE.get()>=2&&id!=59{EnableWindow(b,0);}
  }
  SETTINGS.set(h);EnableWindow(owner,0);ShowWindow(h,SW_SHOW);SetFocus(GetDlgItem(h,59));
-}
+}}

@@ -1,4 +1,5 @@
 #![windows_subsystem="windows"]
+#![deny(unsafe_op_in_unsafe_fn)]
 mod fluent;
 mod theme;
 use std::{cell::Cell,io::{Read,Write},mem::{size_of,zeroed},os::windows::{ffi::OsStringExt,process::CommandExt},process::{Command,Stdio},ptr::{null,null_mut}};
@@ -14,11 +15,11 @@ thread_local!{
 }
 const DONE:u32=WM_APP+1;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
-unsafe fn label(h:HWND,id:i32,s:&str){SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}
-unsafe fn confirm(h:HWND,s:&str)->bool{MessageBoxW(h,wide(s).as_ptr(),wide("VelaRoute").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES}
+unsafe fn label(h:HWND,id:i32,s:&str){unsafe {SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}}
+unsafe fn confirm(h:HWND,s:&str)->bool{unsafe {MessageBoxW(h,wide(s).as_ptr(),wide("VelaRoute").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES}}
 struct Row{id:String,title:String,ping:String,hy:bool}
 const LIST:u32=WM_APP+2;
-unsafe fn refresh(h:HWND,ping:bool){
+unsafe fn refresh(h:HWND,ping:bool){unsafe {
  if ping{
   if PING.replace(true){return}
   label(h,7,"Проверка…");EnableWindow(GetDlgItem(h,7),0);
@@ -43,8 +44,8 @@ unsafe fn refresh(h:HWND,ping:bool){
   let data=Box::into_raw(Box::new(result));
   if PostMessageW(wnd as HWND,LIST,ping as usize,data as isize)==0{drop(Box::from_raw(data));}
  });
-}
-unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){
+}}
+unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){unsafe {
  let list=GetDlgItem(h,9);
  if ping{PING.set(false);label(h,7,"Пинг всех");}
  let Some(mut rows)=data else{
@@ -71,7 +72,7 @@ unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){
  EnableWindow(GetDlgItem(h,7),(!empty&&!PING.get()) as i32);
  InvalidateRect(list,null(),1);
  InvalidateRect(h,null(),1);
-}
+}}
 fn engine(cmd:&str,data:&[u8])->std::io::Result<i32>{
  let exe=std::env::current_exe()?.with_file_name("VelaEngine.exe");
  let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
@@ -82,7 +83,7 @@ fn engine(cmd:&str,data:&[u8])->std::io::Result<i32>{
  }
  let _=child.kill();let _=child.wait();Ok(23)
 }
-unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
+unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
  if BUSY.replace(true){return}
  POLL.set(cmd=="status");
  if cmd!="status"{
@@ -97,8 +98,8 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){
   if cmd=="stop"&&code==0{code=1;}
   PostMessageW(window as HWND,DONE,code as usize,(cmd=="status") as isize);
  });
-}
-unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{
+}}
+unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{unsafe {
  let mut buf=[0u16;32768];
  let mut d:OPENFILENAMEW=zeroed();let filter=wide("AmneziaWG (*.conf, *.json)\0*.conf;*.json\0Все файлы\0*.*\0");
  d.lStructSize=size_of::<OPENFILENAMEW>() as u32;d.hwndOwner=h;d.lpstrFilter=filter.as_ptr();
@@ -109,8 +110,8 @@ unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{
  if std::fs::File::open(&path).and_then(|f|f.take(1048577).read_to_end(&mut b)).is_err(){label(h,12,"Не удалось прочитать файл.");return None}
  let stem=std::path::Path::new(&path).file_stem()?.to_string_lossy().into_owned();
  Some((stem,b))
-}
-unsafe fn result(h:HWND,code:i32,poll:bool){
+}}
+unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
  BUSY.set(false);
  POLL.set(false);
  let pending=QUEUED.replace(0);
@@ -198,9 +199,9 @@ unsafe fn result(h:HWND,code:i32,poll:bool){
  InvalidateRect(GetDlgItem(h,4),null(),1);
  for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=5).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
  label(h,13,if code==5{"Связь с сервером проверяется при передаче трафика."}else if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
-}
+}}
 // Preserve pasted line breaks in the single-line masked field.
-unsafe fn paste_profile(h:HWND){
+unsafe fn paste_profile(h:HWND){unsafe {
  use windows_sys::Win32::System::{DataExchange::*,Memory::*};
  let input=GetDlgItem(h,2);
  windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus(input);
@@ -225,8 +226,8 @@ unsafe fn paste_profile(h:HWND){
  data.fill(0);
  SendMessageW(input,0xCD,0,0);
  label(h,12,if STATE.get()>=2{"Для добавления отключите туннель."}else{""});
-}
-unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
+}}
+unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
  match m{
  WM_GETMINMAXINFO=>{
   let info=&mut *(l as *mut MINMAXINFO);
@@ -297,7 +298,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{
  WM_DESTROY=>PostQuitMessage(0),
  _=>return DefWindowProcW(h,m,w,l)
  };0
-}
+}}
 fn main(){unsafe{
  let instance=GetModuleHandleW(null());
  let class=wide("VelaRouteAWGWindow");

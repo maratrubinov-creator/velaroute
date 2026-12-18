@@ -165,7 +165,7 @@ for mode in (2,1,3,0):
     u.SendMessageW(prefs,273,50+mode,u.GetDlgItem(prefs,50+mode))
     wait(lambda:u.IsWindowEnabled(control(4)))
     saved=subprocess.check_output(['dist/VelaEngine.exe','settings']).decode().split()
-    assert saved[:3]==[str(mode),'2.13.0','3.1.20260814'], saved
+    assert saved[:3]==[str(mode),'2.14.1','3.1.20261116'], saved
 print('Settings DNS choices and bundled engine versions OK')
 command(19)
 check_theme(2,'светлая')

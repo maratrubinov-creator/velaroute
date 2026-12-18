@@ -44,7 +44,7 @@ try:
     assert profile.splitlines()[1].split(b' = ')[1] not in path.read_bytes()
     try: run('start',2)
     except AssertionError:
-        subprocess.run(["powershell","-NoProfile","-Command","Get-NetAdapter | Where-Object InterfaceDescription -Match 'Wintun|WireGuard|Amnezia' | Select-Object Name,Status,InterfaceDescription; Get-NetIPAddress -IPAddress 192.0.2.3 -ErrorAction SilentlyContinue | Select-Object InterfaceAlias,AddressState"])
+        subprocess.run(["pwsh","-NoProfile","-Command","Get-NetAdapter | Where-Object InterfaceDescription -Match 'Wintun|WireGuard|Amnezia' | Select-Object Name,Status,InterfaceDescription; Get-NetIPAddress -IPAddress 192.0.2.3 -ErrorAction SilentlyContinue | Select-Object InterfaceAlias,AddressState"])
         # Only synthetic CI data. Report startup milestones, never configuration.
         log=path.parent/'log.bin'
         if log.exists():
@@ -123,11 +123,11 @@ try:
     run('status',5)
     run('dns-3',17)
     assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[-1]==b'2'
-    subprocess.run(['powershell','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
+    subprocess.run(['pwsh','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
 finally:
     try: run('stop',0)
     except AssertionError:
-        subprocess.run(["powershell","-NoProfile","-Command","Get-Service '*VelaRouteAWG' | Select-Object Name,Status; Get-NetAdapter -IncludeHidden | Where-Object Name -eq VelaRouteHY2 | Select-Object Name,Status"])
+        subprocess.run(["pwsh","-NoProfile","-Command","Get-Service '*VelaRouteAWG' | Select-Object Name,Status; Get-NetAdapter -IncludeHidden | Where-Object Name -eq VelaRouteHY2 | Select-Object Name,Status"])
         raise
 run('forget',0)
 run('dns-0',95)

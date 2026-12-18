@@ -24,7 +24,7 @@ type manifest struct{ Hysteria, Amnezia component }
 var safeVersion=regexp.MustCompile("^[a-zA-Z0-9._+-]{1,48}$")
 func componentFile(hy bool)string{if hy{return "VelaHy.exe"};return "VelaEngine.exe"}
 func builtIn(hy bool)component{
- version:="3.1.20260814";if hy{version="2.13.0"}
+ version:="3.1.20261116";if hy{version="2.14.1"}
  return component{1,current,version,""}
 }
 func (m component) valid()bool{
