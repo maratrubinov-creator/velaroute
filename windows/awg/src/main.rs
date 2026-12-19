@@ -13,6 +13,9 @@ thread_local!{
  static STATE:Cell<i32>=const{Cell::new(-1)};
  static EXIT:Cell<bool>=const{Cell::new(false)};
 }
+// Window messages are notifications only. Keep owned results in this process.
+static COMPLETION:std::sync::Mutex<Option<(i32,bool,String)>>=std::sync::Mutex::new(None);
+static LISTS:std::sync::Mutex<std::collections::VecDeque<(bool,Option<Vec<Row>>) >>=std::sync::Mutex::new(std::collections::VecDeque::new());
 const DONE:u32=WM_APP+1;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
 unsafe fn label(h:HWND,id:i32,s:&str){unsafe {SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}}
@@ -41,8 +44,8 @@ unsafe fn refresh(h:HWND,ping:bool){unsafe {
    }
    None
   })();
-  let data=Box::into_raw(Box::new(result));
-  if PostMessageW(wnd as HWND,LIST,ping as usize,data as isize)==0{drop(Box::from_raw(data));}
+  LISTS.lock().unwrap().push_back((ping,result));
+  PostMessageW(wnd as HWND,LIST,0,0);
  });
 }}
 unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){unsafe {
@@ -100,8 +103,8 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
   let mut stats=String::new();
   let mut code=engine(cmd,&data,&mut stats).unwrap_or(10);data.fill(0);
   if cmd=="stop"&&code==0{code=1;}
-  let data=Box::into_raw(Box::new((cmd=="status",stats)));
-  if PostMessageW(window as HWND,DONE,code as usize,data as isize)==0{drop(Box::from_raw(data));}
+  *COMPLETION.lock().unwrap()=Some((code,cmd=="status",stats));
+  PostMessageW(window as HWND,DONE,0,0);
  });
 }}
 unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{unsafe {
@@ -245,7 +248,10 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
  WM_SETTINGCHANGE|WM_THEMECHANGED=>{theme::sync(h);},
  WM_CTLCOLORSTATIC|WM_CTLCOLOREDIT|WM_CTLCOLORLISTBOX=>return fluent::color(w as HDC,l as HWND),
  WM_DRAWITEM=>{fluent::draw(&*(l as *const fluent::Item));return 1},
- LIST=>update_list(h,w!=0,*Box::from_raw(l as *mut Option<Vec<Row>>)),
+ LIST=>{
+  let next=LISTS.lock().unwrap().pop_front();
+  if let Some((ping,rows))=next{update_list(h,ping,rows);}
+ },
  WM_COMMAND if w&65535==9 && w>>16==1=>{
   if BUSY.get()&&POLL.get(){QUEUED.set(109);return 0}
   let list=GetDlgItem(h,9);
@@ -257,8 +263,8 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
   }
  },
  DONE=>{
-  let (poll,stats)=*Box::from_raw(l as *mut (bool,String));
-  result(h,w as i32,poll);
+  let Some((code,poll,stats))=COMPLETION.lock().unwrap().take() else{return 0};
+  result(h,code,poll);
   if poll{
    let title=if stats.is_empty(){"VelaRoute".to_string()}else{format!("VelaRoute  ·  {stats}")};
    SetWindowTextW(h,wide(&title).as_ptr());
