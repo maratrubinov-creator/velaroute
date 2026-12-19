@@ -30,7 +30,7 @@ final class Smoke {
         try{
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
-            if(current.versionCode!=9008||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
+            if(current.versionCode!=10009||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
                 throw new AssertionError("upgrade lost state");
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
@@ -68,6 +68,12 @@ final class Smoke {
                 }
                 Log.i("VelaTest",a.last);
                 if(!a.active||!a.last.contains("VPN активен"))return;
+                if(tries<100&&cycles==0){
+                    tries=100;
+                    a.last="";
+                    a.startService(new Intent(a,Tunnel.class).setAction("status"));
+                    a.timer.postDelayed(this,1200);return;
+                }
                 if(cycles==2){
                     if(!a.last.contains("Hysteria 2"))throw new AssertionError("wrong engine");
                     new Thread(()->{

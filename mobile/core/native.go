@@ -73,13 +73,24 @@ var current *plan
 func Prepare(data *C.char,size,mode C.int)*C.char{
  p,value,e:=prepare(C.GoStringN(data,size),byte(mode),mode<0)
  if e!=nil{return nil}
+ if mode<=-2&&mode>=-5{
+  ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
+  if ip,e:=netip.ParseAddr(p.Host);e==nil{if ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil};return C.CString(ip.String())}
+  r,e:=chooseProvider(ctx,byte(-mode-2));if e!=nil{return nil}
+  ip,e:=r.lookup(ctx,p.Host);if e!=nil||!ip.IsGlobalUnicast(){return nil}
+  return C.CString(ip.String())
+ }
  if mode>=0{current=p}
  return C.CString(value)
 }
 
 //export Connect
 func Connect(fd C.int)C.int{
- if current==nil||start(int(fd),current)!=nil{return 0}
+ if current==nil{return 0}
+ // The OS has already switched to a fresh TUN. Release the old engine
+ // only after the new descriptor and network plan are both available.
+ if shutdown!=nil{shutdown();shutdown=nil;health.Store(nil)}
+ if start(int(fd),current)!=nil{return 0}
  return 1
 }
 

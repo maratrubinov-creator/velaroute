@@ -13,7 +13,7 @@ import (
  "path/filepath"
  "strings"
  "time"
- "sync/atomic"
+ syncatomic "sync/atomic"
 
  "golang.org/x/net/dns/dnsmessage"
 )
@@ -123,7 +123,7 @@ func activeProvider(dir string)byte{
 type tunnelDNS struct{
  providers []resolver
  clients []*http.Client
- active atomic.Uint32
+ active syncatomic.Uint32
 }
 func newTunnelDNS(r resolver,auto bool,dial connectDNS)*tunnelDNS{
  d:=&tunnelDNS{providers:[]resolver{r}}

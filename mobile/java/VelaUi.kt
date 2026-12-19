@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import app.velaroute.android.R
 
-private data class Profile(val id:Int,val label:String)
+private data class Profile(val id:Int,val label:String,val protocol:String)
 private data class Prompt(val title:String,val body:String,val action:String,val run:Runnable)
 private val themes=listOf("Системная","Тёмная","Светлая")
 private val providers=listOf("Авто","Cloudflare","Quad9","Google Public DNS")
@@ -47,6 +47,11 @@ class VelaUi(private val a:Main) {
     private var theme by mutableIntStateOf(0)
     private var dns by mutableIntStateOf(0)
     private var active by mutableStateOf(false)
+    private val latency=mutableStateMapOf<Int,String>()
+    private var rename by mutableStateOf<Profile?>(null)
+    private var quality by mutableIntStateOf(0)
+    private var stats by mutableStateOf("")
+    fun pingResult(id:Int,value:String){if(profiles.any{it.id==id})latency[id]=value else latency.remove(id)}
     private var detail by mutableStateOf("")
     private var locked by mutableStateOf(false)
     private var sheet by mutableStateOf(false)
@@ -56,7 +61,7 @@ class VelaUi(private val a:Main) {
     private var choice by mutableStateOf("")
     private val colors:ColorScheme @Composable get()=MaterialTheme.colorScheme
 
-    fun report(up:Boolean,text:String,busy:Boolean){active=up;detail=text;locked=busy}
+    fun report(up:Boolean,text:String,busy:Boolean,health:Int,metrics:String){active=up;detail=text;locked=busy;quality=health;stats=metrics}
     fun progress(value:String?){loading=value}
     fun confirm(title:String,body:String,action:String,run:Runnable){prompt=Prompt(title,body,action,run)}
     fun add(){sheet=true}
@@ -67,7 +72,8 @@ class VelaUi(private val a:Main) {
         dns=p.getInt("dns",0).coerceIn(providers.indices)
         selected=a.selected()
         profiles=(1..p.getInt("count",0)).filter{p.contains("data"+it)}
-            .map{Profile(it,p.getString("name"+it,null)?:"Профиль №"+it)}
+            .map{Profile(it,p.getString("name"+it,null)?:"Профиль №"+it,a.protocol(it))}
+        latency.keys.retainAll(profiles.map{it.id}.toSet())
     }
     private fun store(key:String,value:Int){a.prefs.edit().putInt(key,value).apply();reload()}
 
@@ -126,36 +132,42 @@ class VelaUi(private val a:Main) {
 
     @Composable private fun Connection(){
         val chosen=profiles.find{it.id==selected}
-        val failed=detail.startsWith("Не удалось")||detail.startsWith("Движок")
-        val starting=detail=="Подключение…"||detail=="Отключение…"
-        val ready=active&&detail.contains("VPN активен")
+        val failed=detail.startsWith("Нет сети")||detail.startsWith("Не удалось")||detail.startsWith("Движок")
+        val starting=detail.startsWith("Смена сети")||detail=="Подключение…"||detail=="Отключение…"
+        val tunnel=active&&detail.contains("VPN активен")
+        val ready=tunnel&&quality==1
+        val unconfirmed=tunnel&&quality==2
         val title=when{
             failed->"Ошибка подключения"
             starting->detail
-            ready->"VPN активен"
+            ready->"Связь подтверждена"
+            unconfirmed->"Связь не подтверждена"
+            tunnel->"Проверка связи…"
             active->"Служба запущена"
             else->"VPN отключён"
         }
         val fill by animateColorAsState(when{
-            failed->colors.errorContainer
+            failed||unconfirmed->colors.errorContainer
             ready->colors.primaryContainer
             else->colors.surfaceContainerHigh
         },label="status")
-        val ink=when{failed->colors.onErrorContainer;ready->colors.onPrimaryContainer;else->colors.onSurface}
+        val ink=when{failed||unconfirmed->colors.onErrorContainer;ready->colors.onPrimaryContainer;else->colors.onSurface}
         Surface(color=fill,contentColor=ink,shape=MaterialTheme.shapes.extraLarge){
             Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     Surface(shape=CircleShape,color=ink.copy(alpha=.09f),contentColor=ink){
                         Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){
                             if(starting) CircularProgressIndicator(Modifier.size(24.dp),color=ink,strokeWidth=3.dp)
-                            else Icon(if(ready)Icons.Rounded.CheckCircle else if(failed)Icons.Rounded.Warning else Icons.Rounded.Lock,null)
+                            else Icon(if(ready)Icons.Rounded.CheckCircle else if(failed||unconfirmed)Icons.Rounded.Warning else Icons.Rounded.Lock,null)
                         }
                     }
                     Text(title,Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.headlineSmall)
                 }
                 Text(chosen?.label?:"Добавьте профиль для подключения",style=MaterialTheme.typography.titleMedium,
                     maxLines=2,overflow=TextOverflow.Ellipsis)
-                if(ready||failed) Text(detail.replace(" · VPN активен · "," · "),style=MaterialTheme.typography.bodyMedium)
+                if(tunnel) Text(if(ready)detail.substringAfterLast(" · ") else "VPN активен · "+detail.substringBefore(" · "),style=MaterialTheme.typography.bodyMedium)
+                if(failed)Text(detail,style=MaterialTheme.typography.bodyMedium)
+                if(active&&stats.isNotEmpty())Text(stats,style=MaterialTheme.typography.bodySmall)
                 if(chosen!=null||active) Button(onClick={a.toggle()},enabled=!locked,
                     modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Icon(if(active)Icons.Rounded.Close else Icons.Rounded.PlayArrow,null)
@@ -170,7 +182,15 @@ class VelaUi(private val a:Main) {
         LazyColumn(mod.selectableGroup(),contentPadding=PaddingValues(top=12.dp,bottom=112.dp),
             verticalArrangement=Arrangement.spacedBy(6.dp)){
             if(showStatus)item{Connection()}
-            item{Text("Профили",Modifier.padding(start=8.dp,top=16.dp,bottom=8.dp),style=MaterialTheme.typography.titleLarge)}
+            item{
+                Row(Modifier.fillMaxWidth().padding(start=8.dp,top=8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text("Профили",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    val running=latency.values.any{it=="…"}
+                    if(profiles.isNotEmpty())TextButton(enabled=!running&&!locked&&!active,onClick={
+                        profiles.forEach{latency[it.id]="…";a.ping(it.id)}
+                    }){Text(if(running)"Проверка…" else "Пинг всех")}
+                }
+            }
             if(profiles.isEmpty())item{
                 Text("Импортируйте ссылку AmneziaWG, Hysteria 2 или файл конфигурации.",
                     Modifier.padding(horizontal=8.dp),color=colors.onSurfaceVariant)
@@ -187,11 +207,17 @@ class VelaUi(private val a:Main) {
                         }.heightIn(min=68.dp).padding(horizontal=16.dp,vertical=10.dp),
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
                             RadioButton(checked,onClick=null)
-                            Text(p.label,style=MaterialTheme.typography.titleMedium,maxLines=3,overflow=TextOverflow.Ellipsis)
+                            Column{
+                                Text(p.label,style=MaterialTheme.typography.titleMedium,maxLines=3,overflow=TextOverflow.Ellipsis)
+                                val info=listOfNotNull(p.protocol.takeIf{it!=p.label},latency[p.id]).joinToString("  ·  ")
+                                if(info.isNotBlank())Text(info,style=MaterialTheme.typography.bodySmall)
+                            }
                         }
                         Box{
                             IconButton(enabled=!active&&!locked,onClick={menu=true}){Icon(Icons.Rounded.MoreVert,"Действия профиля "+p.label)}
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                DropdownMenuItem(text={Text("Переименовать")},leadingIcon={Icon(Icons.Rounded.Edit,null)},
+                                    onClick={menu=false;rename=p})
                                 DropdownMenuItem(text={Text("Удалить",color=colors.error)},leadingIcon={Icon(Icons.Rounded.Delete,null,tint=colors.error)},
                                     onClick={menu=false;confirm("Удалить профиль?","«"+p.label+"» будет удалён с этого устройства.","Удалить"){a.remove(p.id)}})
                             }
@@ -212,7 +238,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.9.0 (8)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.10.0 (9)"){a.updates.check()}
                 Text("AmneziaWG 3.1  ·  Hysteria 2.14.1",Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
         }
@@ -225,12 +251,23 @@ class VelaUi(private val a:Main) {
     }
 
     @Composable private fun Modals(){
-        if(sheet) ModalBottomSheet(onDismissRequest={sheet=false}){
-            Column(Modifier.semantics{testTagsAsResourceId=true}.padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        if(sheet) ModalBottomSheet(sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),onDismissRequest={sheet=false}){
+            Column(Modifier.semantics{testTagsAsResourceId=true}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
                 Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","hy2://, hysteria2://, vpn://, amneziawg://","paste_profile"){sheet=false;editor("")}
                 Setting(Icons.Rounded.Add,"Открыть файл","Конфигурация до 256 КиБ"){sheet=false;a.file()}
             }
+        }
+        rename?.let{p->
+            var value by remember(p.id){mutableStateOf(p.label)}
+            val ok=value.isNotBlank()&&value.trim().length<=64&&!value.contains("://")&&!value.any{it.isISOControl()}
+            AlertDialog(onDismissRequest={rename=null},title={Text("Название профиля")},
+                text={OutlinedTextField(value,{value=it},label={Text("Название")},singleLine=true,isError=!ok)},
+                confirmButton={TextButton(enabled=ok&&!active,onClick={
+                    if(a.prefs.contains("data"+p.id))a.prefs.edit().putString("name"+p.id,value.trim()).apply()
+                    rename=null;reload()
+                }){Text("Сохранить")}},
+                dismissButton={TextButton(onClick={rename=null}){Text("Отмена")}})
         }
         draft?.let{Editor(it)}
         if(choice.isNotEmpty()){

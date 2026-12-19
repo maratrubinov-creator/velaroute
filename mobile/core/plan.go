@@ -16,6 +16,7 @@ import (
 func validateNative(s string)(string,error){return s,nil}
 
 type plan struct {
+ Host string
  AutoDNS bool
  HY hyProfile
  IP netip.Addr
@@ -121,6 +122,7 @@ func prepare(raw string,mode byte,validate bool)(*plan,string,error){
   p.UAPI=local.String()+p.UAPI+peer.String()
   for _,prefix:=range allowed{p.UAPI+="allowed_ip="+prefix.String()+"\n"}
  }
+ p.Host=host
  if validate{return p,n.Protocol,nil}
  ctx,cancel:=context.WithTimeout(context.Background(),9*time.Second);defer cancel()
  r,e:=chooseProvider(ctx,mode);if e!=nil{return nil,"",e}
