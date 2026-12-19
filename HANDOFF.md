@@ -1,6 +1,10 @@
-# VelaRoute · передача проекта · 18 декабря 2026
+# VelaRoute · передача проекта · 19 декабря 2026
 
 Рабочая база — main в [репозитории](https://github.com/maratrubinov-creator/velaroute). Приложения для Windows x64 и Android ARM64 используют AmneziaWG-Go 3.1.20261116 и оригинальное ядро Hysteria 2.14.1. Код ранних VLESS-прототипов сохранён отдельно. Не переносите в mobile обновлятор из старого android без проверки пакета и подписи.
+
+## Кандидат 0.10.0
+
+Ветки main и обе ветки выпуска получили код [a2726ceb](https://github.com/maratrubinov-creator/velaroute/commit/a2726ceb264e2759117488c3ff359066310fc090). Проверки PR № 9 прошли. После слияния GitHub заблокировал запуск заданий по причине биллинга. После восстановления доступа повторите [Windows](https://github.com/maratrubinov-creator/velaroute/actions/runs/50520501833) и [Android](https://github.com/maratrubinov-creator/velaroute/actions/runs/50520510016). После проверки Latest и SHA-256 обновите ссылки и таблицу ниже. APK из PR не подписан для распространения.
 
 ## Контрольные сборки
 
