@@ -10,3 +10,6 @@
 !Windows.ps1
 !Pack.ps1
 !Publish.ps1
+!Auto.ps1
+!Auto.cmd
+!Auto.Tests.ps1

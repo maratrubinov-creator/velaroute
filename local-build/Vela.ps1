@@ -4,7 +4,8 @@ $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $repo='maratrubinov-creator/velaroute'
 $release=$Task -eq 'Release'
-if($release -and ($Commit -or $Root)){throw 'Release builds current main only'}
+if($release -and $Root){throw 'Release builds current main only'}
+if($release -and $Commit -and ($Commit -cnotmatch '^[a-f0-9]{40}$' -or (gh api "repos/$repo/commits/main" --jq .sha) -cne $Commit)){throw 'Approval no longer matches main'}
 if($release){$Task='All'}
 if($Root){$Root=(Resolve-Path -LiteralPath $Root).Path}
 $tools="$PSScriptRoot\tools"

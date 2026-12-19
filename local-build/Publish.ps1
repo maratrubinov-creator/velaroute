@@ -58,6 +58,9 @@ function Send-VelaRelease($repository,$tag,$platform,$latest){
  if(!$Publish){return}
  $existing=gh release list -R $repository --limit 100 --json tagName --jq '.[].tagName'
  if($tag -notin $existing){
+  if($env:VELA_APPROVED_SHA){
+   if($env:VELA_APPROVED_SHA -cne $Commit -or (gh api "repos/$repo/git/ref/heads/release/approved" --jq .object.sha) -cne $Commit){throw 'Release approval changed'}
+  }
   if((gh api "repos/$repo/commits/main" --jq .sha) -ne $Commit){throw 'Source is no longer main'}
   $argsList=@('release','create',$tag,'-R',$repository,'--title',"VelaRoute $tag",'--notes-file',"$Root/$platform.md","--latest=$latest")
   if($repository -eq $repo){$argsList+=@('--target',$Commit)}
