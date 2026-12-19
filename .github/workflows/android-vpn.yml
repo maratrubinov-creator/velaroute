@@ -40,17 +40,41 @@ jobs:
         run: |
           ls "$ANDROID_HOME"/{platforms,build-tools,ndk}
           python3 mobile/stage.py
+          if [ "${{ matrix.arch }}" = amd64 ]; then
+            cp mobile/tests/fixture.go hy/app/mobile/
+            sed -i 's/cfg.ConnFactory=sock;/cfg.ConnFactory=sock;localServer(cfg);/' hy/app/mobile/native.go
+            sed -i '/rc, err := t.HyClient.TCP(reqAddr)/i\    if reqAddr == "192.0.2.11:38081" || reqAddr == "[2001:db8::11]:38081" { reqAddr="127.0.0.1:38081" } else { return net.ErrClosed }' hy/app/internal/tun/server.go
+            sed -i 's/return c.TCP(addr)/return nil,net.ErrClosed/' hy/app/mobile/native.go
+            sed -i '/b.addDisallowedApplication/d' mobile/java/Tunnel.java
+          fi
           cd hy/app
           export GOWORK=off
           go mod edit -go=1.27.5 -require=github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20261116
           gofmt -w mobile/*.go
-          go test -mod=mod -v ./mobile
+          go test -tags with_gvisor -mod=mod -v ./mobile
           export GOOS=android GOARCH=${{ matrix.arch }} CGO_ENABLED=1
           export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}-linux-android26-clang
-          go build -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+          go build -tags with_gvisor -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: actions/checkout@v6
+        if: matrix.arch == 'amd64'
+        with:
+          path: previous
+          ref: d1236483d9c6b96defd11629bd16cad912d418ce
+          persist-credentials: false
       - name: Add emulator-only fixture
         if: matrix.arch == 'amd64'
         run: |
+          cp libvela.so previous/
+          cp mobile/tests/Seed.java previous/mobile/java/
+          sed -i '/^        tick.run();/a\        Seed.run(this);' previous/mobile/java/Main.java
+          (cd previous && bash mobile/build.sh x86_64)
           cp mobile/tests/Smoke.java mobile/java/
           sed -i '/^        tick.run();/a\        Smoke.run(this);' mobile/java/Main.java
       - name: Package and verify Android
@@ -58,6 +82,7 @@ jobs:
       - name: Enable KVM
         if: matrix.arch == 'amd64'
         run: |
+          pip install Pillow==11.3.0
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -72,13 +97,12 @@ jobs:
         if: matrix.arch == 'arm64' 
         with:
           name: VelaRoute-Android
-          path: |
-            build/VelaRoute-Android-arm64-v8a.apk
-            build/SHA256SUMS
+          path: build/aligned.apk
+          if-no-files-found: error
   publish:
     needs: apk
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release/android'
+    if: github.ref == 'refs/heads/release/android' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[preview]')
     permissions:
       contents: write
       actions: read
@@ -87,19 +111,64 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Publish Android separately from Windows Latest
+      - uses: actions/download-artifact@v6
+        with:
+          name: VelaRoute-Android
+          path: unsigned
+      - name: Sign with persistent Android certificate
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING" || { echo "Missing ANDROID_SIGNING"; exit 1; }
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          export STORE_PASS="${SIGNING%%.*}"
+          printf '%s' "${SIGNING#*.}" | base64 -d > "$key"
+          unset SIGNING
+          export PATH="$ANDROID_HOME/build-tools/36.1.0:$PATH"
+          mkdir dist
+          apk=VelaRoute-Android-arm64-v8a.apk
+          apksigner sign --ks "$key" --ks-type PKCS12 --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out "dist/$apk" unsigned/aligned.apk
+          unset STORE_PASS
+          cd dist
+          apksigner verify --verbose --print-certs "$apk" > ../certificate
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 35b91b01cacdce6b03985841217da372f57cd4e70e05a418af12e279481c86ba' ../certificate
+          sha256sum "$apk" > SHA256SUMS
+          aapt2 dump badging "$apk" > ../badging
+          python3 - <<'PY'
+          import json,re,pathlib
+          line=pathlib.Path('../badging').read_text().splitlines()[0]
+          m=re.match(r"package: name='app\.velaroute\.android' versionCode='(\d+)' versionName='(\d+\.\d+\.\d+-android\.\d+)'",line)
+          assert m,line
+          version=m[2]
+          pathlib.Path('update.json').write_text(json.dumps(dict(code=int(m[1]),version=version,sha256=pathlib.Path('SHA256SUMS').read_text().split()[0])))
+          pathlib.Path('../tag').write_text('v'+version)
+          PY
+      - name: Publish only signed APK and update metadata to public repository
+        env:
+          GH_TOKEN: ${{ secrets.ANDROID_PUBLISH_TOKEN }}
+          GH_REPO: maratrubinov-creator/velaroute-android
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "Missing ANDROID_PUBLISH_TOKEN"; exit 1; }
+          tag=$(cat tag)
+          cd dist
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --latest --title "VelaRoute $tag · Android ARM64" --notes "Android 8+. Установка обновлений через настройки VelaRoute." VelaRoute-Android-arm64-v8a.apk SHA256SUMS update.json
+          fi
+          gh release download "$tag" -D verify
+          cmp update.json verify/update.json
+          (cd verify && sha256sum -c ../SHA256SUMS)
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/latest/download/update.json" | cmp - update.json
+      - name: Mirror Android without replacing Windows Latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' mobile/AndroidManifest.xml)"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-android\.[0-9]+$ ]]
+          tag=$(cat tag)
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
-          gh run download "$GITHUB_RUN_ID" -n VelaRoute-Android -D release-files
-          (cd release-files && sha256sum -c SHA256SUMS)
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "VelaRoute $tag · Android ARM64" --notes-file mobile/README.md release-files/*
-          gh release download "$tag" -D verify
-          (cd verify && sha256sum -c ../release-files/SHA256SUMS)
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "VelaRoute $tag · Android ARM64" --notes-file mobile/README.md dist/VelaRoute-Android-arm64-v8a.apk dist/SHA256SUMS dist/update.json
           test "$latest" = "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          echo "Verified $tag, Latest remains $latest"

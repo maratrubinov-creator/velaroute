@@ -22,4 +22,8 @@ src = (w / "tun/server.go").read_text()
 src = src[:src.index("if !isIPv6Supported()")] + src[src.index("ctx, cancel :="):]
 src = src[:src.index("// sing-tun needs")] + "interfaceFinder := control.NewDefaultInterfaceFinder()\n" + src[src.index("tunOpts :="):]
 src = src.replace("IfName string", "FD int\n IfName string").replace("InterfaceMonitor:         interfaceMonitor,", "FileDescriptor: s.FD,").replace("GSO:          true", "GSO: false").replace("ForwarderBindInterface: true","ForwarderBindInterface: false")
+# Android excludes the VPN UID. Keep TCP return traffic inside the userspace
+# stack instead of depending on kernel routing back to a local TCP listener.
+assert src.count("tun.NewSystem(") == 1
+src = src.replace("tun.NewSystem(", "tun.NewGVisor(")
 (t / "server.go").write_text(src)
