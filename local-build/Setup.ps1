@@ -17,7 +17,7 @@ if(!$compiler){
  if($p.ExitCode -or !(Test-Path "$PSScriptRoot\tools\inno\ISCC.exe")){throw 'Inno Setup not installed'}
 }
 if(!$ready -or !$rc){
- $p=Start-Process $vs -Verb RunAs -ArgumentList '--wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended' -Wait -PassThru
+ $p=Start-Process $vs -Verb RunAs -ArgumentList '--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended' -Wait -PassThru
  if($p.ExitCode -notin 0,3010){throw "VS installer $($p.ExitCode)"}
 }
 if(!$wsl){
