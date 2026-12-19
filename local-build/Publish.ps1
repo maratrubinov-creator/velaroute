@@ -4,6 +4,7 @@ $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $repo='maratrubinov-creator/velaroute'
 $pub="$repo-android"
+$winPub="$repo-windows"
 $meta=Get-Content "$Root/Android/update.json" -Raw | ConvertFrom-Json
 $apk='VelaRoute-Android-arm64-v8a.apk'
 if($meta.version -notmatch '^\d+\.\d+\.\d+-android\.\d+$' -or $meta.sha256 -ne (Get-FileHash "$Root/Android/$apk").Hash){throw 'Android metadata mismatch'}
@@ -46,6 +47,7 @@ function Send-VelaRelease($repository,$tag,$platform,$latest){
  $dir="$Root/$platform"
  $names=if($platform -eq 'Windows'){@('VelaRoute-AWG-Setup-x64.exe','VelaRoute-AWG-Windows-x64.zip')+@('preview.png','dark.png','settings.png' | Where-Object {Test-Path "$dir/$_"})}else{@($apk,'update.json')}
  $names+=@('SHA256SUMS')
+ if($repository -eq $winPub){$names=@('VelaRoute-AWG-Setup-x64.exe')}
  $sums=Get-Content "$dir/SHA256SUMS"
  $paths=foreach($name in $names){
    $path="$dir/$name";$digest=(Get-FileHash $path).Hash
@@ -59,7 +61,9 @@ function Send-VelaRelease($repository,$tag,$platform,$latest){
   if((gh api "repos/$repo/commits/main" --jq .sha) -ne $Commit){throw 'Source is no longer main'}
   $argsList=@('release','create',$tag,'-R',$repository,'--title',"VelaRoute $tag",'--notes-file',"$Root/$platform.md","--latest=$latest")
   if($repository -eq $repo){$argsList+=@('--target',$Commit)}
+  elseif($repository -eq $winPub){$argsList=@('release','create',$tag,'-R',$repository,'--title',"VelaRoute $tag",'--notes','Windows x64. Установщик без подписи Authenticode.','--latest=true')}
   else{$argsList=@('release','create',$tag,'-R',$repository,'--title',"VelaRoute $tag",'--notes','Android ARM64. Обновление через настройки VelaRoute.','--latest=true')}
+  $paths=@($paths)
   gh @argsList @paths
  }
  $release=gh release view $tag -R $repository --json assets,isDraft,isPrerelease | ConvertFrom-Json
@@ -82,12 +86,15 @@ if($Publish){
  & "$PSScriptRoot/Publish.ps1" -Root $Root -Commit $Commit
  $previous=Invoke-RestMethod "https://github.com/$pub/releases/latest/download/update.json" -TimeoutSec 30
  if(!$previous.code -or $meta.code -lt $previous.code -or ($meta.code -eq $previous.code -and $meta.sha256 -ne $previous.sha256)){throw 'Android versionCode conflict'}
+ $publicTag=gh release list -R $winPub --limit 100 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName'
+ if($publicTag -and $publicTag -ne $win -and [version]($publicTag.TrimStart('v') -split '-')[0] -ge [version]($win.TrimStart('v') -split '-')[0]){throw 'Windows public release conflict'}
  foreach($pair in @(@($repo,$win),@($pub,$android))){
  $old=gh api "repos/$($pair[0])/releases/latest" --jq .tag_name
  if($old -ne $pair[1] -and [version]($old.TrimStart('v') -split '-')[0] -ge [version]($pair[1].TrimStart('v') -split '-')[0]){throw 'Refusing rollback or conflicting release'}
  }
 }
 Send-VelaRelease $repo $win Windows "true"
+Send-VelaRelease $winPub $win Windows "true"
 Send-VelaRelease $pub $android Android "true"
 Send-VelaRelease $repo $android Android "false"
 if($Publish){

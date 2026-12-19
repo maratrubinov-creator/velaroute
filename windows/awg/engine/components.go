@@ -77,8 +77,8 @@ func componentUpdate(hy,reset bool)int{
   return 96
  }
  ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel()
- raw,e:=fetchUpdate(ctx,"latest",false,false);private:=e!=nil
- if private{raw,e=fetchUpdate(ctx,"latest",false,true)}
+ private:=true
+ raw,e:=fetchUpdate(ctx,"latest",false,private)
  var r release
  if e!=nil||json.Unmarshal(raw,&r)!=nil||r.Draft||r.Prerelease||!tagPattern.MatchString(r.Tag){return 92}
  if !later(r.Tag,cached(hy).Tag){return 90}

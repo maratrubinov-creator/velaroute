@@ -13,6 +13,8 @@ import (
 	"net"
 	"os"
 	"runtime"
+	"strings"
+	"strconv"
 	"time"
 
 	"github.com/amnezia-vpn/amneziawg-go/v3/conn"
@@ -241,6 +243,10 @@ func (service *tunnelService) Execute(args []string, r <-chan svc.ChangeRequest,
 
 	changes <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPowerEvent}
 	log.Println("Startup complete")
+	// Rebind only the current device after a sustained loss of handshakes.
+	check:=time.NewTicker(60*time.Second)
+	defer check.Stop()
+	misses:=0
 
 	for {
 		select {
@@ -258,6 +264,23 @@ func (service *tunnelService) Execute(args []string, r <-chan svc.ChangeRequest,
 			default:
 				log.Printf("Unexpected service control request #%d\n", c)
 			}
+		case <-check.C:
+            state,readErr:=dev.IpcGet()
+            if readErr!=nil{continue}
+            recent:=false
+            for line:=range strings.SplitSeq(state,"\n"){
+                if v,ok:=strings.CutPrefix(line,"last_handshake_time_sec=");ok{
+                    ts,e:=strconv.ParseInt(v,10,64)
+                    if e==nil&&ts>0&&time.Since(time.Unix(ts,0))<180*time.Second{recent=true}
+                }
+            }
+            if recent{misses=0;continue}
+            misses++
+            if misses>=3{
+                if e:=dev.BindUpdate();e!=nil{log.Println("Adapter rebind failed")}
+                misses=0
+            }
+            dev.SendKeepalivesToPeersWithCurrentKeypair()
 		case <-dev.Wait():
 			return
 		case e := <-watcher.errors:

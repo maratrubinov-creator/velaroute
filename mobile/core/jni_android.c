@@ -23,3 +23,6 @@ JNIEXPORT void JNICALL Java_app_velaroute_mobile_Bridge_disconnect(JNIEnv *env,j
 JNIEXPORT jint JNICALL Java_app_velaroute_mobile_Bridge_health(JNIEnv *env,jclass cls) {
     return Health();
 }
+
+JNIEXPORT void JNICALL Java_app_velaroute_mobile_Bridge_beginAttempt(JNIEnv *env,jclass cls){BeginAttempt();}
+JNIEXPORT void JNICALL Java_app_velaroute_mobile_Bridge_cancelAttempt(JNIEnv *env,jclass cls){CancelAttempt();}

@@ -7,6 +7,8 @@
 package tunnel
 
 import (
+ "os"
+ "path/filepath"
 	"bytes"
 	"log"
 	"net"
@@ -195,7 +197,12 @@ func enableFirewall(conf *conf.Config, tun *tun.NativeTun) error {
 		}
 	}
 	log.Println("Enabling firewall rules")
-	return firewall.EnableFirewall(tun.LUID(), doNotRestrict, conf.Interface.DNS, directHost(conf))
+ pf,e:=windows.KnownFolderPath(windows.FOLDERID_ProgramFiles,0);if e!=nil{return e}
+ if _,err:=os.Stat(filepath.Join(pf,"VelaRouteAWG","guard.enabled"));err==nil{
+  if doNotRestrict{return os.ErrInvalid}
+  return firewall.EnableFirewall(tun.LUID(),false,conf.Interface.DNS)
+ }else if !os.IsNotExist(err){return err}
+ return firewall.EnableFirewall(tun.LUID(), doNotRestrict, conf.Interface.DNS, directHost(conf))
 }
 
 // Only full tunnels. Preserve profile and peer ACL, including the /0 firewall trigger.
