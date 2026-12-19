@@ -13,11 +13,18 @@ echo 4. Build Windows
 echo 5. Build Android
 echo 6. Build both
 echo 7. Verify release 0.10.0
-echo 8. Publish verified 0.10.0 to GitHub
+echo 8. Verify most recent paired local build
 echo 9. Exit
-choice /c 123456789 /n
+echo R. Build, test and publish NEW versions from main
+choice /c 123456789R /n
+if errorlevel 11 exit /b 1
+if errorlevel 10 (
+ set "task=Release"
+ goto execute
+)
 if errorlevel 9 exit /b 0
-if errorlevel 8 (set "task=Publish") else if errorlevel 7 (set "task=Verify") else if errorlevel 6 (set "task=All") else if errorlevel 5 (set "task=Android") else if errorlevel 4 (set "task=Windows") else if errorlevel 3 (set "task=LinuxSetup") else if errorlevel 2 (set "task=Install") else (set "task=Check")
+if errorlevel 8 (set "task=VerifyLast") else if errorlevel 7 (set "task=Verify") else if errorlevel 6 (set "task=All") else if errorlevel 5 (set "task=Android") else if errorlevel 4 (set "task=Windows") else if errorlevel 3 (set "task=LinuxSetup") else if errorlevel 2 (set "task=Install") else (set "task=Check")
+:execute
 "tools\pwsh\pwsh.exe" -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File ".\Vela.ps1" %task%
 set "result=%errorlevel%"
 pause

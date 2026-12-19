@@ -1,8 +1,12 @@
 #requires -Version 7.4
-param([ValidateSet('Check','Install','LinuxSetup','Windows','Android','All','Publish','Verify')][string]$Task='Check',[string]$Commit,[string]$Root)
+param([ValidateSet('Check','Install','LinuxSetup','Windows','Android','All','Publish','Verify','VerifyLast','Release')][string]$Task='Check',[string]$Commit,[string]$Root)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $repo='maratrubinov-creator/velaroute'
+$release=$Task -eq 'Release'
+if($release -and ($Commit -or $Root)){throw 'Release builds current main only'}
+if($release){$Task='All'}
+if($Root){$Root=(Resolve-Path -LiteralPath $Root).Path}
 $tools="$PSScriptRoot\tools"
 $env:RUSTUP_HOME="$tools\rustup"
 $env:CARGO_HOME="$tools\cargo"
@@ -11,6 +15,15 @@ $env:GOTOOLCHAIN='local'
 $env:GIT_TERMINAL_PROMPT='0'
 $env:PYTHONUTF8='1'
 Set-Location $PSScriptRoot
+if($Task -eq 'VerifyLast'){
+ $Root=Get-ChildItem work/*/out -Directory | Where-Object {
+  (Test-Path "$($_.FullName)/Windows/SHA256SUMS") -and (Test-Path "$($_.FullName)/Android/update.json")
+ } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+ if(!$Root){throw 'No paired local build found'}
+ Write-Host "Checking $Root"
+ $Task='Verify'
+}
+if($Task -eq 'Publish' -and !$Root){throw 'Specify -Root for a previously tested build or use Release'}
 switch($Task){
  'Install'{./Setup.ps1 -Install;return}
  'LinuxSetup'{wsl.exe -d Ubuntu-24.04 -- bash ./Android.sh setup;return}
@@ -40,11 +53,35 @@ gh api "repos/$repo/zipball/$Commit" > "$work\source.zip"
 $src=@(Get-ChildItem "$work\src" -Directory)
 if($src.Count -ne 1){throw 'Source archive layout'}
 Set-Location $src[0].FullName
+if($release){
+ if((gh api user --jq .login) -ne 'maratrubinov-creator'){throw 'Check GitHub CLI account'}
+ $win=(Select-String '^version = "([^"]+)"$' windows/awg/Cargo.toml).Matches[0].Groups[1].Value
+ $android=(Select-String "^\s*versionName '([^']+)'" mobile/build.gradle).Matches[0].Groups[1].Value
+ $code=[int](Select-String '^\s*versionCode (\d+)' mobile/build.gradle).Matches[0].Groups[1].Value
+ $last=gh api "repos/$repo/releases/latest" --jq .tag_name
+ $public=gh api "repos/$repo-android/releases/latest" --jq .tag_name
+ $old=Invoke-RestMethod "https://github.com/$repo-android/releases/latest/download/update.json" -TimeoutSec 30
+ if("v$($old.version)" -ne $public -or !$old.code){throw 'Android Latest and update.json disagree'}
+ if("v$win" -eq $last -and "v$android" -eq $public -and $code -eq $old.code){
+  Write-Host 'Both versions already published. No changes.';return
+ }
+ foreach($pair in @(@($win,$last),@($android,$public))){
+  if([version]($pair[0] -split '-')[0] -le [version]($pair[1].TrimStart('v') -split '-')[0]){throw 'Both platform versions must increase for a paired release'}
+ }
+ if($code -le [int]$old.code){throw 'Android versionCode must increase'}
+ Write-Host "Testing $Commit for Windows $win and Android $android"
+}
 if($Task -in 'Windows','All'){& "$PSScriptRoot\Windows.ps1" -Out $Out}
 if($Task -in 'Android','All'){
  wsl.exe -d Ubuntu-24.04 -- bash ../../../../Android.sh build ../../out
  & "$PSScriptRoot\Sign.ps1" -Apk "$Out\aligned.apk" -Out "$Out\Android"
  Copy-Item mobile/README.md "$Out\Android.md"
 }
-if($Task -eq 'All'){& "$PSScriptRoot\Publish.ps1" -Root $Out -Commit $Commit}
+if($Task -eq 'All'){
+ & "$PSScriptRoot\Publish.ps1" -Root $Out -Commit $Commit
+ if($release){
+  Write-Host "Retry interrupted publication with Vela.cmd Publish -Root `"$Out`""
+  & "$PSScriptRoot\Publish.ps1" -Root $Out -Commit $Commit -Publish
+ }
+}
 Write-Host "Output: $Out"
