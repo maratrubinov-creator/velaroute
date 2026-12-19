@@ -62,7 +62,12 @@ class VelaUi(private val a:Main) {
     private val colors:ColorScheme @Composable get()=MaterialTheme.colorScheme
 
     fun report(up:Boolean,text:String,busy:Boolean,health:Int,metrics:String){active=up;detail=text;locked=busy;quality=health;stats=metrics}
-    fun progress(value:String?){loading=value}
+    private var minimized=false
+    fun progress(value:String?){
+        if(value==null)minimized=false
+        if(!minimized)loading=value
+    }
+    private fun minimize(){minimized=true;loading=null}
     fun confirm(title:String,body:String,action:String,run:Runnable){prompt=Prompt(title,body,action,run)}
     fun add(){sheet=true}
     fun editor(value:String){draft=value}
@@ -292,9 +297,9 @@ class VelaUi(private val a:Main) {
                 }})
         }
         loading?.let{title->
-            AlertDialog(onDismissRequest={loading=null},text={Column{
+            AlertDialog(onDismissRequest={minimize()},text={Column{
                 Text(title);Spacer(Modifier.height(16.dp));LinearProgressIndicator(Modifier.fillMaxWidth())
-            }},confirmButton={TextButton(onClick={loading=null}){Text("Свернуть")}})
+            }},confirmButton={TextButton(onClick={minimize()}){Text("Свернуть")}})
         }
     }
 

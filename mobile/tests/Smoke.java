@@ -17,6 +17,7 @@ final class Smoke {
             android.content.pm.PackageInfo current=new Updates(a).installed();
             if(current.versionCode!=10009||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
                 throw new AssertionError("upgrade lost state");
+            if(!"Hysteria 2".equals(a.protocol(1))||!"192.0.2.9".equals(Bridge.prepare(hy,-2)))throw new AssertionError("protocol migration or ping address");
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
@@ -36,9 +37,10 @@ final class Smoke {
             if(!"AmneziaWG".equals(Bridge.prepare(raw,-1)))throw new AssertionError();
             String encrypted=Vault.seal(raw), hyBlob=Vault.seal(hy);
             if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError();
-            a.prefs.edit().putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
+            a.prefs.edit().remove("protocol1").putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();
             a.ui.reload();
+            if(!"AmneziaWG".equals(a.protocol(1))||!"Hysteria 2".equals(a.protocol(2)))throw new AssertionError("profile labels");
             int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
             if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
