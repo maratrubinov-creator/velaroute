@@ -2,6 +2,8 @@
 param([string]$Out)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$goRoot = Split-Path -Parent (Split-Path -Parent (Get-Command go.exe -CommandType Application | Select-Object -First 1).Source)
 $iscc="$PSScriptRoot\tools\inno\ISCC.exe"
 if(!(Test-Path $iscc) -or !(Test-Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe")){throw 'Run Setup.ps1 -Install'}
 $env:VELA_GO='go'+(Get-Content windows/awg/.go-version -Raw).Trim()
@@ -62,7 +64,7 @@ foreach ($dir in $modules) {
     Copy-Item "$dir/LICENSE" "../dist/NOTICE-$i.txt"
   }
 }
-Copy-Item "$(go env GOROOT)/LICENSE" ../dist/GO-LICENSE.txt
+Copy-Item -LiteralPath (Join-Path $goRoot 'LICENSE') -Destination ../dist/GO-LICENSE.txt
 if ($LASTEXITCODE) {throw 'Windows build failed'}
 Pop-Location
 cargo build --locked --release --manifest-path windows/awg/Cargo.toml
