@@ -160,8 +160,8 @@ func renameSelected()int{
  raw,e:=dpapi.Decrypt(data,name);if e!=nil{return 18};defer clear(raw)
  text:=string(raw)
  if strings.HasPrefix(text,hyMarker){
-  base,_,_:=strings.Cut(text,"#")
-  text=base+"#"+url.PathEscape(title)
+  base,_,_:=strings.Cut(strings.TrimPrefix(text,hyMarker),"#")
+  text=hyMarker+base+"#"+url.PathEscape(title)
   if _,e:=parseHy(strings.TrimPrefix(text,hyMarker));e!=nil{return 25}
  }else{
   if strings.HasPrefix(text,"# VelaRoute: "){_,text,_=strings.Cut(text,"\n")}

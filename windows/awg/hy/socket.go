@@ -38,3 +38,9 @@ func(p hyProfile) config(ip netip.Addr)*client.Config{
  if p.Obfs!=""{c.ConnFactory=salamander(p.Obfs)}
  return c
 }
+
+// Abort only the stale socket. The reconnectable client remains usable.
+func (s *serviceSocket) resume(){
+ s.mu.Lock();pc:=s.pc;s.pc=nil;s.mu.Unlock()
+ if pc!=nil{_ = pc.Close()}
+}

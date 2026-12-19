@@ -73,12 +73,15 @@ unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){unsafe {
  InvalidateRect(list,null(),1);
  InvalidateRect(h,null(),1);
 }}
-fn engine(cmd:&str,data:&[u8])->std::io::Result<i32>{
+fn engine(cmd:&str,data:&[u8],stats:&mut String)->std::io::Result<i32>{
  let exe=std::env::current_exe()?.with_file_name("VelaEngine.exe");
- let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+ let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(if cmd=="status"{Stdio::piped()}else{Stdio::null()}).stderr(Stdio::null()).spawn()?;
  if let Some(mut pipe)=child.stdin.take(){let _=pipe.write_all(data);}
  for _ in 0..400{
-  if let Some(s)=child.try_wait()?{return Ok(s.code().unwrap_or(10))}
+  if let Some(s)=child.try_wait()?{
+   if let Some(out)=child.stdout.take(){let _=out.take(160).read_to_string(stats);}
+   return Ok(s.code().unwrap_or(10))
+  }
   std::thread::sleep(std::time::Duration::from_millis(100));
  }
  let _=child.kill();let _=child.wait();Ok(23)
@@ -94,9 +97,11 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
  }
  let window=h as usize;
  std::thread::spawn(move||{
-  let mut code=engine(cmd,&data).unwrap_or(10);data.fill(0);
+  let mut stats=String::new();
+  let mut code=engine(cmd,&data,&mut stats).unwrap_or(10);data.fill(0);
   if cmd=="stop"&&code==0{code=1;}
-  PostMessageW(window as HWND,DONE,code as usize,(cmd=="status") as isize);
+  let data=Box::into_raw(Box::new((cmd=="status",stats)));
+  if PostMessageW(window as HWND,DONE,code as usize,data as isize)==0{drop(Box::from_raw(data));}
  });
 }}
 unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{unsafe {
@@ -251,7 +256,14 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
    if let Some(id)=id{request(h,"select",id)}
   }
  },
- DONE=>result(h,w as i32,l!=0),
+ DONE=>{
+  let (poll,stats)=*Box::from_raw(l as *mut (bool,String));
+  result(h,w as i32,poll);
+  if poll{
+   let title=if stats.is_empty(){"VelaRoute".to_string()}else{format!("VelaRoute  ·  {stats}")};
+   SetWindowTextW(h,wide(&title).as_ptr());
+  }
+ },
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;

@@ -107,7 +107,10 @@ func run(cmd string)int{
   }
   if q.State!=svc.Stopped{
    if cmd!="status"{return 17}
-   if q.State==svc.Running{if currentHy(){return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
+   if q.State==svc.Running{
+    hy:=currentHy()
+    printStats(q.ProcessId,hy)
+    if hy{return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
  switch cmd{

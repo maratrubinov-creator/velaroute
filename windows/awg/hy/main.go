@@ -63,6 +63,7 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  markProvider(filepath.Join(pf,"VelaRouteAWG"),r)
  // Only the HY2 transport can satisfy this probe. Never fall back to a direct connection.
  health:=filepath.Join(pf,"VelaRouteAWG","hy.health")
+ wake:=make(chan struct{},1)
  probeCtx,stopProbe:=context.WithCancel(context.Background())
  defer stopProbe()
  go func(){
@@ -71,13 +72,18 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
    if probeCtx.Err()!=nil{return}
    result:="failed";if ok{result="ok";markProvider(filepath.Join(pf,"VelaRouteAWG"),transport.providers[transport.active.Load()])}
    _=os.WriteFile(health,[]byte(strconv.Itoa(os.Getpid())+" "+result),0600)
-   select{case <-probeCtx.Done():return;case <-time.After(45*time.Second):}
+   select{case <-probeCtx.Done():return;case <-wake:case <-time.After(45*time.Second):}
   }
  }()
- running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown};s<-running
+ running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown|svc.AcceptPowerEvent};s<-running
  for {
   var req svc.ChangeRequest
   select{case <-done:return true,54;case req=<-requests:}
+  if req.Cmd==svc.PowerEvent&&req.EventType==18{
+   socket.resume();transport.close()
+   _=os.Remove(health)
+   select{case wake<-struct{}{}:default:}
+  }
   if req.Cmd==svc.Interrogate{s<-running}
   if req.Cmd==svc.Stop||req.Cmd==svc.Shutdown{break}
  }

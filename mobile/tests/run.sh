@@ -41,6 +41,7 @@ PY
   head -c 12000 ui.xml
   exit 1
 }
+adb install probe/probe.apk
 adb install previous/build/VelaRoute-Android-x86_64.apk
 adb logcat -c
 adb shell am start -W -n "$app/app.velaroute.mobile.Main"
@@ -50,6 +51,7 @@ adb shell appops set "$app" ACTIVATE_VPN allow
 adb shell am start -W -n "$app/app.velaroute.mobile.Main"
 wait_log UPGRADED
 wait_log PASS
+adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP"
 capture home
 tap Настройки
 capture settings

@@ -214,3 +214,11 @@ typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decod
 command(3)
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
 print('Delete dialog cancel, close, Escape, Enter and confirmed deletion OK')
+
+command(22)
+wait(lambda:dialog() and u.GetDlgItem(dialog(),42))
+d=dialog()
+u.SetWindowTextW(u.GetDlgItem(d,42),'Vela Test')
+u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
+wait(lambda:count()==3 and first()=='Vela Test')
+print('Rename without duplicating profiles OK')
