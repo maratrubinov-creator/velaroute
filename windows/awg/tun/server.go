@@ -35,7 +35,8 @@ type Server struct {
 	// for debugging
 	Logger *zap.Logger
 
-	IfName string
+	FD int
+ IfName string
 	MTU    uint32
 	// Timeout is the idle timeout of UDP sessions. The system stack also
 	// uses it for its TCP NAT entries. Must be positive.
@@ -116,41 +117,14 @@ func (s *Server) start() error {
 		logger = zap.NewNop()
 	}
 	inet6Address := s.Inet6Address
-	if !isIPv6Supported() {
-		logger.Warn("IPv6 is not supported or enabled on this system, TUN device is created without IPv6 support")
-		inet6Address = nil
-	}
-
 	ctx, cancel := context.WithCancel(context.Background())
 	s.closers = append(s.closers, closerFunc(func() error {
 		cancel()
 		return nil
 	}))
 
-	// sing-tun needs the interface monitor on every platform that has a TUN
-	// implementation: it registers the TUN interface with it, and on Android
-	// it re-applies the rules when the default interface changes.
 	interfaceFinder := control.NewDefaultInterfaceFinder()
-	networkMonitor, err := tun.NewNetworkUpdateMonitor(&singLogger{"tun-monitor", logger})
-	if err != nil {
-		return fmt.Errorf("failed to create network monitor: %w", err)
-	}
-	if err := networkMonitor.Start(); err != nil {
-		return fmt.Errorf("failed to start network monitor: %w", err)
-	}
-	s.closers = append(s.closers, networkMonitor)
-	interfaceMonitor, err := tun.NewDefaultInterfaceMonitor(networkMonitor, &singLogger{"tun-monitor", logger}, tun.DefaultInterfaceMonitorOptions{
-		InterfaceFinder: interfaceFinder,
-	})
-	if err != nil {
-		return fmt.Errorf("failed to create interface monitor: %w", err)
-	}
-	if err := interfaceMonitor.Start(); err != nil {
-		return fmt.Errorf("failed to start interface monitor: %w", err)
-	}
-	s.closers = append(s.closers, interfaceMonitor)
-
-	tunOpts := tun.Options{
+ tunOpts := tun.Options{
 		Name:         s.IfName,
 		Inet4Address: s.Inet4Address,
 		Inet6Address: inet6Address,
@@ -168,23 +142,24 @@ func (s *Server) start() error {
 		Inet4RouteExcludeAddress: s.Inet4RouteExcludeAddress,
 		Inet6RouteExcludeAddress: s.Inet6RouteExcludeAddress,
 		InterfaceFinder:          interfaceFinder,
-		InterfaceMonitor:         interfaceMonitor,
+		
 		Logger:                   &singLogger{"tun", logger},
 	}
-	tunIf, err := tun.New(tunOpts)
+	if err:=s.platform(&tunOpts,logger); err!=nil{return err}
+ tunIf, err := tun.New(tunOpts)
 	if err != nil {
 		return fmt.Errorf("failed to create tun interface: %w", err)
 	}
 	s.closers = append(s.closers, tunIf)
 
-	tunStack, err := tun.NewSystem(tun.StackOptions{
+	tunStack, err := newVelaStack(tun.StackOptions{
 		Context:                ctx,
 		Tun:                    tunIf,
 		TunOptions:             tunOpts,
 		UDPTimeout:             s.Timeout,
 		Handler:                &tunHandler{s},
 		Logger:                 &singLogger{"tun-stack", logger},
-		ForwarderBindInterface: true,
+		ForwarderBindInterface: s.FD==0,
 		InterfaceFinder:        interfaceFinder,
 	})
 	if err != nil {

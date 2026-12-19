@@ -8,30 +8,16 @@ import android.util.Log;
 // Compiled only in the emulator fixture, never in the distributed APK.
 final class Smoke {
     static boolean once;
-    static void probe(int id){
-        try(java.net.Socket socket=new java.net.Socket()){
-            String ip=id%2==0?"192.0.2.11":"2001:db8::11";
-            socket.connect(new java.net.InetSocketAddress(ip,38081),5000);
-            socket.setSoTimeout(7000);
-            byte[] data=new byte[65536],reply=new byte[data.length];
-            new java.util.Random(id).nextBytes(data);
-            java.io.DataInputStream in=new java.io.DataInputStream(socket.getInputStream());
-            for(int i=0;i<4;i++){
-                data[0]=(byte)i;
-                socket.getOutputStream().write(data);
-                in.readFully(reply);
-                if(!Arrays.equals(data,reply))throw new AssertionError("payload");
-            }
-        }catch(Exception e){throw new AssertionError(e);}
-    }
+    static Runnable afterProbe;
     static void run(Main a) {
         if(once)return;
         once=true;
         try{
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
-            if(current.versionCode!=9008||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
+            if(current.versionCode!=10009||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
                 throw new AssertionError("upgrade lost state");
+            if(!"Hysteria 2".equals(a.protocol(1))||!"192.0.2.9".equals(Bridge.prepare(hy,-2)))throw new AssertionError("protocol migration or ping address");
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
@@ -51,9 +37,10 @@ final class Smoke {
             if(!"AmneziaWG".equals(Bridge.prepare(raw,-1)))throw new AssertionError();
             String encrypted=Vault.seal(raw), hyBlob=Vault.seal(hy);
             if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError();
-            a.prefs.edit().putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
+            a.prefs.edit().remove("protocol1").putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();
             a.ui.reload();
+            if(!"AmneziaWG".equals(a.protocol(1))||!"Hysteria 2".equals(a.protocol(2)))throw new AssertionError("profile labels");
             int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
             if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
@@ -68,19 +55,21 @@ final class Smoke {
                 }
                 Log.i("VelaTest",a.last);
                 if(!a.active||!a.last.contains("VPN активен"))return;
+                if(tries<100&&cycles==0){
+                    tries=100;
+                    a.last="";
+                    a.startService(new Intent(a,Tunnel.class).setAction("status"));
+                    a.timer.postDelayed(this,1200);return;
+                }
                 if(cycles==2){
                     if(!a.last.contains("Hysteria 2"))throw new AssertionError("wrong engine");
-                    new Thread(()->{
-                        Thread[] jobs=new Thread[6];
-                        for(int i=0;i<jobs.length;i++){
-                            final int id=i;
-                            jobs[i]=new Thread(()->probe(id));
-                            jobs[i].start();
-                        }
-                        try{for(Thread job:jobs)job.join();}catch(Exception e){throw new AssertionError(e);}
-                        Log.i("VelaTest","Hysteria 2 IPv4 + IPv6 parallel TCP OK");
-                        a.timer.post(this::stop);
-                    }).start();
+                    if(a.health!=1){
+                        if(++tries>20)throw new AssertionError("DoH through QUIC not confirmed");
+                        a.timer.postDelayed(this,800);return;
+                    }
+                    Log.i("VelaTest","DoH through QUIC OK");
+                    afterProbe=()->a.timer.postDelayed(()->{a.refresh();stop();},800);
+                    a.startActivityForResult(new Intent().setClassName("app.velaroute.probe","app.velaroute.probe.Probe"),88);
                     return;
                 }
                 stop();

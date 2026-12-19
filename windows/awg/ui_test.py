@@ -214,3 +214,16 @@ typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decod
 command(3)
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
 print('Delete dialog cancel, close, Escape, Enter and confirmed deletion OK')
+
+command(22)
+wait(lambda:dialog() and u.IsWindowVisible(dialog()) and not u.IsWindowEnabled(h) and u.GetDlgItem(dialog(),42))
+d=dialog()
+edit=u.GetDlgItem(d,42)
+title=c.create_unicode_buffer('Vela Test')
+assert u.SendMessageW(edit,12,0,c.addressof(title))
+buf=c.create_unicode_buffer(80)
+u.SendMessageW(edit,13,80,c.addressof(buf))
+assert buf.value==title.value
+u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
+wait(lambda:count()==3 and first()=='Vela Test')
+print('Rename without duplicating profiles OK')

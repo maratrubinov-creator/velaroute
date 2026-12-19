@@ -55,14 +55,14 @@ func start(fd int,p *plan)error{
  },nil,true)
  if e!=nil{return e}
  r:=p.DNS
- transport:=r.transport(func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
+ transport:=newTunnelDNS(r,p.AutoDNS,func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
  b:=&tun.Server{FD:fd,HyClient:c,MTU:1400,Timeout:5*time.Minute,Ready:make(chan struct{}),
  DNSAddress:[]netip.Addr{netip.MustParseAddr(r.V4),netip.MustParseAddr(r.V6)},
  Inet4Address:[]netip.Prefix{netip.MustParsePrefix("172.29.231.1/30")},
  Inet6Address:[]netip.Prefix{netip.MustParsePrefix("fd8a:67b3:1::1/126")}}
- b.Query=func(ctx context.Context,q []byte)([]byte,error){return r.exchange(ctx,transport,q)}
- cancel:=monitor(func(ctx context.Context)bool{_,err:=r.lookupVia(ctx,"example.com",transport);return err==nil})
- shutdown=func(){cancel();sock.stop();b.Close();transport.CloseIdleConnections();c.Close()}
+ b.Query=transport.query
+ cancel:=monitor(transport.probe)
+ shutdown=func(){cancel();sock.stop();b.Close();transport.close();c.Close()}
  done:=make(chan error,1);go func(){done<-b.Serve()}()
  select{case <-b.Ready:return nil;case e:=<-done:return e;case <-time.After(8*time.Second):return invalid}
 }
@@ -73,13 +73,24 @@ var current *plan
 func Prepare(data *C.char,size,mode C.int)*C.char{
  p,value,e:=prepare(C.GoStringN(data,size),byte(mode),mode<0)
  if e!=nil{return nil}
+ if mode<=-2&&mode>=-5{
+  ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
+  if ip,e:=netip.ParseAddr(p.Host);e==nil{if ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil};return C.CString(ip.String())}
+  r,e:=chooseProvider(ctx,byte(-mode-2));if e!=nil{return nil}
+  ip,e:=r.lookup(ctx,p.Host);if e!=nil||!ip.IsGlobalUnicast(){return nil}
+  return C.CString(ip.String())
+ }
  if mode>=0{current=p}
  return C.CString(value)
 }
 
 //export Connect
 func Connect(fd C.int)C.int{
- if current==nil||start(int(fd),current)!=nil{return 0}
+ if current==nil{return 0}
+ // The OS has already switched to a fresh TUN. Release the old engine
+ // only after the new descriptor and network plan are both available.
+ if shutdown!=nil{shutdown();shutdown=nil;health.Store(nil)}
+ if start(int(fd),current)!=nil{return 0}
  return 1
 }
 

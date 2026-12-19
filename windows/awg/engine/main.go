@@ -42,8 +42,8 @@ func prepare()error{
  sa:=windows.SecurityAttributes{SecurityDescriptor:sd};sa.Length=uint32(unsafe.Sizeof(sa))
  p,e:=windows.UTF16PtrFromString(root);if e!=nil{return e}
  if e=windows.CreateDirectory(p,&sa);e!=nil&&!errors.Is(e,windows.ERROR_ALREADY_EXISTS){return e}
- attrs,e:=windows.GetFileAttributes(p);if e!=nil||attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT!=0{return invalid}
- return nil
+ attrs,e:=windows.GetFileAttributes(p);if e!=nil||attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT!=0||attrs&windows.FILE_ATTRIBUTE_DIRECTORY==0{return invalid}
+ return checkACL(root)
 }
 func atomic(path string,b []byte)error{
  f,e:=os.CreateTemp(root,"update-");if e!=nil{return e};defer os.Remove(f.Name())
@@ -69,6 +69,9 @@ func run(cmd string)int{
   h,e=windows.CreateMutex(nil,false,lock)
  }
  if e!=nil{if h!=0{windows.CloseHandle(h)};return 13};defer func(){if h!=0{windows.CloseHandle(h)}}()
+ if cmd!="stop" {
+  if _,err:=os.Lstat(root);err==nil{if checkACL(root)!=nil{return 18}}else if !os.IsNotExist(err){return 18}
+ }
  if cmd=="settings"{
   mode,e:=dnsMode(root);if e!=nil{return 18}
   fmt.Printf("%d %s %s %d",mode,cached(true).Version,cached(false).Version,activeProvider(root));return 0
@@ -104,7 +107,10 @@ func run(cmd string)int{
   }
   if q.State!=svc.Stopped{
    if cmd!="status"{return 17}
-   if q.State==svc.Running{if currentHy(){return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
+   if q.State==svc.Running{
+    hy:=currentHy()
+    printStats(q.ProcessId,hy)
+    if hy{return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
  switch cmd{
@@ -122,6 +128,7 @@ func run(cmd string)int{
    if err!=nil||readErr!=nil||string(id)!=identity(data){return 24}
   }
   if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
+ if cmd=="rename"{return renameSelected()}
  if cmd=="select"{return choose(false)}
  if cmd=="import"||cmd=="add"||cmd=="link"{
   input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+257));if err!=nil{return 20};defer clear(input)

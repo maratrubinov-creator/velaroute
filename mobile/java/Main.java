@@ -14,6 +14,40 @@ public final class Main extends ComponentActivity {
     final VelaUi ui=new VelaUi(this);
     SharedPreferences prefs;
     long locked;
+    int health;
+    String stats="";
+    private final java.util.concurrent.ExecutorService probes=java.util.concurrent.Executors.newFixedThreadPool(4);
+    void ping(int id){
+        final String blob=prefs.getString("data"+id,null);
+        final int dns=prefs.getInt("dns",0);
+        probes.execute(()->{
+            String result="Нет ответа";
+            try{
+                byte[] raw=Vault.open(blob);
+                String ip;
+                try{ip=Bridge.prepare(raw,-2-dns);}finally{Arrays.fill(raw,(byte)0);}
+                if(ip==null)result="Ошибка адреса";
+                else{
+                    java.net.InetAddress address=java.net.InetAddress.getByName(ip);
+                    long t=SystemClock.elapsedRealtime();
+                    if(address.isReachable(1500))result=Math.max(1,SystemClock.elapsedRealtime()-t)+" мс";
+                }
+            }catch(Exception|LinkageError ignored){}
+            String label=result;
+            runOnUiThread(()->{if(!isDestroyed())ui.pingResult(id,label);});
+        });
+    }
+    protected void onDestroy(){probes.shutdownNow();super.onDestroy();}
+    String protocol(int id){
+        String key="protocol"+id;
+        String known=prefs.getString(key,null);if(known!=null)return known;
+        try{
+            byte[] raw=Vault.open(prefs.getString("data"+id,null));
+            try{known=Bridge.prepare(raw,-1);}finally{Arrays.fill(raw,(byte)0);}
+            if(known!=null){prefs.edit().putString(key,known).apply();return known;}
+        }catch(Exception|LinkageError ignored){}
+        return "Проверьте профиль";
+    }
     boolean active;
     String last="";
     final Handler timer=new Handler(Looper.getMainLooper());
@@ -22,6 +56,8 @@ public final class Main extends ComponentActivity {
     };
     final BroadcastReceiver events=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){
+            health=i.getIntExtra("health",0);
+            stats=i.getStringExtra("stats");if(stats==null)stats="";
             last=i.getStringExtra("message");
             if(last==null)last="";
             refresh();
@@ -51,7 +87,7 @@ public final class Main extends ComponentActivity {
     void remove(int id){
         if(active)return;
         int count=prefs.getInt("count",0);
-        SharedPreferences.Editor edit=prefs.edit().remove("data"+id).remove("name"+id);
+        SharedPreferences.Editor edit=prefs.edit().remove("data"+id).remove("name"+id).remove("protocol"+id);
         if(selected()==id){
             int next=0;
             for(int j=1;j<=count;j++)if(j!=id&&prefs.contains("data"+j)){next=j;break;}
@@ -69,7 +105,7 @@ public final class Main extends ComponentActivity {
             String title=name.trim();
             if(title.contains("://")||title.length()>64)return "Проверьте название";
             if(title.isEmpty())title=type+" №"+id;
-            prefs.edit().putString("data"+id,Vault.seal(data)).putString("name"+id,title)
+            prefs.edit().putString("data"+id,Vault.seal(data)).putString("name"+id,title).putString("protocol"+id,type)
                 .putInt("count",id).putInt("selected",active?selected():id).apply();
             ui.reload();return null;
         }catch(Exception|LinkageError e){return "Не удалось сохранить профиль";}
@@ -104,13 +140,19 @@ public final class Main extends ComponentActivity {
             if(item.service.getClassName().equals(Tunnel.class.getName())&&item.started)active=true;
         boolean busy=SystemClock.elapsedRealtime()<locked;
         if(!active&&!busy&&!last.startsWith("Не удалось")&&!last.startsWith("Движок"))last="";
-        ui.report(active,last,busy);
+        if(!active){stats="";health=0;}
+        ui.report(active,last,busy,health,stats);
     }
     protected void onResume(){
         super.onResume();
-        if(Build.VERSION.SDK_INT>=33)registerReceiver(events,new IntentFilter(Tunnel.EVENT),RECEIVER_NOT_EXPORTED);
-        else registerReceiver(events,new IntentFilter(Tunnel.EVENT));
+        androidx.core.content.ContextCompat.registerReceiver(this,events,new IntentFilter(Tunnel.EVENT),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        refresh();
+        if(active){
+            last="";health=0;stats="";
+            try{startService(new Intent(this,Tunnel.class).setAction("status"));}catch(IllegalStateException ignored){}
+        }
+        updates.attach();
         tick.run();
     }
-    protected void onPause(){timer.removeCallbacks(tick);unregisterReceiver(events);super.onPause();}
+    protected void onPause(){updates.detach();timer.removeCallbacks(tick);unregisterReceiver(events);super.onPause();}
 }

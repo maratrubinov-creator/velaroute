@@ -43,9 +43,7 @@ jobs:
           if [ "${{ matrix.arch }}" = amd64 ]; then
             cp mobile/tests/fixture.go hy/app/mobile/
             sed -i 's/cfg.ConnFactory=sock;/cfg.ConnFactory=sock;localServer(cfg);/' hy/app/mobile/native.go
-            sed -i '/rc, err := t.HyClient.TCP(reqAddr)/i\    if reqAddr == "192.0.2.11:38081" || reqAddr == "[2001:db8::11]:38081" { reqAddr="127.0.0.1:38081" } else { return net.ErrClosed }' hy/app/internal/tun/server.go
-            sed -i 's/return c.TCP(addr)/return nil,net.ErrClosed/' hy/app/mobile/native.go
-            sed -i '/b.addDisallowedApplication/d' mobile/java/Tunnel.java
+            sed -i '/transport:=newTunnelDNS/a\ localDNS(transport)' hy/app/mobile/native.go
           fi
           cd hy/app
           export GOWORK=off
@@ -75,6 +73,8 @@ jobs:
           cp mobile/tests/Seed.java previous/mobile/java/
           sed -i '/^        tick.run();/a\        Seed.run(this);' previous/mobile/java/Main.java
           (cd previous && bash mobile/build.sh x86_64)
+          bash mobile/tests/probe.sh
+          sed -i '/super.onActivityResult(request,result,data);/a\        if(request==88){if(result!=RESULT_OK)throw new AssertionError("probe failed");Smoke.afterProbe.run();return;}' mobile/java/Main.java
           cp mobile/tests/Smoke.java mobile/java/
           sed -i '/^        tick.run();/a\        Smoke.run(this);' mobile/java/Main.java
       - name: Package and verify Android
@@ -102,7 +102,7 @@ jobs:
   publish:
     needs: apk
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/release/android' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[preview]')
+    if: github.ref == 'refs/heads/release/android' && github.event_name == 'push' && !contains(github.event.head_commit.message, '[preview]')
     permissions:
       contents: write
       actions: read

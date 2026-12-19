@@ -13,6 +13,7 @@ import (
  "path/filepath"
  "strings"
  "time"
+ syncatomic "sync/atomic"
 
  "golang.org/x/net/dns/dnsmessage"
 )
@@ -30,7 +31,11 @@ type connectDNS func(context.Context,string)(net.Conn,error)
 func (r resolver) transport(dial connectDNS)*http.Client{
  t:=&http.Transport{TLSClientConfig:&tls.Config{ServerName:r.Host,MinVersion:tls.VersionTLS12},
   DialContext:func(ctx context.Context,network,addr string)(net.Conn,error){
-   if dial!=nil{return dial(ctx,net.JoinHostPort(r.V4,"443"))}
+   if dial!=nil{
+    c,e:=dial(ctx,net.JoinHostPort(r.V4,"443"))
+    if e==nil||ctx.Err()!=nil{return c,e}
+    return dial(ctx,net.JoinHostPort(r.V6,"443"))
+   }
    d:=net.Dialer{Timeout:1800*time.Millisecond}
    c,e:=d.DialContext(ctx,"tcp",net.JoinHostPort(r.V4,"443"))
    if e!=nil{return d.DialContext(ctx,"tcp",net.JoinHostPort(r.V6,"443"))}
@@ -111,4 +116,49 @@ func activeProvider(dir string)byte{
  b,e:=os.ReadFile(filepath.Join(dir,"dns.active"))
  if e!=nil||len(b)!=1||int(b[0])>len(resolvers){return 0}
  return b[0]
+}
+
+// A fixed selection never crosses over to another provider. Every retry
+// uses the same tunnel dialer; no system resolver or direct fallback.
+type tunnelDNS struct{
+ providers []resolver
+ clients []*http.Client
+ active syncatomic.Uint32
+}
+func newTunnelDNS(r resolver,auto bool,dial connectDNS)*tunnelDNS{
+ d:=&tunnelDNS{providers:[]resolver{r}}
+ if auto{for _,other:=range resolvers{if other!=r{d.providers=append(d.providers,other)}}}
+ for _,p:=range d.providers{d.clients=append(d.clients,p.transport(dial))}
+ return d
+}
+func(d *tunnelDNS)close(){for _,c:=range d.clients{c.CloseIdleConnections()}}
+func(d *tunnelDNS)attempt(ctx context.Context,fn func(context.Context,resolver,*http.Client)error)error{
+ start:=int(d.active.Load())
+ for i:=range d.providers{
+  if ctx.Err()!=nil{return ctx.Err()}
+  n:=(start+i)%len(d.providers)
+  timeout:=5*time.Second
+  if len(d.providers)>1{timeout=1600*time.Millisecond}
+  sub,cancel:=context.WithTimeout(ctx,timeout)
+  e:=fn(sub,d.providers[n],d.clients[n])
+  cancel()
+  if e==nil{d.active.Store(uint32(n));return nil}
+ }
+ return dnsError
+}
+func(d *tunnelDNS)query(ctx context.Context,q []byte)([]byte,error){
+ var answer []byte
+ err:=d.attempt(ctx,func(c context.Context,r resolver,h *http.Client)error{
+  result,e:=r.exchange(c,h,q)
+  if e!=nil{return e}
+  if len(d.providers)>1&&result[3]&15==2{return dnsError}
+  answer=result
+  return nil
+ })
+ return answer,err
+}
+func(d *tunnelDNS)probe(ctx context.Context)bool{
+ return d.attempt(ctx,func(c context.Context,r resolver,h *http.Client)error{
+  _,e:=r.lookupVia(c,"example.com",h);return e
+ })==nil
 }

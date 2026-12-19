@@ -5,10 +5,8 @@ import (
  "net"
  "net/netip"
  "time"
- "sync"
  "github.com/apernet/hysteria/app/v2/internal/tun"
  "github.com/apernet/hysteria/core/v2/client"
- "github.com/apernet/hysteria/extras/v2/obfs"
  "os"
  "path/filepath"
  "strings"
@@ -28,41 +26,6 @@ func loadProfile()(hyProfile,error){
  raw:=unsafe.Slice(out.Data,out.Size);defer clear(raw)
  s,ok:=strings.CutPrefix(string(raw),hyMarker);if !ok{return p,os.ErrInvalid}
  return parseHy(s)
-}
-type salamander string
-func(s salamander) New(a net.Addr)(net.PacketConn,error){
- pc,e:=net.ListenUDP("udp",nil);if e!=nil{return nil,e}
- wrapped,e:=obfs.WrapPacketConnSalamander(pc,[]byte(s))
- if e!=nil{pc.Close();return nil,e}
- return wrapped,nil
-}
-// A reconnect attempt holds the upstream client's lock. Cancel its actual
-// UDP socket before closing the TUN and waiting on the upstream client.
-type serviceSocket struct{
- mu sync.Mutex
- stopped bool
- pc net.PacketConn
- password string
-}
-func (s *serviceSocket) New(a net.Addr)(net.PacketConn,error){
- s.mu.Lock();defer s.mu.Unlock()
- if s.stopped{return nil,net.ErrClosed}
- var pc net.PacketConn
- var err error
- if s.password!=""{pc,err=salamander(s.password).New(a)}else{pc,err=net.ListenUDP("udp",nil)}
- if err!=nil{return nil,err}
- s.pc=pc
- return pc,nil
-}
-func (s *serviceSocket) stop(){
- s.mu.Lock();s.stopped=true;pc:=s.pc;s.pc=nil;s.mu.Unlock()
- if pc!=nil{_ = pc.Close()}
-}
-func(p hyProfile) config(ip netip.Addr)*client.Config{
- c:=&client.Config{Auth:p.Password,ServerAddr:net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip,uint16(p.Port))),
-  TLSConfig:client.TLSConfig{ServerName:p.SNI}}
- if p.Obfs!=""{c.ConnFactory=salamander(p.Obfs)}
- return c
 }
 func makeTun(c client.Client,ip netip.Addr,r resolver)*tun.Server{
  b:=&tun.Server{HyClient:c,IfName:"VelaRouteHY2",MTU:1400,Timeout:5*time.Minute,AutoRoute:true,
@@ -87,10 +50,11 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  },nil,true)
  if e!=nil{return true,53}
  defer c.Close()
- transport:=r.transport(func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
- defer transport.CloseIdleConnections()
+ mode,err:=dnsMode(filepath.Join(pf,"VelaRouteAWG"));if err!=nil{return true,52}
+ transport:=newTunnelDNS(r,mode==0,func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
+ defer transport.close()
  b:=makeTun(c,ip,r)
- b.Query=func(ctx context.Context,q []byte)([]byte,error){return r.exchange(ctx,transport,q)}
+ b.Query=transport.query
  defer b.Close()
  defer socket.stop()
  done:=make(chan error,1)
@@ -99,21 +63,27 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  markProvider(filepath.Join(pf,"VelaRouteAWG"),r)
  // Only the HY2 transport can satisfy this probe. Never fall back to a direct connection.
  health:=filepath.Join(pf,"VelaRouteAWG","hy.health")
+ wake:=make(chan struct{},1)
  probeCtx,stopProbe:=context.WithCancel(context.Background())
  defer stopProbe()
  go func(){
   for {
-   _,err:=r.lookupVia(probeCtx,"example.com",transport)
+   ok:=transport.probe(probeCtx)
    if probeCtx.Err()!=nil{return}
-   result:="failed";if err==nil{result="ok"}
+   result:="failed";if ok{result="ok";markProvider(filepath.Join(pf,"VelaRouteAWG"),transport.providers[transport.active.Load()])}
    _=os.WriteFile(health,[]byte(strconv.Itoa(os.Getpid())+" "+result),0600)
-   select{case <-probeCtx.Done():return;case <-time.After(45*time.Second):}
+   select{case <-probeCtx.Done():return;case <-wake:case <-time.After(45*time.Second):}
   }
  }()
- running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown};s<-running
+ running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown|svc.AcceptPowerEvent};s<-running
  for {
   var req svc.ChangeRequest
   select{case <-done:return true,54;case req=<-requests:}
+  if req.Cmd==svc.PowerEvent&&req.EventType==18{
+   socket.resume();transport.close()
+   _=os.Remove(health)
+   select{case wake<-struct{}{}:default:}
+  }
   if req.Cmd==svc.Interrogate{s<-running}
   if req.Cmd==svc.Stop||req.Cmd==svc.Shutdown{break}
  }

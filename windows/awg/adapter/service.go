@@ -239,7 +239,7 @@ func (service *tunnelService) Execute(args []string, r <-chan svc.ChangeRequest,
 		return
 	}
 
-	changes <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
+	changes <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPowerEvent}
 	log.Println("Startup complete")
 
 	for {
@@ -248,7 +248,12 @@ func (service *tunnelService) Execute(args []string, r <-chan svc.ChangeRequest,
 			switch c.Cmd {
 			case svc.Stop, svc.Shutdown:
 				return
-			case svc.Interrogate:
+			case svc.PowerEvent:
+                if c.EventType==18 {
+                    if e:=dev.BindUpdate();e!=nil{log.Println("Adapter rebind failed after resume")}
+                    dev.SendKeepalivesToPeersWithCurrentKeypair()
+                }
+            case svc.Interrogate:
 				changes <- c.CurrentStatus
 			default:
 				log.Printf("Unexpected service control request #%d\n", c)

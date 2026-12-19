@@ -19,7 +19,8 @@ final class Updates {
     final Main a;
     Updates(Main activity){a=activity;}
 
-    static void download(String url,OutputStream out,long limit)throws Exception{
+    static void download(String url,OutputStream out,long limit)throws Exception{download(url,out,limit,null);}
+    static void download(String url,OutputStream out,long limit,java.util.function.IntConsumer listener)throws Exception{
         for(int hops=0;hops<5;hops++){
             URL dest=new URL(url);
             if(!"https".equals(dest.getProtocol())||dest.getUserInfo()!=null||
@@ -35,10 +36,14 @@ final class Updates {
                 }
                 if(status!=200||c.getContentLengthLong()>limit)throw new IOException();
                 try(InputStream in=c.getInputStream()){
-                    byte[] b=new byte[32768];int n;
+                    byte[] b=new byte[32768];int n,last=-1;long total=c.getContentLengthLong(),received=0;
                     while((n=in.read(b))!=-1){
                         if((limit-=n)<0)throw new IOException();
-                        out.write(b,0,n);
+                        out.write(b,0,n);received+=n;
+                        if(listener!=null&&total>0){
+                            int percent=(int)(received*100/total);
+                            if(last!=percent){listener.accept(percent);last=percent;}
+                        }
                     }
                 }
                 return;
@@ -70,19 +75,37 @@ final class Updates {
         return next;
     }
     boolean alive(){return !a.isFinishing()&&!a.isDestroyed();}
-    interface Task {Runnable work()throws Exception;}
+    interface Result {void show(Updates current);}
+    interface Task {Result work()throws Exception;}
+    private static java.lang.ref.WeakReference<Updates> visible=new java.lang.ref.WeakReference<>(null);
+    private static Result pending;
+    private static String progress;
+    void attach(){
+        visible=new java.lang.ref.WeakReference<>(this);
+        a.ui.progress(progress);
+        if(pending!=null){Result next=pending;pending=null;next.show(this);}
+    }
+    void detach(){if(visible.get()==this)visible.clear();}
+    static void showProgress(String text){
+        progress=text;
+        Updates current=visible.get();
+        if(current!=null&&current.alive())current.a.ui.progress(text);
+    }
     void run(String title,Task task){
         if(!busy.compareAndSet(false,true)){a.toast("Проверка уже выполняется");return;}
-        a.ui.progress(title);
+        showProgress(title);
         new Thread(()->{
-            Runnable result;
+            Result result;
             try{result=task.work();}
-            catch(SecurityException e){result=()->a.toast("Проверка APK не пройдена. Установка отменена");}
-            catch(Exception e){result=()->a.toast("Не удалось получить обновление. Проверьте сеть и повторите");}
-            Runnable callback=result;
+            catch(SecurityException e){result=u->u.a.toast("Проверка APK не пройдена. Установка отменена");}
+            catch(Exception e){result=u->u.a.toast("Не удалось получить обновление. Проверьте сеть и повторите");}
+            Result callback=result;
             a.runOnUiThread(()->{
                 busy.set(false);
-                if(alive()){a.ui.progress(null);callback.run();}
+                showProgress(null);
+                Updates current=visible.get();
+                if(current!=null&&current.alive())callback.show(current);
+                else pending=callback;
             });
         }).start();
     }
@@ -94,23 +117,27 @@ final class Updates {
             int code=meta.getInt("code");
             String version=meta.getString("version"),sum=meta.getString("sha256");
             if(!version.matches("[0-9]+[.][0-9]+[.][0-9]+-android[.][0-9]+")||!sum.matches("[a-f0-9]{64}"))throw new SecurityException();
-            if(code<=installed().versionCode)return ()->a.toast("Установлена актуальная версия");
-            return ()->a.ui.confirm("Доступна версия "+version,"Профили и настройки сохранятся. Перед установкой отключите VPN.","Скачать",()->fetch(code,version,sum));
+            if(code<=installed().versionCode)return u->u.a.toast("Установлена актуальная версия");
+            return u->u.a.ui.confirm("Доступна версия "+version,"Профили и настройки сохранятся. Перед установкой отключите VPN.","Скачать",()->u.fetch(code,version,sum));
         });
     }
     void fetch(int code,String version,String sum){
+        a.refresh();
+        if(a.active){a.toast("Перед загрузкой отключите VPN");return;}
         run("Загружаем и проверяем APK…",()->{
+            File cached=ApkProvider.file(a);
+            if(cached.isFile()&&sum.equals(hash(cached))&&verify(cached).versionCode==code)return u->u.install(true);
             File tmp=File.createTempFile("vela-",".apk",a.getCacheDir());
             try{
                 try(OutputStream out=new FileOutputStream(tmp)){
-                    download(ROOT+"download/v"+version+"/"+APK,out,128L*1024*1024);
+                    download(ROOT+"download/v"+version+"/"+APK,out,128L*1024*1024,p->a.runOnUiThread(()->showProgress("Загружено "+p+" %")));
                 }
                 if(!sum.equals(hash(tmp)))throw new SecurityException();
                 PackageInfo next=verify(tmp);
                 if(next.versionCode!=code||!version.equals(next.versionName))throw new SecurityException();
                 if(!tmp.renameTo(ApkProvider.file(a)))throw new IOException();
             }finally{tmp.delete();}
-            return ()->install(true);
+            return u->u.install(true);
         });
     }
     void install(boolean ask){
@@ -125,10 +152,11 @@ final class Updates {
         }
         run("Проверяем подпись…",()->{
             verify(ApkProvider.file(a));
-            return ()->{
-                try{a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(ApkProvider.URI,ApkProvider.TYPE)
+            return u->{
+                u.a.refresh();if(u.a.active){u.a.toast("Отключите VPN перед установкой");return;}
+                try{u.a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(ApkProvider.URI,ApkProvider.TYPE)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
-                catch(RuntimeException e){a.toast("Не удалось открыть установщик Android");}
+                catch(RuntimeException e){u.a.toast("Не удалось открыть установщик Android");}
             };
         });
     }
