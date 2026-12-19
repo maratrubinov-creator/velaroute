@@ -44,7 +44,7 @@ pub unsafe fn layout(h:HWND){unsafe {
  for (id,left,top,width,ht) in [
   (19,w-452,20,164,38),(21,w-278,20,122,38),(16,w-146,20,122,38),(7,x-155,94,118,36),
   (9,34,168,x-60,height-312),(15,56,222,x-104,40),
-  (6,44,height-116,x-104,40),(12,26,height-46,w-52,38),
+  (22,44,height-116,(x-116)/2,40),(6,56+(x-116)/2,height-116,(x-116)/2,40),(12,26,height-46,w-52,38),
   (11,x+20,119+extra,side-40,29),(13,x+20,151+extra,side-40,40),
   (4,x+20,193+extra,side-40,40),(17,w-144,351+extra,100,40),
   (2,x+29,359+extra,side-167,24),(18,x+20,435+extra,side-40,36),
@@ -147,7 +147,8 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  (19,"BUTTON","Тема",400,20,164,38,btn,0),
  (16,"BUTTON","Обновления",588,20,180,38,btn,0),
  (7,"BUTTON","Пинг всех",245,94,118,36,btn,0),
- (6,"BUTTON","Удалить выбранный",44,484,320,40,btn,0),
+ (22,"BUTTON","Переименовать",44,484,150,40,btn,0),
+ (6,"BUTTON","Удалить",44,484,320,40,btn,0),
  (4,"BUTTON","Подключить",420,193,328,40,btn,0),
  (17,"BUTTON","Вставить",648,351,100,40,btn,0),
  (2,"EDIT","",429,359,201,24,WS_TABSTOP|0xa0,0),
@@ -156,7 +157,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  (1,"BUTTON","Файл",590,484,158,40,btn,0)]{
  let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_CHILD|style|if id==9{0}else{WS_VISIBLE},x,y,width,height,h,id as usize as _,instance,null());
  SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);
- if (id<10&&id!=2)||id==16{EnableWindow(c,0);}
+ if (id<10&&id!=2)||id==16||id==22{EnableWindow(c,0);}
  }
  SendMessageW(GetDlgItem(h,9),LB_SETITEMHEIGHT,0,48);
  SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);
@@ -171,6 +172,15 @@ pub fn dialog()->HWND{DELETE_WINDOW.get()}
 
 unsafe fn finish(h:HWND,remove:bool){unsafe {
  let owner=GetWindow(h,GW_OWNER);
+ let edit=GetDlgItem(h,42);
+ let mut cmd="forget-selected";
+ let mut suffix=String::new();
+ if remove&&!edit.is_null(){
+  let mut buf=[0u16;257];let n=GetWindowTextW(edit,buf.as_mut_ptr(),257);
+  let title=String::from_utf16_lossy(&buf[..n as usize]);
+  if title.trim().is_empty(){SetFocus(edit);return}
+  suffix=format!("\n{}",title.trim());cmd="rename";
+ }
  let selected=TARGET.with(|t|t.take());
  DELETE_WINDOW.set(null_mut());
  EnableWindow(owner,1);
@@ -178,7 +188,7 @@ unsafe fn finish(h:HWND,remove:bool){unsafe {
  SetForegroundWindow(owner);
  SetFocus(GetDlgItem(owner,6));
  if remove{
-  if let Some((id,_))=selected{request(owner,"forget-selected",id.into_bytes())}
+  if let Some((id,_))=selected{request(owner,cmd,(id+&suffix).into_bytes())}
  }
 }}
 
@@ -189,11 +199,12 @@ unsafe extern "system" fn delete_proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsaf
    SetDCBrushColor(dc,bg_color());FillRect(dc,&area(0,136,456,80),GetStockObject(DC_BRUSH));
    SetDCBrushColor(dc,white_color());FillRect(dc,&area(0,0,456,136),GetStockObject(DC_BRUSH));
    rect(dc,area(0,135,456,1),line_color(),line_color(),0);
+   if !GetDlgItem(h,42).is_null(){txt(dc,area(24,16,408,35),"Название профиля",1,ink_color(),0);}else{
    txt(dc,area(24,16,408,35),"Удалить профиль?",1,ink_color(),0);
    TARGET.with(|t|if let Some((_,title))=t.borrow().as_ref(){
     txt(dc,area(24,56,408,28),title,2,blue_color(),0);
    });
-   txt(dc,area(24,90,408,28),"Исходный файл и другие профили сохранятся.",0,muted_color(),0);
+   txt(dc,area(24,90,408,28),"Исходный файл и другие профили сохранятся.",0,muted_color(),0);}
    EndPaint(h,&ps);
   },
   WM_DRAWITEM=>{draw(&*(l as *const Item));return 1},
@@ -210,13 +221,13 @@ pub unsafe fn dialog_key(h:HWND,msg:&MSG)->bool{unsafe {
  if msg.message==WM_KEYDOWN{
   match msg.wParam{
    27=>{finish(h,false);return true},
-   13=>{finish(h,GetFocus()==GetDlgItem(h,41));return true},
+   13=>{finish(h,GetFocus()==GetDlgItem(h,41)||GetFocus()==GetDlgItem(h,42));return true},
    _=>{}
   }
  }
  IsDialogMessageW(h,msg)!=0
 }}
-pub unsafe fn confirm_delete(owner:HWND){unsafe {
+pub unsafe fn profile_dialog(owner:HWND,rename:bool){unsafe {
  if !dialog().is_null()||STATE.get()!=1{return}
  let Some(row)=ROWS.with(|rs|rs.borrow().first().map(|r|(r.id.clone(),r.title.clone()))) else{return};
  let instance=GetModuleHandleW(null());
@@ -231,17 +242,23 @@ pub unsafe fn confirm_delete(owner:HWND){unsafe {
  let mut r=area(0,0,456,216);AdjustWindowRectEx(&mut r,style,0,WS_EX_DLGMODALFRAME);
  let (width,height)=(r.right-r.left,r.bottom-r.top);
  let mut parent:RECT=zeroed();GetWindowRect(owner,&mut parent);
- let h=CreateWindowExW(WS_EX_DLGMODALFRAME,class.as_ptr(),wide("VelaRoute · Удаление профиля").as_ptr(),style,
+ let h=CreateWindowExW(WS_EX_DLGMODALFRAME,class.as_ptr(),wide(if rename{"VelaRoute · Название профиля"}else{"VelaRoute · Удаление профиля"}).as_ptr(),style,
   (parent.left+parent.right-width)/2,(parent.top+parent.bottom-height)/2,width,height,owner,null_mut(),instance,null());
  if h.is_null(){label(owner,12,"Не удалось открыть подтверждение удаления.");return}
  theme::title(h);
- for (id,x,title) in [(40,24,"Отмена"),(41,234,"Удалить")]{
+ for (id,x,title) in [(40,24,"Отмена"),(41,234,if rename{"Сохранить"}else{"Удалить"})]{
   let b=CreateWindowExW(0,wide("BUTTON").as_ptr(),wide(title).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|11,x,156,198,40,h,id as usize as _,instance,null());
   if b.is_null(){DestroyWindow(h);return}
   SendMessageW(b,WM_SETFONT,FONTS.get()[0] as usize,1);
  }
+ if rename{
+  let edit=CreateWindowExW(WS_EX_CLIENTEDGE,wide("EDIT").as_ptr(),wide(&row.1).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|0x80,24,66,408,36,h,42usize as _,instance,null());
+  if edit.is_null(){DestroyWindow(h);return}
+  SendMessageW(edit,WM_SETFONT,FONTS.get()[0] as usize,1);
+  SendMessageW(edit,0xC5,64,0);
+ }
  TARGET.with(|t|t.replace(Some(row)));DELETE_WINDOW.set(h);
- EnableWindow(owner,0);ShowWindow(h,SW_SHOW);SetFocus(GetDlgItem(h,40));
+ EnableWindow(owner,0);ShowWindow(h,SW_SHOW);SetFocus(GetDlgItem(h,if rename{42}else{40}));
 }}
 
 // Settings is an owned window, so the main timer cannot race a change.

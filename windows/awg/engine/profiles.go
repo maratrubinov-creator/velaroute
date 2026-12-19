@@ -8,6 +8,8 @@ import (
  "io"
  "net"
  "net/netip"
+ "net/url"
+ "unicode"
  "os"
  "path/filepath"
  "strings"
@@ -147,4 +149,26 @@ func currentHy()bool{
  b,e:=os.ReadFile(profile);if e!=nil{return false}
  raw,e:=dpapi.Decrypt(b,name);if e!=nil{return false};defer clear(raw)
  return strings.HasPrefix(string(raw),hyMarker)
+}
+
+func renameSelected()int{
+ b,e:=io.ReadAll(io.LimitReader(os.Stdin,307))
+ id,title,ok:=strings.Cut(string(b),"\n")
+ title=strings.TrimSpace(title)
+ if e!=nil||!ok||len(id)!=64||len(title)==0||len(title)>240||strings.Contains(title,"://")||strings.IndexFunc(title,func(r rune)bool{return unicode.IsControl(r)||unicode.In(r,unicode.Cf)})>=0{return 25}
+ data,e:=os.ReadFile(profile);if e!=nil||identity(data)!=id{return 24}
+ raw,e:=dpapi.Decrypt(data,name);if e!=nil{return 18};defer clear(raw)
+ text:=string(raw)
+ if strings.HasPrefix(text,hyMarker){
+  base,_,_:=strings.Cut(text,"#")
+  text=base+"#"+url.PathEscape(title)
+  if _,e:=parseHy(strings.TrimPrefix(text,hyMarker));e!=nil{return 25}
+ }else{
+  if strings.HasPrefix(text,"# VelaRoute: "){_,text,_=strings.Cut(text,"\n")}
+  text="# VelaRoute: "+title+"\n"+text
+ }
+ // Current profile is still intact if removing the redundant archive fails.
+ if e:=os.Remove(archive(id));e!=nil&&!os.IsNotExist(e){return 18}
+ if save(text)!=nil{return 18}
+ return 1
 }

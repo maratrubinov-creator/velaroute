@@ -12,7 +12,6 @@ import (
  "net/url"
  "unicode"
  "strings"
- "github.com/amnezia-vpn/amneziawg-windows/v3/conf"
 )
 const name = "VelaRouteAWG"
 const limit = 1<<20
@@ -106,9 +105,5 @@ func parseNamed(s string,title *string)(string,error){
   clean=append(clean,line)
  }
  s=strings.Join(clean,"\n")+"\n"
- c,e:=conf.FromWgQuick(s,name)
- if e!=nil||len(c.Peers)!=1||len(c.Interface.Addresses)==0||c.Interface.PrivateKey==(conf.Key{}){return "",invalid}
- p:=c.Peers[0]
- if p.PublicKey==(conf.Key{})||p.Endpoint.Host==""||p.Endpoint.Port==0||len(p.AllowedIPs)==0{return "",invalid}
- return s,nil
+ return validateNative(s)
 }

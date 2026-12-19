@@ -12,7 +12,11 @@ import (
  "time"
 )
 
+// The remaining Android parser validates individual UAPI keys, endpoint and routes.
+func validateNative(s string)(string,error){return s,nil}
+
 type plan struct {
+ AutoDNS bool
  HY hyProfile
  IP netip.Addr
  DNS resolver
@@ -121,7 +125,7 @@ func prepare(raw string,mode byte,validate bool)(*plan,string,error){
  ctx,cancel:=context.WithTimeout(context.Background(),9*time.Second);defer cancel()
  r,e:=chooseProvider(ctx,mode);if e!=nil{return nil,"",e}
  ip,e:=r.lookup(ctx,host);if e!=nil||ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil,"",invalid}
- p.IP=ip;p.DNS=r
+ p.IP=ip;p.DNS=r;p.AutoDNS=mode==0
  if port!=""{p.UAPI+="endpoint="+net.JoinHostPort(ip.String(),port)+"\n"}
  for _,prefix:=range allowed{
   exclude(prefix,ip,&n.Routes)

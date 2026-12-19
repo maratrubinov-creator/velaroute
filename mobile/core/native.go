@@ -55,14 +55,14 @@ func start(fd int,p *plan)error{
  },nil,true)
  if e!=nil{return e}
  r:=p.DNS
- transport:=r.transport(func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
+ transport:=newTunnelDNS(r,p.AutoDNS,func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
  b:=&tun.Server{FD:fd,HyClient:c,MTU:1400,Timeout:5*time.Minute,Ready:make(chan struct{}),
  DNSAddress:[]netip.Addr{netip.MustParseAddr(r.V4),netip.MustParseAddr(r.V6)},
  Inet4Address:[]netip.Prefix{netip.MustParsePrefix("172.29.231.1/30")},
  Inet6Address:[]netip.Prefix{netip.MustParsePrefix("fd8a:67b3:1::1/126")}}
- b.Query=func(ctx context.Context,q []byte)([]byte,error){return r.exchange(ctx,transport,q)}
- cancel:=monitor(func(ctx context.Context)bool{_,err:=r.lookupVia(ctx,"example.com",transport);return err==nil})
- shutdown=func(){cancel();sock.stop();b.Close();transport.CloseIdleConnections();c.Close()}
+ b.Query=transport.query
+ cancel:=monitor(transport.probe)
+ shutdown=func(){cancel();sock.stop();b.Close();transport.close();c.Close()}
  done:=make(chan error,1);go func(){done<-b.Serve()}()
  select{case <-b.Ready:return nil;case e:=<-done:return e;case <-time.After(8*time.Second):return invalid}
 }

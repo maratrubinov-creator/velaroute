@@ -87,9 +87,9 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
  if BUSY.replace(true){return}
  POLL.set(cmd=="status");
  if cmd!="status"{
-  for id in [1,3,4,6,9,16]{EnableWindow(GetDlgItem(h,id),0);}
+  for id in [1,3,4,6,9,16,22]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -115,7 +115,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
  BUSY.set(false);
  POLL.set(false);
  let pending=QUEUED.replace(0);
- if poll&&matches!(pending,101|103|106|107|109|120){
+ if poll&&matches!(pending,101|103|106|107|109|120|122){
   let id=pending-100;
   let cmd=if id==9{65536+9}else{id};
   if id==20{PostMessageW(h,WM_CLOSE,0,0);}
@@ -126,7 +126,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   label(h,12,match code{
    90=>"В последнем выпуске нет более новой сборки движка.",
    91=>"Движок обновлён. Новая версия будет использована при подключении.",
-   92=>"Проверьте соединение и доступ GitHub CLI к приватному репозиторию.",
+   92=>"Для обновления движка проверьте сеть и вход в GitHub CLI.",
    93=>"Контрольная сумма движка не совпадает. В настройках можно вернуть встроенную версию.",
    94=>"В выпуске нет совместимого пакета движка. Проверьте обновления приложения.",
    95=>"DNS сохранён. Новая настройка применяется при подключении.",
@@ -139,7 +139,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   match code{
    60=>{MessageBoxW(h,wide("Более новой версии AWG нет.").as_ptr(),wide("VelaRoute AWG").as_ptr(),MB_OK|MB_ICONINFORMATION);}
    61=>if confirm(h,"Доступна новая версия. Загрузить установщик, проверить SHA-256 и закрыть VelaRoute для обновления?"){request(h,"apply-update",vec![]);return},
-   62=>if confirm(h,"Не удалось получить установщик. Для закрытого репозитория нужен авторизованный GitHub CLI. Открыть страницу выпусков в браузере?"){
+   62=>if confirm(h,"Не удалось проверить закрытый репозиторий. Проверьте сеть и вход в GitHub CLI. Открыть последний выпуск в браузере?"){
     let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute/releases/latest").as_ptr(),null(),null(),SW_SHOW);
     if ret as usize<=32{label(h,12,"Не удалось открыть браузер.")}
    },
@@ -162,7 +162,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   12=>"Нужны права администратора.",13=>"Клиент занят. Повторите действие.",
   14=>"Проверьте доступ к службам Windows.",15=>"Конфликт имени службы VelaRouteAWG.",
   16=>"Остановка не подтверждена. Проверьте службы Windows.",17=>"Сначала отключите туннель.",
-  18=>"Ошибка доступа к защищённому хранилищу.",20=>"Некорректный профиль. Проверьте файл или ключ.",
+  18=>"Проверьте права хранилища VelaRouteAWG (SYSTEM и администраторы).",20=>"Некорректный профиль. Проверьте файл или ключ.",
   21=>"Нужен экспорт AmneziaWG для одного сервера без скриптов.",
   22=>"Ошибка запуска. Проверьте профиль и драйвер Wintun.",23=>"Служба не ответила за 40 секунд.",
   24=>"Профиль изменился. Проверьте выбор.",25=>"Проверьте имя файла.",
@@ -199,7 +199,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
  }
  label(h,4,if (2..=7).contains(&code){"Отключить"}else{"Подключить"});
  InvalidateRect(GetDlgItem(h,4),null(),1);
- for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=7).contains(&code)),(6,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
+ for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=7).contains(&code)),(6,code==1),(22,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
  label(h,13,if code==5{"TUN активен. Ожидается ответ DNS через сервер."}else if code==6{"Получен ответ DNS через туннель."}else if code==7{"TUN активен. Проверьте сервер, пароль и DNS."}else if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
 }}
 // Preserve pasted line breaks in the single-line masked field.
@@ -264,7 +264,7 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
    return 0
   }
   if BUSY.get(){
-   if matches!(id,1|3|6|7)&&POLL.get(){QUEUED.set(100+id as i32)}
+   if matches!(id,1|3|6|7|22)&&POLL.get(){QUEUED.set(100+id as i32)}
    if id==16&&POLL.get(){QUEUED.set(16)}
    if id==4&&POLL.get(){QUEUED.set(if STATE.get()==1{1}else{2})}
    return 0
@@ -286,7 +286,8 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
     request(h,if id==1{"add"}else{"link"},payload)
    }
    4=>match STATE.get(){1=>request(h,"start",vec![]),2..=7=>request(h,"stop",vec![]),_=>{}},
-   6=>fluent::confirm_delete(h),
+   6=>fluent::profile_dialog(h,false),
+   22=>fluent::profile_dialog(h,true),
    _=>{}
   }
  }

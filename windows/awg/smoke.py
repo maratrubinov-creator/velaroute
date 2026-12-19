@@ -118,6 +118,11 @@ secret=os.urandom(18).hex()
 run('link',71,b'\nhy2://local@127.0.0.1?insecure=1')
 run('link',1,('\nhy2://'+secret+'@127.0.0.1:443?sni=example.org#Local').encode())
 assert rows('list')[0][1:] == ['Local','','true'] and secret.encode() not in path.read_bytes()
+old_id=rows('list')[0][0]
+run('rename',1,(old_id+'\nLab #2').encode())
+assert rows('list')[0][1]=='Lab #2'
+run('rename',24,(old_id+'\nStale').encode())
+print('Profile rename and stale selection OK')
 try:
     run('start',5)
     for _ in range(24):
