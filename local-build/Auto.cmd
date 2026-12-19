@@ -1,6 +1,19 @@
 @echo off
-setlocal
-cd /d "%~dp0"
+setlocal DisableDelayedExpansion
+set "base=%~dp0"
+if not exist "%base%Auto.ps1" goto locate
+if exist "%base%tools\pwsh\pwsh.exe" goto ready
+:locate
+rem Resolve the original Russian project name independently of the CMD code page.
+set "base=%USERPROFILE%\Documents\ChatGPT"
+set "project="
+for /f "delims=" %%D in ('powershell.exe -NoProfile -Command "$n=-join [char[]](1056,1072,1079,1088,1072,1073,1086,1090,1082,1072,50); if(Test-Path -LiteralPath (Join-Path $env:base $n)){Write-Output $n}"') do set "project=%%D"
+if not defined project goto missing
+set "base=%base%\%project%\VelaLocal\"
+if not exist "%base%Auto.ps1" goto missing
+if not exist "%base%tools\pwsh\pwsh.exe" goto missing
+:ready
+cd /d "%base%" || goto missing
 set "mode=%~1"
 if defined mode goto execute
 echo 1. Install and start automatic release
@@ -17,3 +30,8 @@ if errorlevel 5 (set "mode=Remove") else if errorlevel 4 (set "mode=Retry") else
 set "result=%errorlevel%"
 if "%~1"=="" pause
 exit /b %result%
+:missing
+echo Cannot locate VelaLocal. Open Auto.cmd inside the installed VelaLocal folder.
+echo Required files: Auto.ps1 and tools\pwsh\pwsh.exe
+if "%~1"=="" pause
+exit /b 2
