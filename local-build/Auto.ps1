@@ -39,7 +39,7 @@ function Invoke-Pair($sha,$resume){
 }
 function Invoke-AutoCheck([switch]$Retry){
  $sha=Get-Approved
- if(!$sha){return}
+ if(!$sha){if($Retry){throw 'Approved branch does not match main'};return}
  $marker="$dir\$sha.state"
  $resume=$null
  if(Test-Path $marker){
@@ -58,7 +58,12 @@ function Invoke-AutoCheck([switch]$Retry){
  'running' | Set-Content $marker
  Write-AutoLog "Starting $sha"
  try{
-  Invoke-Pair $sha $resume *> "$dir\$sha.log"
+  if($Retry){
+   Write-Host "Foreground retry $sha. Keep this window open."
+   Invoke-Pair $sha $resume *>&1 | Tee-Object -FilePath "$dir\$sha.log" -Append
+  }else{
+   Invoke-Pair $sha $resume *> "$dir\$sha.log"
+  }
   'done' | Set-Content $marker
   Write-AutoLog "Completed $sha"
  }catch{
@@ -73,7 +78,24 @@ New-Item $dir -ItemType Directory -Force | Out-Null
 switch($Mode){
  'Check'{Test-AutoAccess; Test-Writers; Get-Approved; return}
  'Status'{
-  Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue | Select-Object TaskName,State
+  $task=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+  if($task){
+   $info=Get-ScheduledTaskInfo -TaskName $name
+   Write-Host ("Worker {0}, last start {1}, result 0x{2:X8}" -f $task.State,$info.LastRunTime,$info.LastTaskResult)
+  }
+  $last=Get-ChildItem -LiteralPath $dir -Filter '*.state' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if($last){
+   $phase=(Get-Content $last.FullName -Raw).Trim()
+   if($phase -eq 'running'){
+    try{
+     $probe=[IO.File]::Open("$dir\run.lock",'Open','Read','None')
+     $probe.Dispose()
+     $phase='interrupted - use Retry'
+    }catch [IO.IOException]{}
+   }
+   Write-Host "Build $($last.BaseName) $phase"
+   if(Test-Path "$dir\$($last.BaseName).log"){Get-Content "$dir\$($last.BaseName).log" -Tail 6}
+  }
   if(Test-Path "$dir\release.log"){Get-Content "$dir\release.log" -Tail 12}
   Write-Host "Logs: $dir"
   return
@@ -122,3 +144,10 @@ do{
   Start-Sleep -Seconds 5
  }
 }while($true)
+if($Mode -eq 'Retry' -and !(Test-Path "$dir\stop")){
+ $task=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+ if($task -and $task.State -eq 'Ready' -and $task.Actions.Execute -eq $pwsh){
+  Start-ScheduledTask -TaskName $name
+  Write-Host 'Background worker restart requested.'
+ }
+}
