@@ -18,13 +18,26 @@ func main(){}
 // The service serializes prepare/connect/disconnect. Readers only see the current generation.
 var shutdown func()
 var health atomic.Pointer[atomic.Int32]
-func monitor(check func(context.Context)bool)func(){
+type attempt struct{ctx context.Context;cancel context.CancelFunc}
+var preparing atomic.Pointer[attempt]
+
+//export BeginAttempt
+func BeginAttempt(){
+ ctx,cancel:=context.WithCancel(context.Background())
+ if old:=preparing.Swap(&attempt{ctx,cancel});old!=nil{old.cancel()}
+}
+
+//export CancelAttempt
+func CancelAttempt(){if a:=preparing.Load();a!=nil{a.cancel()}}
+
+func monitor(check func(context.Context)bool,fast bool)func(){
  ctx,cancel:=context.WithCancel(context.Background())
  value:=new(atomic.Int32);health.Store(value)
  go func(){
-  for {
-   if check(ctx){value.Store(1)}else{value.Store(2)}
-   select{case <-ctx.Done():return;case <-time.After(30*time.Second):}
+  for i:=0;ctx.Err()==nil;i++ {
+   delay:=30*time.Second
+   if check(ctx){value.Store(1);i=20}else if fast&&i<12{delay=250*time.Millisecond}else{value.Store(2);delay=10*time.Second}
+   select{case <-ctx.Done():return;case <-time.After(delay):}
   }
  }()
  return cancel
@@ -45,7 +58,7 @@ func start(fd int,p *plan)error{
     }
    }
    return false
-  })
+  },true)
   shutdown=func(){cancel();d.Close()}
   return nil
  }
@@ -61,17 +74,21 @@ func start(fd int,p *plan)error{
  Inet4Address:[]netip.Prefix{netip.MustParsePrefix("172.29.231.1/30")},
  Inet6Address:[]netip.Prefix{netip.MustParsePrefix("fd8a:67b3:1::1/126")}}
  b.Query=transport.query
- cancel:=monitor(transport.probe)
+ cancel:=monitor(transport.probe,false)
  shutdown=func(){cancel();sock.stop();b.Close();transport.close();c.Close()}
  done:=make(chan error,1);go func(){done<-b.Serve()}()
- select{case <-b.Ready:return nil;case e:=<-done:return e;case <-time.After(8*time.Second):return invalid}
+ var abort <-chan struct{}
+ if a:=preparing.Load();a!=nil{abort=a.ctx.Done()}
+ select{case <-abort:return context.Canceled;case <-b.Ready:return nil;case e:=<-done:return e;case <-time.After(8*time.Second):return invalid}
 }
 
 var current *plan
 
 //export Prepare
 func Prepare(data *C.char,size,mode C.int)*C.char{
- p,value,e:=prepare(C.GoStringN(data,size),byte(mode),mode<0)
+ ctx:=context.Background()
+ if a:=preparing.Load();mode>=0&&a!=nil{ctx=a.ctx}
+ p,value,e:=prepareWith(ctx,C.GoStringN(data,size),byte(mode),mode<0)
  if e!=nil{return nil}
  if mode<=-2&&mode>=-5{
   ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
@@ -96,6 +113,7 @@ func Connect(fd C.int)C.int{
 
 //export Disconnect
 func Disconnect(){
+ if a:=preparing.Swap(nil);a!=nil{a.cancel()}
  if shutdown!=nil{shutdown();shutdown=nil}
  health.Store(nil);current=nil
 }

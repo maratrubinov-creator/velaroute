@@ -14,6 +14,17 @@ public final class Main extends ComponentActivity {
     final VelaUi ui=new VelaUi(this);
     SharedPreferences prefs;
     long locked;
+    boolean ending;
+    long pressed,startedAt;
+    String timings(){return prefs.getString("timings","Пока нет измерений");}
+    void timing(String stage,long millis){
+        String prev=timings();
+        String row=stage+" · "+millis+" мс";
+        String[] lines=prev.split("\n");
+        for(int i=0;i<Math.min(lines.length,7);i++)if(!lines[i].equals("Пока нет измерений"))row+="\n"+lines[i];
+        prefs.edit().putString("timings",row).apply();
+        ui.diagnostics(row);
+    }
     int health;
     String stats="";
     private final java.util.concurrent.ExecutorService probes=java.util.concurrent.Executors.newFixedThreadPool(4);
@@ -52,14 +63,28 @@ public final class Main extends ComponentActivity {
     String last="";
     final Handler timer=new Handler(Looper.getMainLooper());
     final Runnable tick=new Runnable(){
-        public void run(){refresh();timer.postDelayed(this,900);}
+        public void run(){refresh();timer.postDelayed(this,ending||locked>0?100:1500);}
     };
     final BroadcastReceiver events=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){
+            if(i.getBooleanExtra("closed",false)){
+                if(ending&&pressed!=0)timing("Отключение",SystemClock.elapsedRealtime()-pressed);
+                pressed=0;startedAt=0;locked=0;ending=false;active=false;stats="";health=0;
+                if(!last.startsWith("Не удалось")&&!last.startsWith("Движок"))last="";
+                ui.report(false,last,false,0,"");return;
+            }
+            if(ending)return;
+            locked=0;
             health=i.getIntExtra("health",0);
             stats=i.getStringExtra("stats");if(stats==null)stats="";
             last=i.getStringExtra("message");
             if(last==null)last="";
+            if(last.contains("VPN активен")&&pressed!=0){
+                timing("Запуск TUN",SystemClock.elapsedRealtime()-pressed);pressed=0;
+            }
+            if(health==1&&startedAt!=0){
+                timing("Подтверждение связи",SystemClock.elapsedRealtime()-startedAt);startedAt=0;
+            }
             refresh();
         }
     };
@@ -72,7 +97,8 @@ public final class Main extends ComponentActivity {
     void toggle(){
         if(SystemClock.elapsedRealtime()<locked)return;
         if(active){
-            locked=SystemClock.elapsedRealtime()+900;
+            ending=true;pressed=SystemClock.elapsedRealtime();locked=pressed+26000;
+            timer.removeCallbacks(tick);timer.postDelayed(tick,100);
             last="Отключение…";refresh();
             startService(new Intent(this,Tunnel.class).setAction("stop"));return;
         }
@@ -115,9 +141,10 @@ public final class Main extends ComponentActivity {
     int selected(){return prefs.getInt("selected",0);}
     void connect(){
         String blob=prefs.getString("data"+selected(),null);if(blob==null)return;
+        pressed=startedAt=SystemClock.elapsedRealtime();
         last="Подключение…";
-        startForegroundService(new Intent(this,Tunnel.class).setAction("start").putExtra("blob",blob).putExtra("dns",prefs.getInt("dns",0)));
-        locked=SystemClock.elapsedRealtime()+900;refresh();
+        startForegroundService(new Intent(this,Tunnel.class).setAction("start").putExtra("blob",blob).putExtra("guard",prefs.getBoolean("guard",false)).putExtra("dns",prefs.getInt("dns",0)));
+        locked=pressed+3000;refresh();timer.removeCallbacks(tick);timer.postDelayed(tick,100);
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -138,7 +165,12 @@ public final class Main extends ComponentActivity {
         active=false;
         for(ActivityManager.RunningServiceInfo item:getSystemService(ActivityManager.class).getRunningServices(50))
             if(item.service.getClassName().equals(Tunnel.class.getName())&&item.started)active=true;
-        boolean busy=SystemClock.elapsedRealtime()<locked;
+        if(ending&&!active&&pressed!=0){
+            timing("Отключение",SystemClock.elapsedRealtime()-pressed);
+            pressed=0;startedAt=0;
+        }
+        if((ending&&!active)||SystemClock.elapsedRealtime()>=locked){locked=0;ending=false;}
+        boolean busy=locked!=0;
         if(!active&&!busy&&!last.startsWith("Не удалось")&&!last.startsWith("Движок"))last="";
         if(!active){stats="";health=0;}
         ui.report(active,last,busy,health,stats);

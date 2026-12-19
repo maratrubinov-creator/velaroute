@@ -50,6 +50,9 @@ class VelaUi(private val a:Main) {
     private val latency=mutableStateMapOf<Int,String>()
     private var rename by mutableStateOf<Profile?>(null)
     private var quality by mutableIntStateOf(0)
+    private var log by mutableStateOf("")
+    private var guard by mutableStateOf(false)
+    fun diagnostics(value:String){log=value}
     private var stats by mutableStateOf("")
     fun pingResult(id:Int,value:String){if(profiles.any{it.id==id})latency[id]=value else latency.remove(id)}
     private var detail by mutableStateOf("")
@@ -73,6 +76,7 @@ class VelaUi(private val a:Main) {
     fun editor(value:String){draft=value}
     fun reload(){
         val p=a.prefs
+        log=a.timings();guard=p.getBoolean("guard",false)
         theme=p.getInt("theme",0).coerceIn(themes.indices)
         dns=p.getInt("dns",0).coerceIn(providers.indices)
         selected=a.selected()
@@ -138,7 +142,7 @@ class VelaUi(private val a:Main) {
     @Composable private fun Connection(){
         val chosen=profiles.find{it.id==selected}
         val failed=detail.startsWith("Нет сети")||detail.startsWith("Не удалось")||detail.startsWith("Движок")
-        val starting=detail.startsWith("Смена сети")||detail=="Подключение…"||detail=="Отключение…"
+        val starting=detail.startsWith("Переподключение")||detail=="Подключение…"||detail=="Отключение…"
         val tunnel=active&&detail.contains("VPN активен")
         val ready=tunnel&&quality==1
         val unconfirmed=tunnel&&quality==2
@@ -239,11 +243,23 @@ class VelaUi(private val a:Main) {
             Column(Modifier.widthIn(max=640.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text("Подключение",Modifier.padding(8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.AutoMirrored.Rounded.List,"DNS",providers[dns]){choice="dns"}
-                Text("Выбор DNS применяется при следующем подключении. Трафик к IP сервера идёт напрямую.",
+                Setting(Icons.Rounded.Lock,"Kill Switch",if(guard)"Включён для полного туннеля" else "Выключен"){
+                    if(active||locked)a.toast("Сначала отключите VPN") else {
+                        guard=!guard
+                        a.prefs.edit().putBoolean("guard",guard).apply()
+                    }
+                }
+                Text(if(guard)"Во время работы службы трафик других приложений блокируется при сбое VPN. Прямой доступ к IP сервера отключён. При остановке службы защита снимается." else "Выбор DNS применяется при следующем подключении. Трафик к IP сервера идёт напрямую.",
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.10.0 (9)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.11.0 (10)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Время подключения и отключения",log){
+                    a.prefs.edit().remove("timings").apply()
+                    log=a.timings()
+                    a.toast("Журнал времени очищен")
+                }
+                Text("Нажмите на журнал, чтобы очистить. Время указано от нажатия кнопки.",Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall)
                 Text("AmneziaWG 3.1  ·  Hysteria 2.14.1",Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
         }

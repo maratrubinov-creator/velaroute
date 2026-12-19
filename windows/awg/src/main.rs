@@ -95,7 +95,7 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
  if cmd!="status"{
   for id in [1,3,4,6,9,16,22]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -130,13 +130,16 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   else if code<2||id==7{PostMessageW(h,WM_COMMAND,cmd as usize,GetDlgItem(h,id) as isize);}
  }
  if poll&&pending==121{PostMessageW(h,WM_COMMAND,21,0);}
- if !poll&&(90..=96).contains(&code){
+ if !poll&&(90..=99).contains(&code){
   label(h,12,match code{
    90=>"В последнем выпуске нет более новой сборки движка.",
    91=>"Движок обновлён. Новая версия будет использована при подключении.",
    92=>"Для обновления движка проверьте сеть и вход в GitHub CLI.",
    93=>"Контрольная сумма движка не совпадает. В настройках можно вернуть встроенную версию.",
    94=>"В выпуске нет совместимого пакета движка. Проверьте обновления приложения.",
+   99=>"Настройка Kill Switch сохранена.",
+   97=>"Kill Switch требует полного туннеля. Проверьте AllowedIPs.",
+   98=>"Не удалось включить Kill Switch. Туннель остановлен.",
    95=>"DNS сохранён. Новая настройка применяется при подключении.",
    _=>"Восстановлена встроенная версия движка."
   });
@@ -147,8 +150,8 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   match code{
    60=>{MessageBoxW(h,wide("Более новой версии AWG нет.").as_ptr(),wide("VelaRoute AWG").as_ptr(),MB_OK|MB_ICONINFORMATION);}
    61=>if confirm(h,"Доступна новая версия. Загрузить установщик, проверить SHA-256 и закрыть VelaRoute для обновления?"){request(h,"apply-update",vec![]);return},
-   62=>if confirm(h,"Не удалось проверить закрытый репозиторий. Проверьте сеть и вход в GitHub CLI. Открыть последний выпуск в браузере?"){
-    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute/releases/latest").as_ptr(),null(),null(),SW_SHOW);
+   62=>if confirm(h,"Не удалось проверить обновления. Проверьте сеть. Открыть последний выпуск в браузере?"){
+    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute-windows/releases/latest").as_ptr(),null(),null(),SW_SHOW);
     if ret as usize<=32{label(h,12,"Не удалось открыть браузер.")}
    },
    63=>label(h,12,"Контрольная сумма неверна. Установка отменена."),

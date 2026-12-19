@@ -1,5 +1,5 @@
 package main
-import("testing";"net/netip";"strings";"encoding/base64")
+import("testing";"context";"net/netip";"strings";"encoding/base64")
 func TestExclusion(t *testing.T){
  for _,s:=range []string{"192.0.2.9","2001:db8::9"}{
   a:=netip.MustParseAddr(s)
@@ -30,4 +30,24 @@ func TestMobile(t *testing.T){
  for _,bad:=range []string{raw+"\nPostUp=unsafe",raw+"\n[Peer]","hy2://test@example.org?insecure=1"}{
   if _,_,e:=prepare(bad,1,true);e==nil{t.Fatal("unsafe config")}
  }
+}
+
+func TestMobileFastPath(t *testing.T){
+ ctx:=context.Background()
+ ip:=netip.MustParseAddr("192.0.2.9")
+ for _,m:=range []byte{0,1,2,3}{
+  _,got,e:=resolveMobile(ctx,ip.String(),m,true,nil)
+  if e!=nil||got!=ip{t.Fatal("literal must not need DNS")}
+ }
+ canceled,cancel:=context.WithCancel(ctx);cancel()
+ if _,_,e:=resolveMobile(canceled,"example.org",0,true,nil);e!=context.Canceled{t.Fatal("cancel")}
+ calls:=0
+ _,_,err:=resolveMobile(ctx,"example.org",2,true,func(_ context.Context,r resolver,h string)(netip.Addr,error){
+  calls++;if r!=resolvers[1]||h!="example.org"{t.Fatal("manual provider")};return netip.Addr{},dnsError
+ })
+ if err==nil||calls!=1{t.Fatal("unexpected fallback")}
+ r,got,e:=resolveMobile(ctx,"vpn.example",0,false,func(_ context.Context,r resolver,h string)(netip.Addr,error){
+  if r!=resolvers[1]||h!="vpn.example"{return netip.Addr{},dnsError};return ip,nil
+ })
+ if e!=nil||got!=ip||r!=resolvers[1]{t.Fatal("auto fallback")}
 }

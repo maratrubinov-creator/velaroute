@@ -9,7 +9,24 @@ import java.util.Arrays;
 
 public final class Tunnel extends VpnService {
     static final String EVENT="app.velaroute.mobile.STATE";
-    private boolean started,watching,replacing,changed;
+    private boolean started,watching,replacing,changed,guard;
+    private ParcelFileDescriptor hold;
+    private long failedSince,attemptAt;
+    private volatile boolean unsupportedGuard;
+    private int retry;
+    private void retain(ParcelFileDescriptor next){
+        if(hold!=null)try{hold.close();}catch(java.io.IOException ignored){}
+        hold=next;
+    }
+    private void blockTraffic() throws java.io.IOException,android.content.pm.PackageManager.NameNotFoundException{
+        Builder block=new Builder().setSession("VelaRoute · Kill Switch").setBlocking(false)
+            .addAddress("192.0.2.1",32).addAddress("2001:db8::1",128)
+            .addRoute("0.0.0.0",0).addRoute("::",0);
+        block.addDisallowedApplication(getPackageName());
+        ParcelFileDescriptor fd=block.establish();
+        if(fd==null)throw new java.io.IOException();
+        retain(fd);
+    }
     private Network physical;
     private Intent profile;
     private long since,rx,tx;
@@ -32,7 +49,7 @@ public final class Tunnel extends VpnService {
     private void display(String text){
         NotificationManager nm=getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("vpn","VPN",NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open=PendingIntent.getActivity(this,1,new Intent().setClassName(this,"app.velaroute.mobile.Main"),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,Tunnel.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
         startForeground(9,new Notification.Builder(this,"vpn").setSmallIcon(android.R.drawable.ic_lock_lock)
           .setContentTitle("VelaRoute").setContentText(text).setOngoing(true).setContentIntent(open)
@@ -40,26 +57,37 @@ public final class Tunnel extends VpnService {
         report(text);
     }
     private static final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
-    private volatile boolean stopping;
+    private volatile boolean stopping,nativeReady;
     private boolean destroyed;
     private String protocol;
     private final Runnable observe=new Runnable(){
         public void run(){
-            if(stopping||protocol==null)return;
+            if(stopping||protocol==null||replacing)return;
             if(watching&&changed&&physical==null){main.postDelayed(this,3000);return;}
             int h=Bridge.health();quality=h;
+            long now=SystemClock.elapsedRealtime();
+            if(h==1){failedSince=0;retry=0;}
+            if(h==2){
+                if(failedSince==0)failedSince=now;
+                long wait=protocol.equals("Hysteria 2")?20000:60000;
+                if(now-failedSince>=wait&&now-attemptAt>=Math.min(180000L,wait<<retry)&&physical!=null){
+                    retry=Math.min(3,retry+1);failedSince=0;
+                    reconnectNow();return;
+                }
+            }
             String detail=h==1?(protocol.equals("Hysteria 2")?"DNS через туннель подтверждён":"Обмен ключами подтверждён"):
                 h==2?"Связь не подтверждена":"Проверка связи…";
             String next=protocol+" · VPN активен · "+detail;
             if(!next.equals(state))display(next);else report(next);
-            main.postDelayed(this,3000);
+            main.postDelayed(this,h==0&&now-attemptAt<5000?200:1500);
         }
     };
-    private final Runnable reconnect=()->{
-        if(stopping||physical==null||protocol==null||replacing)return;
+    private final Runnable reconnect=this::reconnectNow;
+    private void reconnectNow(){
+        if(stopping||unsupportedGuard||physical==null||(!guard&&protocol==null)||replacing)return;
         changed=false;replacing=true;quality=0;
         main.removeCallbacks(observe);
-        display("Смена сети · Переподключение…");
+        display("Переподключение…");
         launch(profile,true);
     };
     private final ConnectivityManager.NetworkCallback networks=new ConnectivityManager.NetworkCallback(){
@@ -80,6 +108,7 @@ public final class Tunnel extends VpnService {
     private void shutdown(){
         if(stopping)return;
         stopping=true;quality=0;profile=null;
+        if(nativeReady)try{Bridge.cancelAttempt();}catch(LinkageError ignored){}
         main.removeCallbacks(reconnect);
         if(watching){getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);watching=false;}
         main.removeCallbacks(observe);
@@ -87,12 +116,13 @@ public final class Tunnel extends VpnService {
         Runnable emergency=()->android.os.Process.killProcess(android.os.Process.myPid());
         main.postDelayed(emergency,25000);
         worker.execute(()->{
-            try{Bridge.disconnect();}catch(LinkageError ignored){}
+            try{if(nativeReady)Bridge.disconnect();}catch(LinkageError ignored){}finally{retain(null);}
             main.post(()->{
                 main.removeCallbacks(emergency);
                 if(!destroyed){
                     stopForeground(STOP_FOREGROUND_REMOVE);
                     stopSelf();
+                    sendBroadcast(new Intent(EVENT).setPackage(getPackageName()).putExtra("closed",true));
                 }
             });
         });
@@ -108,7 +138,7 @@ public final class Tunnel extends VpnService {
         if(!"start".equals(intent.getAction())){shutdown();return START_NOT_STICKY;}
         started=true;
         display("Подключение…");
-        profile=intent;
+        profile=intent;guard=intent.getBooleanExtra("guard",false);
         try{
             getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networks,main);
             watching=true;
@@ -117,10 +147,15 @@ public final class Tunnel extends VpnService {
         return START_NOT_STICKY;
     }
     private void launch(Intent intent,boolean replacement){
+        attemptAt=SystemClock.elapsedRealtime();failedSince=0;
         worker.execute(()->{
             boolean switched=false;
             String failure="Не удалось подготовить профиль или DNS";
             try{
+                if(stopping)return;
+                if(guard&&hold==null)blockTraffic();
+                Bridge.beginAttempt();nativeReady=true;
+                if(stopping){Bridge.cancelAttempt();return;}
                 byte[] raw=Vault.open(intent.getStringExtra("blob"));
                 String result;
                 try{result=Bridge.prepare(raw,intent.getIntExtra("dns",0));}finally{Arrays.fill(raw,(byte)0);}
@@ -134,15 +169,20 @@ public final class Tunnel extends VpnService {
                     for(int i=0;i<list.length();i++){
                         String[] pair=list.getString(i).split("/");
                         if(group.equals("Addresses"))b.addAddress(pair[0],Integer.parseInt(pair[1]));
-                        else if(group.equals("Routes"))b.addRoute(pair[0],Integer.parseInt(pair[1]));
+                        else if(group.equals("Routes")){if(!guard)b.addRoute(pair[0],Integer.parseInt(pair[1]));}
                         else b.addDnsServer(pair[0]);
                     }
                 }
                 failure="Движок не запустился. Проверьте профиль и доступ к серверу";
+                if(guard){
+                    if(!config.getBoolean("Full")){unsupportedGuard=true;failure="Не удалось включить Kill Switch для раздельных маршрутов";throw new Exception();}
+                    b.addRoute("0.0.0.0",0);b.addRoute("::",0);
+                }
                 if(stopping)return;
                 try(ParcelFileDescriptor fd=b.establish()){
                     if(fd==null)throw new Exception();
                     switched=true;
+                    if(guard)retain(ParcelFileDescriptor.dup(fd.getFileDescriptor()));
                     if(!Bridge.connect(fd.detachFd()))throw new Exception();
                 }
                 String label=config.getString("Protocol");
@@ -156,6 +196,19 @@ public final class Tunnel extends VpnService {
                     if(changed&&physical!=null){main.removeCallbacks(reconnect);main.postDelayed(reconnect,1200);}
                 }});
             }catch(Exception|LinkageError e){
+                if(guard&&hold!=null&&!stopping){
+                    if(switched){try{Bridge.disconnect();}catch(LinkageError ignored){}}
+                    String reason=failure;
+                    main.post(()->{if(!stopping){
+                        replacing=false;quality=0;
+                        display(reason+" · Kill Switch включён");
+                        if(!unsupportedGuard){
+                            main.removeCallbacks(reconnect);
+                            main.postDelayed(reconnect,15000);
+                        }
+                    }});
+                    return;
+                }
                 if(replacement&&!switched){
                     main.post(()->{if(!stopping){
                         replacing=false;display("Не удалось обновить маршрут · Повтор через 15 с");

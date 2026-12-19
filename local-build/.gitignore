@@ -1,0 +1,12 @@
+*
+!.gitignore
+!README.md
+!Vela.cmd
+!Android.sh
+!Bootstrap.ps1
+!Setup.ps1
+!Vela.ps1
+!Sign.ps1
+!Windows.ps1
+!Pack.ps1
+!Publish.ps1

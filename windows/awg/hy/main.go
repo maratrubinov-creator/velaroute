@@ -1,6 +1,7 @@
 package main
 import (
  "context"
+ firewall "github.com/apernet/hysteria/app/v2/internal/velafw"
  "strconv"
  "net"
  "net/netip"
@@ -60,6 +61,14 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  done:=make(chan error,1)
  go func(){done<-b.Serve()}()
  select{case <-b.Ready:case <-done:return true,54;case <-time.After(6*time.Second):return true,54}
+ if _,err:=os.Stat(filepath.Join(pf,"VelaRouteAWG","guard.enabled"));err==nil{
+  nic,err:=net.InterfaceByName("VelaRouteHY2");if err!=nil{return true,55}
+  var luid uint64
+  convert:=windows.NewLazySystemDLL("iphlpapi.dll").NewProc("ConvertInterfaceIndexToLuid")
+  if ret,_,_:=convert.Call(uintptr(nic.Index),uintptr(unsafe.Pointer(&luid)));ret!=0||luid==0{return true,55}
+  if firewall.EnableFirewall(luid,false,[]net.IP{net.ParseIP(r.V4),net.ParseIP(r.V6)})!=nil{return true,55}
+  defer firewall.DisableFirewall()
+ }else if !os.IsNotExist(err){return true,55}
  markProvider(filepath.Join(pf,"VelaRouteAWG"),r)
  // Only the HY2 transport can satisfy this probe. Never fall back to a direct connection.
  health:=filepath.Join(pf,"VelaRouteAWG","hy.health")
@@ -67,12 +76,18 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  probeCtx,stopProbe:=context.WithCancel(context.Background())
  defer stopProbe()
  go func(){
+  failures:=0
   for {
    ok:=transport.probe(probeCtx)
    if probeCtx.Err()!=nil{return}
    result:="failed";if ok{result="ok";markProvider(filepath.Join(pf,"VelaRouteAWG"),transport.providers[transport.active.Load()])}
    _=os.WriteFile(health,[]byte(strconv.Itoa(os.Getpid())+" "+result),0600)
-   select{case <-probeCtx.Done():return;case <-wake:case <-time.After(45*time.Second):}
+   delay:=45*time.Second
+   if ok{failures=0}else{
+    failures++;delay=10*time.Second
+    if failures>=3{socket.resume();transport.close();failures=0;delay=20*time.Second}
+   }
+   select{case <-probeCtx.Done():return;case <-wake:case <-time.After(delay):}
   }
  }()
  running:=svc.Status{State:svc.Running,Accepts:svc.AcceptStop|svc.AcceptShutdown|svc.AcceptPowerEvent};s<-running

@@ -299,9 +299,10 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{uns
   WM_COMMAND if w>>16==0=>{
    let id=w&65535;
    if id==2||id==59{close_settings(h);return 0}
-   if !(50..=57).contains(&id)||STATE.get()>=2||BUSY.get(){return 0}
-   let cmd=["dns-0","dns-1","dns-2","dns-3","update-hy","update-awg","reset-hy","reset-awg"][id-50];
-   if id>=54 {
+   if !(50..=58).contains(&id)||STATE.get()>=2||BUSY.get(){return 0}
+   let cmd=["dns-0","dns-1","dns-2","dns-3","update-hy","update-awg","reset-hy","reset-awg","guard-toggle"][id-50];
+   if id==58&&!confirm(h,"Изменить Kill Switch? Во время работы службы он блокирует выход вне полного туннеля, включая прямой доступ к серверу. При остановке службы защита снимается."){return 0}
+   if (54..=57).contains(&id) {
     let name=if id%2==0{"Hysteria 2"}else{"AmneziaWG"};
     let question=if id<56{format!("Проверить обновления {name} и установить совместимую сборку из GitHub, если она доступна?")}else{format!("Вернуть встроенную версию {name}?")};
     if !confirm(h,&question){return 0}
@@ -317,7 +318,7 @@ pub unsafe fn settings(owner:HWND){unsafe {
  let Ok(result)=Command::new(exe.with_file_name("VelaEngine.exe")).arg("settings").creation_flags(0x08000000).output() else{label(owner,12,"Не удалось открыть настройки.");return};
  let output=String::from_utf8_lossy(&result.stdout);
  let values:Vec<_>=output.split_whitespace().collect();
- if !result.status.success()||values.len()!=4{label(owner,12,"Не удалось прочитать настройки.");return}
+ if !result.status.success()||values.len()!=5{label(owner,12,"Не удалось прочитать настройки.");return}
  let mode=values[0].parse::<usize>().unwrap_or(0);
  let active=match values[3]{"1"=>"Cloudflare","2"=>"Quad9","3"=>"Google",_=>""};
  let title=if matches!(STATE.get(),2|4|5|6|7)&&!active.is_empty(){format!("DNS туннеля  ·  {active}")}else{"DNS туннеля".into()};
@@ -337,7 +338,7 @@ pub unsafe fn settings(owner:HWND){unsafe {
  if h.is_null(){return}
  theme::title(h);
  for (id,x,y,width,title) in [(50,34,90,240,"Авто"),(51,286,90,240,"Cloudflare  ·  1.1.1.1"),(52,34,140,240,"Quad9  ·  9.9.9.9"),(53,286,140,240,"Google  ·  8.8.8.8"),
- (54,266,286,120,"Обновить"),(55,266,340,120,"Обновить"),(56,396,286,130,"Вернуть"),(57,396,340,130,"Вернуть"),(59,404,422,138,"Закрыть")]{
+ (54,266,286,120,"Обновить"),(55,266,340,120,"Обновить"),(56,396,286,130,"Вернуть"),(57,396,340,130,"Вернуть"),(58,34,422,348,if values[4]=="true"{"Kill Switch  ·  Включён"}else{"Kill Switch  ·  Выключен"}),(59,404,422,138,"Закрыть")]{
   let text=if id==50+mode{format!("✓  {title}")}else{title.to_owned()};
   let b=CreateWindowExW(0,wide("BUTTON").as_ptr(),wide(&text).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|11,x,y,width,40,h,id as _,instance,null());
   if b.is_null(){DestroyWindow(h);return}

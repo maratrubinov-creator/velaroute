@@ -72,9 +72,13 @@ func run(cmd string)int{
  if cmd!="stop" {
   if _,err:=os.Lstat(root);err==nil{if checkACL(root)!=nil{return 18}}else if !os.IsNotExist(err){return 18}
  }
+ guardPath:=filepath.Join(root,"guard.enabled")
+ _,guardErr:=os.Stat(guardPath)
+ if guardErr!=nil&&!os.IsNotExist(guardErr)&&cmd!="stop"{return 18}
+ guard:=guardErr==nil
  if cmd=="settings"{
   mode,e:=dnsMode(root);if e!=nil{return 18}
-  fmt.Printf("%d %s %s %d",mode,cached(true).Version,cached(false).Version,activeProvider(root));return 0
+  fmt.Printf("%d %s %s %d %t",mode,cached(true).Version,cached(false).Version,activeProvider(root),guard);return 0
  }
  if cmd=="list"||cmd=="ping"{
   rows,e:=entries();if e!=nil{return 18}
@@ -116,6 +120,10 @@ func run(cmd string)int{
  switch cmd{
  case "update-hy","update-awg","reset-hy","reset-awg":
   return componentUpdate(strings.HasSuffix(cmd,"-hy"),strings.HasPrefix(cmd,"reset-"))
+ case "guard-toggle":
+  if prepare()!=nil{return 18}
+  if guard{if os.Remove(guardPath)!=nil{return 18}}else if atomic(guardPath,[]byte{1})!=nil{return 18}
+  return 99
  case "dns-0","dns-1","dns-2","dns-3":
   if prepare()!=nil||atomic(filepath.Join(root,"dns.mode"),[]byte{cmd[4]-'0'})!=nil{return 18};return 95
  }
@@ -159,6 +167,11 @@ func run(cmd string)int{
  var c *conf.Config
  var err error
  if !hy{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
+ if guard&&!hy{
+  full:=false
+  if len(c.Peers)==1&&!c.Interface.TableOff{for _,p:=range c.Peers[0].AllowedIPs{if p.Cidr==0&&p.IP.IsUnspecified(){full=true}}}
+  if !full{return 97}
+ }
  path,err:=os.Executable();if err!=nil{return 18}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
  mCore:=cached(hy)
@@ -190,7 +203,7 @@ func adapterGone()bool{
 func launch(s *mgr.Service,c *conf.Config)int{
  if c==nil{_ = os.Remove(filepath.Join(root,"hy.health"))}
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
- for range 150 {time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
+ for range 150 {time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode==55{return 98};if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
 }
 // Read only the handshake timestamp; never pass UAPI data to the UI or logs.

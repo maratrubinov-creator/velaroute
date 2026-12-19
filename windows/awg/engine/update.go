@@ -22,7 +22,7 @@ import (
 const apiRoot="repos/maratrubinov-creator/velaroute/releases/"
 const installer="VelaRoute-AWG-Setup-x64.exe"
 const maxSetup=64<<20
-var current="v0.10.0-awg.1"
+var current="v0.11.0-awg.1"
 var tagPattern=regexp.MustCompile("^v([0-9]{1,6})[.]([0-9]{1,6})[.]([0-9]{1,6})-awg[.]([0-9]{1,6})$")
 
 func newer(tag string)bool{return later(tag,current)}
@@ -70,7 +70,8 @@ func fetchUpdate(ctx context.Context,path string,binary,private bool)([]byte,err
  client:=http.Client{CheckRedirect:func(req *http.Request,via []*http.Request)error{
   if len(via)>3||req.URL.Scheme!="https"||!strings.HasSuffix(req.URL.Hostname(),".githubusercontent.com"){return invalid};return nil
  }}
- req,e:=http.NewRequestWithContext(ctx,"GET","https://api.github.com/"+apiRoot+path,nil);if e!=nil{return nil,e}
+ rootAPI:="repos/maratrubinov-creator/velaroute-windows/releases/"
+ req,e:=http.NewRequestWithContext(ctx,"GET","https://api.github.com/"+rootAPI+path,nil);if e!=nil{return nil,e}
  req.Header.Set("Accept",accept)
  resp,e:=client.Do(req);if e!=nil{return nil,e};defer resp.Body.Close()
  if resp.StatusCode!=200{return nil,invalid}
