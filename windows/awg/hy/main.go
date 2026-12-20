@@ -54,6 +54,7 @@ func(service) Execute(_ []string,requests <-chan svc.ChangeRequest,s chan<- svc.
  mode,err:=dnsMode(filepath.Join(pf,"VelaRouteAWG"));if err!=nil{return true,52}
  transport:=newTunnelDNS(r,mode==0,func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})
  defer transport.close()
+ stopDirect,err:=startDirect(filepath.Join(pf,"VelaRouteAWG"));if err!=nil{return true,56};defer stopDirect()
  b:=makeTun(c,ip,r)
  b.Query=transport.query
  defer b.Close()

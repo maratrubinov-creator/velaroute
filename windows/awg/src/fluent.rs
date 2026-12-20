@@ -264,6 +264,7 @@ pub unsafe fn profile_dialog(owner:HWND,rename:bool){unsafe {
 // Settings is an owned window, so the main timer cannot race a change.
 thread_local! {
  static SETTINGS:Cell<HWND>=const{Cell::new(null_mut())};
+ static DIRECT:std::cell::RefCell<Vec<String>>=std::cell::RefCell::new(Vec::new());
  static DETAILS:std::cell::RefCell<(usize,String,String,String)>=std::cell::RefCell::new((0,String::new(),String::new(),String::new()));
 }
 pub fn settings_window()->HWND{SETTINGS.get()}
@@ -291,7 +292,9 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{uns
     txt(dc,area(34,286,226,40),&format!("Hysteria 2  ·  {}",v.1),0,ink_color(),0);
     txt(dc,area(34,340,226,40),&format!("AmneziaWG  ·  {}",v.2),0,ink_color(),0);
    });
-   txt(dc,area(20,422,390,40),if STATE.get()>=2{"Для изменений отключите туннель."}else{"Настройки общие для всех профилей."},3,muted_color(),0);
+   rect(dc,area(16,418,528,108),white_color(),line_color(),16);
+   txt(dc,area(34,422,494,24),"Вне VPN  ·  только HTTP CONNECT к IPv4 на порту 443",0,ink_color(),0);
+   txt(dc,area(34,445,494,22),if STATE.get()>=2{"Для изменений отключите туннель."}else{"В программе укажите HTTP-прокси 127.0.0.1:18081 для HTTPS"},3,muted_color(),0);
    EndPaint(h,&ps);
   },
   WM_DRAWITEM=>{draw(&*(l as *const Item));return 1},
@@ -299,9 +302,22 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{uns
   WM_COMMAND if w>>16==0=>{
    let id=w&65535;
    if id==2||id==59{close_settings(h);return 0}
+   if matches!(id,60|61)&&STATE.get()<2&&!BUSY.get(){
+    let paths=DIRECT.with(|v|v.borrow().clone());
+    let (cmd,data)=if id==60{
+     let Some(path)=direct_file(h) else{return 0};
+     let action=if paths.iter().any(|p|p.to_lowercase()==path.to_lowercase()){"Убрать из исключений"}else{"Разрешить прямой выход даже при Kill Switch"};
+     if !confirm(h,&format!("{action}?\n{path}\n\nТолько через HTTP-прокси 127.0.0.1:18081 для HTTPS. После отключения VPN выключите прокси в программе.")){return 0}
+     ("direct-toggle",path.into_bytes())
+    }else{
+     if !confirm(h,&format!("{}\n\nОчистить все исключения?",paths.join("\n"))){return 0}
+     ("direct-clear",vec![])
+    };
+    let owner=GetWindow(h,GW_OWNER);close_settings(h);request(owner,cmd,data);return 0
+   }
    if !(50..=58).contains(&id)||STATE.get()>=2||BUSY.get(){return 0}
    let cmd=["dns-0","dns-1","dns-2","dns-3","update-hy","update-awg","reset-hy","reset-awg","guard-toggle"][id-50];
-   if id==58&&!confirm(h,"Изменить Kill Switch? Во время работы службы он блокирует выход вне полного туннеля, включая прямой доступ к серверу. При остановке службы защита снимается."){return 0}
+   if id==58&&!confirm(h,"Изменить Kill Switch? Во время работы службы он блокирует выход вне полного туннеля, кроме разрешённых соединений через локальный прокси. При остановке службы защита снимается."){return 0}
    if (54..=57).contains(&id) {
     let name=if id%2==0{"Hysteria 2"}else{"AmneziaWG"};
     let question=if id<56{format!("Проверить обновления {name} и установить совместимую сборку из GitHub, если она доступна?")}else{format!("Вернуть встроенную версию {name}?")};
@@ -317,7 +333,12 @@ pub unsafe fn settings(owner:HWND){unsafe {
  let Ok(exe)=std::env::current_exe() else{return};
  let Ok(result)=Command::new(exe.with_file_name("VelaEngine.exe")).arg("settings").creation_flags(0x08000000).output() else{label(owner,12,"Не удалось открыть настройки.");return};
  let output=String::from_utf8_lossy(&result.stdout);
- let values:Vec<_>=output.split_whitespace().collect();
+ let mut lines=output.lines();
+ let values:Vec<_>=lines.next().unwrap_or("").split_whitespace().collect();
+ let paths:Vec<String>=lines.map(String::from).collect();
+ let list=if paths.first().is_some_and(|s|s=="!"){"Сброс повреждённого списка".to_owned()}else{format!("Список / очистить · {}",paths.len())};
+ let empty=paths.is_empty();
+ DIRECT.with(|v|*v.borrow_mut()=paths);
  if !result.status.success()||values.len()!=5{label(owner,12,"Не удалось прочитать настройки.");return}
  let mode=values[0].parse::<usize>().unwrap_or(0);
  let active=match values[3]{"1"=>"Cloudflare","2"=>"Quad9","3"=>"Google",_=>""};
@@ -330,7 +351,7 @@ pub unsafe fn settings(owner:HWND){unsafe {
  wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hIcon=LoadIconW(instance,1usize as _);
  RegisterClassW(&wc);
  let style=WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN;
- let mut r=area(0,0,560,480);AdjustWindowRectEx(&mut r,style,0,WS_EX_DLGMODALFRAME);
+ let mut r=area(0,0,560,592);AdjustWindowRectEx(&mut r,style,0,WS_EX_DLGMODALFRAME);
  let (width,height)=(r.right-r.left,r.bottom-r.top);
  let mut parent:RECT=zeroed();GetWindowRect(owner,&mut parent);
  let h=CreateWindowExW(WS_EX_DLGMODALFRAME,class.as_ptr(),wide("VelaRoute · Настройки").as_ptr(),style,
@@ -338,12 +359,12 @@ pub unsafe fn settings(owner:HWND){unsafe {
  if h.is_null(){return}
  theme::title(h);
  for (id,x,y,width,title) in [(50,34,90,240,"Авто"),(51,286,90,240,"Cloudflare  ·  1.1.1.1"),(52,34,140,240,"Quad9  ·  9.9.9.9"),(53,286,140,240,"Google  ·  8.8.8.8"),
- (54,266,286,120,"Обновить"),(55,266,340,120,"Обновить"),(56,396,286,130,"Вернуть"),(57,396,340,130,"Вернуть"),(58,34,422,348,if values[4]=="true"{"Kill Switch  ·  Включён"}else{"Kill Switch  ·  Выключен"}),(59,404,422,138,"Закрыть")]{
+ (54,266,286,120,"Обновить"),(55,266,340,120,"Обновить"),(56,396,286,130,"Вернуть"),(57,396,340,130,"Вернуть"),(60,34,474,232,"Добавить / убрать EXE"),(61,276,474,250,list.as_str()),(58,34,538,348,if values[4]=="true"{"Kill Switch  ·  Включён"}else{"Kill Switch  ·  Выключен"}),(59,404,538,138,"Закрыть")]{
   let text=if id==50+mode{format!("✓  {title}")}else{title.to_owned()};
   let b=CreateWindowExW(0,wide("BUTTON").as_ptr(),wide(&text).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|11,x,y,width,40,h,id as _,instance,null());
   if b.is_null(){DestroyWindow(h);return}
   SendMessageW(b,WM_SETFONT,FONTS.get()[0] as usize,1);
-  if STATE.get()>=2&&id!=59{EnableWindow(b,0);}
+  if STATE.get()>=2&&id!=59||id==61&&empty{EnableWindow(b,0);}
  }
  SETTINGS.set(h);EnableWindow(owner,0);ShowWindow(h,SW_SHOW);SetFocus(GetDlgItem(h,59));
 }}

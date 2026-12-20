@@ -18,11 +18,18 @@ public final class Tunnel extends VpnService {
         if(hold!=null)try{hold.close();}catch(java.io.IOException ignored){}
         hold=next;
     }
+    private AppRouting routing;
+    private void routeApps(Builder builder) throws android.content.pm.PackageManager.NameNotFoundException {
+        for(String pkg:routing.packages){
+            if(routing.allowList)builder.addAllowedApplication(pkg);
+            else builder.addDisallowedApplication(pkg);
+        }
+    }
     private void blockTraffic() throws java.io.IOException,android.content.pm.PackageManager.NameNotFoundException{
         Builder block=new Builder().setSession("VelaRoute · Kill Switch").setBlocking(false)
             .addAddress("192.0.2.1",32).addAddress("2001:db8::1",128)
             .addRoute("0.0.0.0",0).addRoute("::",0);
-        block.addDisallowedApplication(getPackageName());
+        routeApps(block);
         ParcelFileDescriptor fd=block.establish();
         if(fd==null)throw new java.io.IOException();
         retain(fd);
@@ -164,7 +171,10 @@ public final class Tunnel extends VpnService {
             String failure="Не удалось подготовить профиль или DNS";
             try{
                 if(stopping)return;
+                failure="Не удалось применить правила приложений. Проверьте список в настройках";
+                if(routing==null)routing=new AppRouting(getPackageName(),intent.getIntExtra("routeMode",0),intent.getStringArrayExtra("routeApps"));
                 if(guard&&hold==null)blockTraffic();
+                failure="Не удалось подготовить профиль или DNS";
                 Bridge.beginAttempt();nativeReady=true;
                 if(stopping){Bridge.cancelAttempt();return;}
                 byte[] raw=Vault.open(intent.getStringExtra("blob"));
@@ -174,7 +184,9 @@ public final class Tunnel extends VpnService {
                 JSONObject config=new JSONObject(result);
                 failure="Не удалось создать VPN. Проверьте разрешение и режим блокировки сети";
                 Builder b=new Builder().setSession("VelaRoute").setMtu(config.getInt("MTU")).setBlocking(false);
-                b.addDisallowedApplication(getPackageName());
+                failure="Не удалось применить правила приложений. Проверьте список в настройках";
+                routeApps(b);
+                failure="Не удалось создать VPN. Проверьте разрешение и режим блокировки сети";
                 for(String group:new String[]{"Addresses","Routes","Servers"}){
                     JSONArray list=config.getJSONArray(group);
                     for(int i=0;i<list.length();i++){

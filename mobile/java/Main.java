@@ -145,7 +145,9 @@ public final class Main extends ComponentActivity {
         String blob=prefs.getString("data"+selected(),null);if(blob==null)return;
         pressed=startedAt=SystemClock.elapsedRealtime();
         last="Подключение…";
-        startForegroundService(new Intent(this,Tunnel.class).setAction("start").putExtra("blob",blob).putExtra("guard",prefs.getBoolean("guard",false)).putExtra("dns",prefs.getInt("dns",0)));
+        String[] routes=prefs.getStringSet("routeApps",java.util.Collections.emptySet()).toArray(new String[0]);
+        startForegroundService(new Intent(this,Tunnel.class).setAction("start")
+            .putExtra("routeMode",prefs.getInt("routeMode",0)).putExtra("routeApps",routes).putExtra("blob",blob).putExtra("guard",prefs.getBoolean("guard",false)).putExtra("dns",prefs.getInt("dns",0)));
         locked=pressed+3000;refresh();timer.removeCallbacks(tick);timer.postDelayed(tick,100);
     }
     protected void onActivityResult(int request,int result,Intent data){
