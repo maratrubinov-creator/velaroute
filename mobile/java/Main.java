@@ -31,6 +31,17 @@ public final class Main extends ComponentActivity {
     int health;
     String stats="";
     private final java.util.concurrent.ExecutorService probes=java.util.concurrent.Executors.newFixedThreadPool(4);
+    String profileHost(int id){
+        String blob=prefs.getString("data"+id,null);
+        if(blob==null)return "";
+        try{
+            byte[] raw=Vault.open(blob);
+            try{
+                String host=Bridge.prepare(raw,-6);
+                return host==null?"":host;
+            }finally{Arrays.fill(raw,(byte)0);}
+        }catch(Exception|LinkageError ignored){return "";}
+    }
     void ping(int id){
         final String blob=prefs.getString("data"+id,null);
         final int dns=prefs.getInt("dns",0);

@@ -90,6 +90,8 @@ func Prepare(data *C.char,size,mode C.int)*C.char{
  if a:=preparing.Load();mode>=0&&a!=nil{ctx=a.ctx}
  p,value,e:=prepareWith(ctx,C.GoStringN(data,size),byte(mode),mode<0)
  if e!=nil{return nil}
+ // Metadata only. Validation already parsed the endpoint without network I/O.
+ if mode == -6 {return C.CString(profileHost(p.Host))}
  if mode<=-2&&mode>=-5{
   ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
   if ip,e:=netip.ParseAddr(p.Host);e==nil{if ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil};return C.CString(ip.String())}

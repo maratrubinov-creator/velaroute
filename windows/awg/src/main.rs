@@ -22,7 +22,7 @@ const DONE:u32=WM_APP+1;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
 unsafe fn label(h:HWND,id:i32,s:&str){unsafe {SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}}
 unsafe fn confirm(h:HWND,s:&str)->bool{unsafe {MessageBoxW(h,wide(s).as_ptr(),wide("VelaRoute").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES}}
-struct Row{id:String,title:String,ping:String,hy:bool}
+struct Row{id:String,title:String,ping:String,hy:bool,host:String}
 const LIST:u32=WM_APP+2;
 unsafe fn refresh(h:HWND,ping:bool){unsafe {
  if ping{
@@ -41,7 +41,7 @@ unsafe fn refresh(h:HWND,ping:bool){unsafe {
     if !out.status.success(){return None}
     return String::from_utf8(out.stdout).ok()?.lines().map(|line|{
      let mut cols=line.split('\t');
-     Some(Row{id:cols.next()?.into(),title:cols.next()?.into(),ping:cols.next()?.into(),hy:cols.next()==Some("true")})
+     Some(Row{id:cols.next()?.into(),title:cols.next()?.into(),ping:cols.next()?.into(),hy:cols.next()==Some("true"),host:cols.next().unwrap_or("").into()})
     }).collect();
    }
    None

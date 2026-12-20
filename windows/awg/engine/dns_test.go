@@ -34,3 +34,14 @@ func TestTunnelDNSPolicy(t *testing.T){
  _,_=c.Transport.(*http.Transport).DialContext(context.Background(),"tcp","")
  if len(targets)!=2||targets[1]!="[2606:4700:4700::1111]:443"{t.Fatal(targets)}
 }
+
+func TestProfileHost(t *testing.T){
+ for input,want:=range map[string]string{
+  "vpn.example.org":"vpn.example.org","vpn.example.org.":"vpn.example.org",
+  "192.0.2.7":"192.0.2.7","2001:db8::1":"2001:db8::1",
+  "hy2://secret@example.org:443":"","user@example.org":"","a\tb":"","a\nb":"",
+  "1.1.1.1:443":"","host/path":"","host?token=abc":"","fe80::1%12":"","":"","a..b":"",
+ }{
+  if got:=profileHost(input);got!=want{t.Errorf("%q: got %q, want %q",input,got,want)}
+ }
+}

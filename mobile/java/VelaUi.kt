@@ -47,6 +47,7 @@ class VelaUi(private val a:Main) {
     private var theme by mutableIntStateOf(0)
     private var dns by mutableIntStateOf(0)
     private var active by mutableStateOf(false)
+    private val hosts=mutableStateMapOf<Int,String>()
     private val latency=mutableStateMapOf<Int,String>()
     private var rename by mutableStateOf<Profile?>(null)
     private var quality by mutableIntStateOf(0)
@@ -89,7 +90,9 @@ class VelaUi(private val a:Main) {
         selected=a.selected()
         profiles=(1..p.getInt("count",0)).filter{p.contains("data"+it)}
             .map{Profile(it,p.getString("name"+it,null)?:"Профиль №"+it,a.protocol(it))}
-        latency.keys.retainAll(profiles.map{it.id}.toSet())
+        val ids=profiles.map{it.id}.toSet()
+        latency.keys.retainAll(ids)
+        hosts.keys.retainAll(ids)
     }
     private fun store(key:String,value:Int){a.prefs.edit().putInt(key,value).apply();reload()}
 
@@ -143,6 +146,14 @@ class VelaUi(private val a:Main) {
     }
 
     @Composable private fun Home(){
+        LaunchedEffect(profiles){
+            for(p in profiles){
+                if(p.id !in hosts){
+                    val host=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){a.profileHost(p.id)}
+                    if(profiles.any{it.id==p.id})hosts[p.id]=host
+                }
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxSize()){
             if(maxWidth>=720.dp){
                 Row(Modifier.fillMaxSize().padding(horizontal=24.dp),horizontalArrangement=Arrangement.spacedBy(24.dp)){
@@ -234,6 +245,8 @@ class VelaUi(private val a:Main) {
                             RadioButton(checked,onClick=null)
                             Column{
                                 Text(p.label,style=MaterialTheme.typography.titleMedium,maxLines=3,overflow=TextOverflow.Ellipsis)
+                                val host=hosts[p.id].orEmpty()
+                                if(host.isNotEmpty())Text(host,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
                                 val info=listOfNotNull(p.protocol.takeIf{it!=p.label},latency[p.id]).joinToString("  ·  ")
                                 if(info.isNotBlank())Text(info,style=MaterialTheme.typography.bodySmall)
                             }
@@ -283,7 +296,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.14.0 (14)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.15.0 (15)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Диагностика подключения",log){
                     a.prefs.edit().remove("timings").apply()
                     log=a.timings()

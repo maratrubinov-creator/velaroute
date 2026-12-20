@@ -101,7 +101,7 @@ func report(rows []entry,ping bool)int{
   }
   for i:=range rows{jobs<-i};close(jobs);wg.Wait()
  }
- for _,r:=range rows{fmt.Printf("%s\t%s\t%s\t%t\n",r.id,r.title,r.delay,r.hy)}
+ for _,r:=range rows{fmt.Printf("%s\t%s\t%s\t%t\t%s\n",r.id,r.title,r.delay,r.hy,profileHost(r.host))}
  return 0
 }
 
