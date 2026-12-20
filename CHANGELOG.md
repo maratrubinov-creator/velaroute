@@ -1,8 +1,17 @@
 # История выпусков
 
-## 0.10.0 · кандидат от 19 декабря 2026
+## 0.11.0 · 20 декабря 2026
 
-[Проверки PR № 9](https://github.com/maratrubinov-creator/velaroute/pull/9/checks) прошли. Выпуск ожидает восстановления GitHub Actions. Ссылки на опубликованные сборки остаются в README.
+[Windows x64](https://github.com/maratrubinov-creator/velaroute-windows/releases/tag/v0.11.0-awg.1) · [Android ARM64](https://github.com/maratrubinov-creator/velaroute-android/releases/tag/v0.11.0-android.10) · [Проверки и ограничения](HANDOFF.md)
+
+- Обе платформы восстанавливают соединение с текущим профилем. Для полного туннеля доступен Kill Switch на время работы службы.
+- Android получил отмену подготовки DNS, раннюю проверку обмена ключами AmneziaWG, изменение логики блокировки кнопки и журнал времени переключения.
+- Windows получает установщик через публичный канал. Отдельные компоненты остаются в приватном репозитории.
+- Локальная парная сборка и выпуск через VelaLocal. После публикации исправлена проверка кэшированной ссылки Android в скриптах сборщика.
+
+## 0.10.0 · опубликовано локальным сборщиком
+
+[Windows](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.10.0-awg.1) · [Android](https://github.com/maratrubinov-creator/velaroute-android/releases/tag/v0.10.0-android.9) · [Проверки PR № 9](https://github.com/maratrubinov-creator/velaroute/pull/9/checks)
 
 - Обе платформы. Переименование профилей, время сеанса, счётчики трафика и резервные DoH-серверы Hysteria 2 при автоматическом выборе DNS.
 - Windows x64. Проверка прав каталога, обработка выхода из сна, подсказки для обновления из закрытого репозитория и тест переименования через окно приложения.
