@@ -53,13 +53,16 @@ func atomic(path string,b []byte)error{
  return os.Rename(f.Name(),path)
 }
 func save(s string)error{
+ b,e:=protect(s);if e!=nil{return e};return atomic(profile,b)
+}
+func protect(s string)([]byte,error){
  b:=[]byte(s);defer clear(b)
  in:=windows.DataBlob{Size:uint32(len(b)),Data:&b[0]};var out windows.DataBlob
  label,_:=windows.UTF16PtrFromString(name)
  e:=windows.CryptProtectData(&in,label,nil,0,nil,windows.CRYPTPROTECT_LOCAL_MACHINE|windows.CRYPTPROTECT_UI_FORBIDDEN,&out)
- if e!=nil{return e}
+ if e!=nil{return nil,e}
  defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
- return atomic(profile,unsafe.Slice(out.Data,out.Size))
+ return append([]byte(nil),unsafe.Slice(out.Data,out.Size)...),nil
 }
 func run(cmd string)int{
  if !windows.GetCurrentProcessToken().IsElevated(){return 12}
@@ -164,6 +167,11 @@ func run(cmd string)int{
    if err!=nil||readErr!=nil||string(id)!=identity(data){return 24}
   }
   if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
+ if cmd=="feed-add"||cmd=="feed-refresh"||cmd=="feed-off"||cmd=="feed-auto"{
+  var url string
+  if cmd=="feed-add"{b,e:=io.ReadAll(io.LimitReader(os.Stdin,16385));if e!=nil||len(b)>16384{return 26};url=strings.TrimSpace(string(b));clear(b)}
+  return syncFeed(cmd,url)
+ }
  if cmd=="rename"{return renameSelected()}
  if cmd=="select"{return choose(false)}
  if cmd=="import"||cmd=="add"||cmd=="link"{
