@@ -4,13 +4,13 @@ import (
  "context"
  "net/netip"
  "strings"
- "sync/atomic"
+ syncatomic "sync/atomic"
  "testing"
  "time"
 )
 
 func TestResolverReport(t *testing.T){
- var calls atomic.Int32
+ var calls syncatomic.Int32
  report:=checkResolvers(context.Background(),func(ctx context.Context,r resolver,host string)(netip.Addr,error){
   calls.Add(1)
   if host!="example.com"{t.Error("wrong test domain")}
@@ -25,7 +25,7 @@ func TestResolverReport(t *testing.T){
  if strings.Count(report,"\n")!=2||strings.Contains(report," мс"){t.Fatal(report)}
 }
 func TestEndpointSingleLookup(t *testing.T){
- var n atomic.Int32
+ var n syncatomic.Int32
  want:=netip.MustParseAddr("192.0.2.1")
  r,ip,e:=resolveEndpoint(context.Background(),"vpn.example",0,false,func(c context.Context,r resolver,h string)(netip.Addr,error){
   n.Add(1)
