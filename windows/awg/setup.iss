@@ -1,6 +1,6 @@
 ﻿#define Product "VelaRoute AWG"
 #ifndef AppVer
-#define AppVer "0.12.0"
+#define AppVer "0.13.0"
 #endif
 [Setup]
 SetupIconFile=velaroute.ico
@@ -34,11 +34,15 @@ Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+Name: "loginvpn"; Description: "Запускать VelaRoute и подключать выбранный профиль при входе в Windows (с подтверждением UAC)"; Flags: unchecked
 [Files]
 Source: "..\..\dist\*"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\{#Product}"; Filename: "{app}\VelaRoute.exe"
 Name: "{autodesktop}\{#Product}"; Filename: "{app}\VelaRoute.exe"; Tasks: desktopicon
+Name: "{userstartup}\VelaRoute-AWG-Login"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""Start-Process -FilePath (Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'VelaRoute\VelaRoute.exe') -ArgumentList '--login' -Verb RunAs"""; WorkingDir: "{app}"; IconFilename: "{app}\VelaRoute.exe"; Tasks: loginvpn
+[InstallDelete]
+Type: files; Name: "{userstartup}\VelaRoute-AWG-Login.lnk"; Tasks: not loginvpn
 [Run]
 Filename: "{app}\VelaRoute.exe"; Description: "{cm:LaunchProgram,{#Product}}"; Flags: nowait postinstall skipifsilent runascurrentuser
 [UninstallDelete]

@@ -53,6 +53,7 @@ class VelaUi(private val a:Main) {
     private var log by mutableStateOf("")
     private var guard by mutableStateOf(false)
     private var routing by mutableStateOf(false)
+    private var bootVpn by mutableStateOf(false)
     private var routeMode by mutableIntStateOf(0)
     private var routeApps by mutableStateOf(emptySet<String>())
     fun diagnostics(value:String){log=value}
@@ -79,6 +80,7 @@ class VelaUi(private val a:Main) {
     fun editor(value:String){draft=value}
     fun reload(){
         val p=a.prefs
+        bootVpn=p.getBoolean("bootVpn",false)
         routeMode=p.getInt("routeMode",0)
         routeApps=p.getStringSet("routeApps",emptySet())?.toSet().orEmpty()
         log=a.timings();guard=p.getBoolean("guard",false)
@@ -254,6 +256,13 @@ class VelaUi(private val a:Main) {
             horizontalAlignment=Alignment.CenterHorizontally){
             Column(Modifier.widthIn(max=640.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text("Подключение",Modifier.padding(8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
+                Setting(Icons.Rounded.PlayArrow,"Подключаться после перезагрузки",if(bootVpn)"Выбранный профиль · после разблокировки" else "Выключено"){
+                    if(!bootVpn&&!QuickVpn.ready(a,a.prefs))a.toast("Сначала подключитесь вручную и разрешите VPN")
+                    else {
+                        bootVpn=!bootVpn
+                        a.prefs.edit().putBoolean("bootVpn",bootVpn).apply()
+                    }
+                }
                 Setting(Icons.AutoMirrored.Rounded.List,"DNS",providers[dns]){choice="dns"}
                 Setting(Icons.AutoMirrored.Rounded.List,"Раздельное туннелирование",when(routeMode){
                     AppRouting.EXCLUDE->"Напрямую · ${routeApps.size}"
@@ -272,7 +281,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.12.0 (12)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.13.0 (13)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Время подключения и отключения",log){
                     a.prefs.edit().remove("timings").apply()
                     log=a.timings()

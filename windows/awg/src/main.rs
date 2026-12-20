@@ -2,6 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 mod fluent;
 mod theme;
+mod tray;
+mod recovery;
 use std::{cell::Cell,io::{Read,Write},mem::{size_of,zeroed},os::windows::{ffi::OsStringExt,process::CommandExt},process::{Command,Stdio},ptr::{null,null_mut}};
 use windows_sys::Win32::{Foundation::*,Graphics::Gdi::*,System::LibraryLoader::GetModuleHandleW,UI::{WindowsAndMessaging::*,Controls::Dialogs::*,Input::KeyboardAndMouse::EnableWindow}};
 thread_local!{
@@ -90,6 +92,7 @@ fn engine(cmd:&str,data:&[u8],stats:&mut String)->std::io::Result<i32>{
  let _=child.kill();let _=child.wait();Ok(23)
 }
 unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
+ if cmd=="stop"{tray::cancel()}
  if BUSY.replace(true){return}
  POLL.set(cmd=="status");
  if cmd!="status"{
@@ -223,6 +226,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
  InvalidateRect(GetDlgItem(h,4),null(),1);
  for (id,on) in [(16,code<2),(9,code==1),(1,code<2),(3,code<2),(4,(1..=7).contains(&code)),(6,code==1),(22,code==1)]{EnableWindow(GetDlgItem(h,id),on as i32);}
  label(h,13,if code==5{"TUN активен. Ожидается ответ DNS через сервер."}else if code==6{"Получен ответ DNS через туннель."}else if code==7{"TUN активен. Проверьте сервер, пароль и DNS."}else if code==4{"Сервер подтвердил связь за последние 3 минуты."}else if code==2{"Запуск TUN не подтверждает связь с сервером."}else{"Пинг измеряется по текущему маршруту Windows."});
+ tray::status(h,code,poll);
 }}
 // Preserve pasted line breaks in the single-line masked field.
 unsafe fn paste_profile(h:HWND){unsafe {
@@ -257,7 +261,17 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
   let info=&mut *(l as *mut MINMAXINFO);
   info.ptMinTrackSize=POINT{x:808,y:640};
  },
- WM_SIZE=>{if w!=1{fluent::layout(h)}},
+ tray::EVENT=>tray::click(h,l as u32),
+ m if tray::restarted(m)=>tray::restore_icon(h),
+ WM_POWERBROADCAST=>{
+  if w==4{tray::suspend()}
+  if w==18||w==7{SetTimer(h,2,2500,None);}
+  return 1
+ },
+ WM_TIMER if w==2=>{
+  if !BUSY.get(){KillTimer(h,2);request(h,"status",vec![])}
+ },
+ WM_SIZE=>{if w!=1{fluent::layout(h)}else{tray::minimize(h)}},
  WM_PAINT=>fluent::paint(h),
  WM_SETTINGCHANGE|WM_THEMECHANGED=>{theme::sync(h);},
  WM_CTLCOLORSTATIC|WM_CTLCOLOREDIT|WM_CTLCOLORLISTBOX=>return fluent::color(w as HDC,l as HWND),
@@ -330,13 +344,15 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
    if confirm(h,"Остановить туннель и закрыть VelaRoute?"){EXIT.set(true);request(h,"stop",vec![])}
   }else{DestroyWindow(h);}
  }
- WM_DESTROY=>PostQuitMessage(0),
+ WM_DESTROY=>{tray::remove(h);PostQuitMessage(0)},
  _=>return DefWindowProcW(h,m,w,l)
  };0
 }}
 fn main(){unsafe{
  let instance=GetModuleHandleW(null());
  let class=wide("VelaRouteAWGWindow");
+ let other=FindWindowW(class.as_ptr(),null());
+ if !other.is_null(){tray::show(other);return}
  let mut wc:WNDCLASSW=zeroed();wc.lpfnWndProc=Some(proc);wc.hInstance=instance;wc.lpszClassName=class.as_ptr();
  wc.hIcon=LoadIconW(instance,1usize as _);
  wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hbrBackground=null_mut();
@@ -344,7 +360,7 @@ fn main(){unsafe{
  let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute").as_ptr(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
  if h.is_null(){return}
  fluent::controls(h,instance);theme::init(h);
- fluent::layout(h);ShowWindow(h,SW_SHOWMAXIMIZED);request(h,"status",vec![]);SetTimer(h,1,4000,None);
+ fluent::layout(h);tray::init(h);if !tray::login(){ShowWindow(h,SW_SHOWMAXIMIZED);}request(h,"status",vec![]);SetTimer(h,1,4000,None);
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
   let prefs=fluent::settings_window();
   if !prefs.is_null(){
