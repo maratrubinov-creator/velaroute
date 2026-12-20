@@ -100,10 +100,7 @@ func chooseProvider(ctx context.Context,mode byte)(resolver,error){
 func endpoint(ctx context.Context,dir,host string)(resolver,netip.Addr,error){
  mode,e:=dnsMode(dir);if e!=nil{return resolver{},netip.Addr{},e}
  if a,e:=netip.ParseAddr(host);e==nil&&a.IsLoopback()&&mode==0{mode=1}
- r,e:=chooseProvider(ctx,mode)
- if e!=nil{return resolver{},netip.Addr{},e}
- ip,e:=r.lookup(ctx,host)
- return r,ip,e
+ return resolveEndpoint(ctx,host,mode,false,resolverLookup)
 }
 
 // Only the provider ID crosses the service/UI boundary.
