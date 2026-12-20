@@ -9,6 +9,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public final class Main extends ComponentActivity {
+    final Subscriptions feeds=new Subscriptions(this);
     final Updates updates=new Updates(this);
     final VelaUi ui=new VelaUi(this);
     SharedPreferences prefs;
@@ -77,7 +78,7 @@ public final class Main extends ComponentActivity {
     String last="";
     final Handler timer=new Handler(Looper.getMainLooper());
     final Runnable tick=new Runnable(){
-        public void run(){refresh();timer.postDelayed(this,ending||locked>0?100:1500);}
+        public void run(){refresh();feeds.tick();timer.postDelayed(this,ending||locked>0?100:1500);}
     };
     final BroadcastReceiver events=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){
@@ -145,7 +146,7 @@ public final class Main extends ComponentActivity {
     void remove(int id){
         if(active)return;
         int count=prefs.getInt("count",0);
-        SharedPreferences.Editor edit=prefs.edit().remove("data"+id).remove("name"+id).remove("protocol"+id);
+        SharedPreferences.Editor edit=prefs.edit().remove("feedKey"+id).remove("data"+id).remove("name"+id).remove("protocol"+id);
         if(selected()==id){
             int next=0;
             for(int j=1;j<=count;j++)if(j!=id&&prefs.contains("data"+j)){next=j;break;}

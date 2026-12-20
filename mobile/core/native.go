@@ -2,6 +2,7 @@ package main
 import "C"
 import (
  "context"
+ "encoding/json"
  "net"
  "net/netip"
  "time"
@@ -143,4 +144,12 @@ func Disconnect(){
 func Health()C.int{
  if h:=health.Load();h!=nil{return C.int(h.Load())}
  return 0
+}
+
+//export Subscription
+func Subscription(data *C.char,size C.int)*C.char{
+ if size<1||size>16384{return nil}
+ items,e:=downloadFeed(C.GoStringN(data,size));if e!=nil{return nil}
+ b,e:=json.Marshal(items);if e!=nil{return nil}
+ return C.CString(string(b))
 }
