@@ -1,5 +1,7 @@
 # VelaRoute · продолжение работы
 
-С 18 декабря 2026 года актуальная точка входа — [main/START_HERE.md](https://github.com/maratrubinov-creator/velaroute/blob/main/START_HERE.md). Сверьте [HANDOFF](https://github.com/maratrubinov-creator/velaroute/blob/main/HANDOFF.md), [историю](https://github.com/maratrubinov-creator/velaroute/blob/main/CHANGELOG.md), последние [выпуски](https://github.com/maratrubinov-creator/velaroute/releases) и результаты CI. Здесь сохранены [правила](AGENTS.md) и старые документы. Версии 0.1.0 и задачи VLESS относятся к прототипам.
+Откройте [START_HERE.md в main](https://github.com/maratrubinov-creator/velaroute/blob/main/START_HERE.md). Там находятся порядок восстановления контекста и готовый запрос для нового чата.
 
-> Продолжи разработку VelaRoute. Прочитай AGENTS.md в docs/chat-handoff и START_HERE.md, HANDOFF.md, README.md, CHANGELOG.md в main. Сравни main с release/windows и release/android. Рабочие клиенты расположены в windows/awg и mobile. Отделяй результаты CI от полевых испытаний.
+[Правила](https://github.com/maratrubinov-creator/velaroute/blob/main/AGENTS.md) · [Передача проекта](https://github.com/maratrubinov-creator/velaroute/blob/main/HANDOFF.md) · [История](https://github.com/maratrubinov-creator/velaroute/blob/main/CHANGELOG.md) · [Сборка](https://github.com/maratrubinov-creator/velaroute/blob/main/local-build/README.md)
+
+Эта ветка хранит [архивные материалы](https://github.com/maratrubinov-creator/velaroute/tree/59efde6350fdfa30b9f4f209319496a7e25c04ad). Проверяйте версии, статус подписи и порядок публикации по main. Не запускайте сборку из этой ветки.
