@@ -22,8 +22,19 @@ python windows/awg/prepare.py
 if ($LASTEXITCODE) {throw 'Windows build failed'}
 Copy-Item windows/awg/engine upstream/velaroute -Recurse
 New-Item dist -ItemType Directory
-Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile driver.zip
-if ((Get-FileHash driver.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') {throw 'Wintun checksum mismatch'}
+$driverHash='07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51'
+$cacheDir=Join-Path $PSScriptRoot 'cache'
+$archive=Join-Path $cacheDir 'wintun-0.14.1.zip'
+if((Test-Path -LiteralPath $archive -PathType Leaf) -and (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -eq $driverHash){
+ Copy-Item -LiteralPath $archive -Destination driver.zip
+ Write-Host 'Using verified Wintun 0.14.1 cache'
+}else{
+ Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile driver.zip -ConnectionTimeoutSeconds 20 -OperationTimeoutSeconds 30 -MaximumRetryCount 2 -RetryIntervalSec 3
+ if((Get-FileHash driver.zip -Algorithm SHA256).Hash -ne $driverHash){throw 'Wintun checksum mismatch'}
+ New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+ Copy-Item -LiteralPath driver.zip -Destination $archive -Force
+}
+if((Get-FileHash driver.zip -Algorithm SHA256).Hash -ne $driverHash){throw 'Wintun checksum mismatch'}
 Expand-Archive driver.zip driver
 Copy-Item driver/wintun/bin/amd64/wintun.dll upstream/velaroute/
 Copy-Item driver/wintun/LICENSE.txt dist/WINTUN-LICENSE.txt
