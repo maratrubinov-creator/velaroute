@@ -66,19 +66,31 @@ function Get-MissingAssets($record,$paths){
  }
  foreach($path in $paths){if($expected.ContainsKey([IO.Path]::GetFileName($path))){$path}}
 }
-function Assert-PrivateDraft($record,$repository,$tag){
- if($repository -cne $repo -or !$record.isDraft -or $record.isPrerelease -or $record.name -cne "VelaRoute $tag" -or $record.targetCommitish -cne $Commit){
+function Assert-VelaDraft($record,$repository,$tag){
+ if(!$record.isDraft -or $record.isPrerelease -or $record.name -cne "VelaRoute $tag" -or $record.tagName -cne $tag){
   throw "Unrecognized draft left unchanged: $repository $tag"
  }
  Assert-ReleaseSource
+ $target=$Commit
+ if($repository -cne $repo){
+  if($repository -ceq $pub -and $tag -ceq $android){$notes='Android ARM64. Обновление через настройки VelaRoute.'}
+  elseif($repository -ceq $winPub -and $tag -ceq $win){$notes='Windows x64. Установщик без подписи Authenticode.'}
+  else{throw 'Wrong public channel'}
+  $branch=gh api "repos/$repository" --jq .default_branch
+  $target=gh api "repos/$repository/commits/$branch" --jq .sha
+  $detail=gh api "repos/$repository/releases/$($record.databaseId)" | ConvertFrom-Json
+  if(!$branch -or $target -cnotmatch '^[a-f0-9]{40}$' -or $record.targetCommitish -cnotin @($branch,$target) -or
+     $detail.author.login -cne ($repo -split '/')[0] -or $detail.body -cne $notes -or !$detail.draft -or
+     $detail.id -ne $record.databaseId -or $detail.tag_name -cne $tag){throw 'Public draft identity mismatch'}
+ }elseif($record.targetCommitish -cne $Commit){throw 'Wrong source commit'}
  $refs=@(gh api "repos/$repository/git/matching-refs/tags/$tag" --jq '.[] | [.ref,.object.sha] | @tsv')
  foreach($line in $refs){
   $pair=$line -split "\s+"
-  if($pair[0] -ceq "refs/tags/$tag" -and $pair[1] -cne $Commit){throw "Tag conflict: $tag"}
+  if($pair[0] -ceq "refs/tags/$tag" -and $pair[1] -cne $target){throw "Tag conflict: $tag"}
  }
 }
-function Resume-PrivateDraft($record,$repository,$tag,$paths,$latest){
- Assert-PrivateDraft $record $repository $tag
+function Resume-VelaDraft($record,$repository,$tag,$paths,$latest){
+ Assert-VelaDraft $record $repository $tag
  $missing=@(Get-MissingAssets $record $paths)
  if($missing.Count){
   Write-Host "Restoring $($missing.Count) missing asset(s) for $repository $tag"
@@ -86,7 +98,7 @@ function Resume-PrivateDraft($record,$repository,$tag,$paths,$latest){
  }
  $fresh=Get-ReleaseRecord $repository $tag
  if($fresh.databaseId -ne $record.databaseId){throw 'Draft changed during recovery'}
- Assert-PrivateDraft $fresh $repository $tag
+ Assert-VelaDraft $fresh $repository $tag
  if(@(Get-MissingAssets $fresh $paths).Count){throw "Incomplete draft: $tag"}
  Write-Host "Publishing verified draft $repository $tag"
  gh api --method PATCH "repos/$repository/releases/$($fresh.databaseId)" -F draft=false -f "make_latest=$latest" --silent | Out-Host
@@ -119,7 +131,7 @@ function Send-VelaRelease($repository,$tag,$platform,$latest){
   gh @argsList @paths
  }
  $release=Get-ReleaseRecord $repository $tag
- if($release.isDraft){$release=Resume-PrivateDraft $release $repository $tag @($paths) $latest}
+ if($release.isDraft){$release=Resume-VelaDraft $release $repository $tag @($paths) $latest}
  if($release.isDraft -or $release.isPrerelease){throw "Not published: $repository $tag"}
  if($repository -ceq $repo -and (gh api "repos/$repo/commits/$tag" --jq .sha) -cne $Commit){throw "Wrong source tag: $tag"}
  foreach($name in $names){
