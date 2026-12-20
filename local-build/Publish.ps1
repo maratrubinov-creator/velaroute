@@ -87,7 +87,10 @@ if($Publish){
  if((gh api user --jq .login) -ne 'maratrubinov-creator'){throw 'Check GitHub CLI account'}
  if($Commit -notmatch '^[a-f0-9]{40}$' -or (gh api "repos/$repo/commits/main" --jq .sha) -ne $Commit){throw 'Source is no longer main'}
  & "$PSScriptRoot/Publish.ps1" -Root $Root -Commit $Commit
- $previous=Invoke-RestMethod "https://github.com/$pub/releases/latest/download/update.json" -TimeoutSec 30
+ $previousTag=gh api "repos/$pub/releases/latest" --jq .tag_name
+ if($previousTag -notmatch '^v\d+\.\d+\.\d+-android\.\d+$'){throw 'Invalid Android Latest tag'}
+ $previous=Invoke-RestMethod "https://github.com/$pub/releases/download/$previousTag/update.json" -TimeoutSec 30
+ if("v$($previous.version)" -ne $previousTag){throw 'Android Latest metadata mismatch'}
  if(!$previous.code -or $meta.code -lt $previous.code -or ($meta.code -eq $previous.code -and $meta.sha256 -ne $previous.sha256)){throw 'Android versionCode conflict'}
  $publicTag=gh release list -R $winPub --limit 100 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName'
  if($publicTag -and $publicTag -ne $win -and [version]($publicTag.TrimStart('v') -split '-')[0] -ge [version]($win.TrimStart('v') -split '-')[0]){throw 'Windows public release conflict'}
@@ -102,11 +105,13 @@ Send-VelaRelease $pub $android Android "true"
 Send-VelaRelease $repo $android Android "false"
 if($Publish){
  for($i=0;$i -lt 6;$i++){
-  $remote=Invoke-RestMethod "https://github.com/$pub/releases/latest/download/update.json" -TimeoutSec 30 -MaximumRetryCount 2
-  if($remote.sha256 -eq $meta.sha256){break}
+  $nonce=[guid]::NewGuid().ToString('N')
+  $remote=Invoke-RestMethod "https://github.com/$pub/releases/latest/download/update.json?check=$nonce" -Headers @{'Cache-Control'='no-cache'} -TimeoutSec 30 -MaximumRetryCount 2
+  if($remote.sha256 -eq $meta.sha256 -and $remote.code -eq $meta.code -and $remote.version -eq $meta.version){break}
   Start-Sleep -Seconds 3
  }
- if($remote.sha256 -ne $meta.sha256 -or $remote.code -ne $meta.code -or $remote.version -ne $meta.version){throw 'Update metadata not available yet'}
+ if($i -eq 6){throw "Android Latest mismatch: expected $android ($($meta.code)), received $($remote.version) ($($remote.code))"}
+ if((gh api "repos/$pub/releases/latest" --jq .tag_name) -ne $android){throw 'Android Latest changed'}
  if((gh api "repos/$repo/releases/latest" --jq .tag_name) -ne $win){throw 'Windows Latest changed'}
  Write-Host "Published and verified $win and $android"
 }

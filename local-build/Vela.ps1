@@ -61,7 +61,8 @@ if($release){
  $code=[int](Select-String '^\s*versionCode (\d+)' mobile/build.gradle).Matches[0].Groups[1].Value
  $last=gh api "repos/$repo/releases/latest" --jq .tag_name
  $public=gh api "repos/$repo-android/releases/latest" --jq .tag_name
- $old=Invoke-RestMethod "https://github.com/$repo-android/releases/latest/download/update.json" -TimeoutSec 30
+ if($public -notmatch '^v\d+\.\d+\.\d+-android\.\d+$'){throw 'Invalid Android Latest tag'}
+ $old=Invoke-RestMethod "https://github.com/$repo-android/releases/download/$public/update.json" -TimeoutSec 30
  if("v$($old.version)" -ne $public -or !$old.code){throw 'Android Latest and update.json disagree'}
  if("v$win" -eq $last -and "v$android" -eq $public -and $code -eq $old.code){
   Write-Host 'Both versions already published. No changes.';return
