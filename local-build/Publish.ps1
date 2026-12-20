@@ -78,10 +78,23 @@ function Assert-VelaDraft($record,$repository,$tag){
   else{throw 'Wrong public channel'}
   $branch=gh api "repos/$repository" --jq .default_branch
   $target=gh api "repos/$repository/commits/$branch" --jq .sha
-  $detail=gh api "repos/$repository/releases/$($record.databaseId)" | ConvertFrom-Json
-  if(!$branch -or $target -cnotmatch '^[a-f0-9]{40}$' -or $record.targetCommitish -cnotin @($branch,$target) -or
-     $detail.author.login -cne ($repo -split '/')[0] -or $detail.body -cne $notes -or !$detail.draft -or
-     $detail.id -ne $record.databaseId -or $detail.tag_name -cne $tag){throw 'Public draft identity mismatch'}
+  # GitHub CLI emits UTF-8 even when Windows PowerShell inherited OEM 866.
+  $previousEncoding=[Console]::OutputEncoding
+  try{
+   [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+   $detail=gh api "repos/$repository/releases/$($record.databaseId)" | ConvertFrom-Json
+  }finally{[Console]::OutputEncoding=$previousEncoding}
+  $checks=[ordered]@{
+   branch=($branch -and $target -cmatch '^[a-f0-9]{40}$')
+   target=($record.targetCommitish -cin @($branch,$target))
+   author=($detail.author.login -ceq ($repo -split '/')[0])
+   notes=(([string]$detail.body).TrimEnd() -ceq $notes)
+   draft=($detail.draft -eq $true)
+   id=($detail.id -eq $record.databaseId)
+   tag=($detail.tag_name -ceq $tag)
+  }
+  $invalid=@($checks.Keys | Where-Object {!$checks[$_]})
+  if($invalid.Count){throw "Public draft identity mismatch: $($invalid -join ', ')"}
  }elseif($record.targetCommitish -cne $Commit){throw 'Wrong source commit'}
  $refs=@(gh api "repos/$repository/git/matching-refs/tags/$tag" --jq '.[] | [.ref,.object.sha] | @tsv')
  foreach($line in $refs){

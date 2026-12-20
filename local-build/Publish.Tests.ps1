@@ -32,7 +32,11 @@ function gh {
   default{
    if($args[1] -eq "repos/$pub"){return 'main'}
    if($args[1] -eq "repos/$pub/commits/main"){return ('b'*40)}
-   if($args[1] -eq "repos/$pub/releases/7"){return $state.detail|ConvertTo-Json}
+   if($args[1] -eq "repos/$pub/releases/7"){
+    $json=$state.detail|ConvertTo-Json -Compress
+    $json | & "$PSHOME/pwsh.exe" -NoProfile -Command '[Console]::InputEncoding=[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Console]::Write([Console]::In.ReadToEnd())'
+    return
+   }
    if($args[1] -like '*/git/ref/heads/*'){return $state.source}
    if($args[1] -like '*/git/matching-refs/*'){return}
    throw 'Unexpected call'
@@ -66,7 +70,7 @@ $state.record=Draft
 $state.record.targetCommitish='main'
 $state.detail=@{author=@{login='other'};body='Android ARM64. Обновление через настройки VelaRoute.';draft=$true;id=7;tag_name=$tag}
 function Resume-PublicTest {Resume-VelaDraft $state.record $pub $tag $paths 'true'}
-try{Resume-PublicTest;throw 'Accepted wrong author'}catch{if($_.Exception.Message -ne 'Public draft identity mismatch'){throw}}
+try{Resume-PublicTest;throw 'Accepted wrong author'}catch{if($_.Exception.Message -ne 'Public draft identity mismatch: author'){throw}}
 $state.detail.author.login='test'
 if((Resume-PublicTest).isDraft -or $state.uploads -ne 2 -or $state.edits -ne 3){throw 'Public draft'}
 'PASS draft recovery and refusal checks'
