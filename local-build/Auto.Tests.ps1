@@ -44,6 +44,50 @@ try{
  $state.fail=$false
  Invoke-AutoCheck -Retry
  if($state.calls -ne 3){throw 'Retry failed'}
+ # Simulate independent scheduler starts, including an API error between polls.
+ $state.main=$state.approved='d'*40
+ $lockTest=[IO.File]::Open("$dir/run.lock",'OpenOrCreate','ReadWrite','None')
+ try{Invoke-ReleasePoll}finally{$lockTest.Dispose()}
+ if($state.calls -ne 3){throw 'Parallel release'}
+ New-Item "$dir/stop" -ItemType File | Out-Null
+ Invoke-ReleasePoll
+ if(Test-Path "$dir/last-check.txt"){throw 'Stop ignored'}
+ Remove-Item -LiteralPath "$dir/stop"
+ $state.approved='invalid'
+ try{Invoke-ReleasePoll;throw 'Invalid poll passed'}catch{if($_.Exception.Message -ne 'Invalid release ref'){throw}}
+ if(!(Test-Path "$dir/last-check.txt") -or (Test-Path "$dir/last-success.txt")){throw 'Wrong failure status'}
+ $state.approved=$state.main
+ Invoke-ReleasePoll
+ Invoke-ReleasePoll
+ if($state.calls -ne 4 -or !(Test-Path "$dir/last-success.txt")){throw 'Repeated poll failed'}
+ # Task Scheduler doubles. Never register or start a real task in this test.
+ $state.task=$null
+ $state.starts=0
+ function Get-ScheduledTask {param($TaskPath,$TaskName,$ErrorAction) $state.task}
+ function New-ScheduledTaskAction {param($Execute,$Argument,$WorkingDirectory) @{Execute=$Execute;Arguments=$Argument}}
+ function New-ScheduledTaskPrincipal {param($UserId,$LogonType,$RunLevel) if($RunLevel -ne 'Limited' -or $LogonType -ne 'Interactive'){throw 'Invalid principal'}; $UserId}
+ function New-ScheduledTaskTrigger {
+  param([switch]$AtLogOn,[switch]$Once,$At,$User,$RepetitionInterval)
+  if($AtLogOn){return @{User=$User}}
+  if(!$Once -or !$At -or $RepetitionInterval.TotalMinutes -ne 5){throw 'Invalid interval'}
+  @{Repetition=@{Interval='PT5M'}}
+ }
+ function New-ScheduledTaskSettingsSet {
+  param($ExecutionTimeLimit,$MultipleInstances,[switch]$AllowStartIfOnBatteries,[switch]$DontStopIfGoingOnBatteries,[switch]$StartWhenAvailable)
+  if($MultipleInstances -ne 'IgnoreNew' -or !$StartWhenAvailable){throw 'Unsafe settings'}
+  'ok'
+ }
+ function Register-ScheduledTask {
+  param($TaskName,$TaskPath,$Action,$Principal,$Trigger,$Settings,[switch]$Force)
+  if($Force.IsPresent -ne [bool]$state.task -or $Trigger.Count -ne 2){throw "Unexpected registration $Force $($Trigger.Count) $([bool]$state.task) $($Force.IsPresent)"}
+  $state.task=@{TaskName=$TaskName;Actions=@($Action);Triggers=$Trigger;State='Ready'}
+ }
+ function Start-ScheduledTask {param($TaskName,$TaskPath) $state.starts++}
+ Install-ReleaseSchedule 'C:\Пример папки\Auto.ps1' 'tester'
+ Install-ReleaseSchedule 'C:\Пример папки\Auto.ps1' 'tester'
+ try{Install-ReleaseSchedule 'C:\other.ps1' 'tester';throw 'Foreign task overwritten'}catch{if($_.Exception.Message -notlike 'Unexpected task action*'){throw}}
+ if($state.starts -ne 2){throw 'Incorrect start count'}
+ 'PASS: lock contention, stop, recovery, repeat checks, install, upgrade, foreign task rejection'
  'PASS: mismatched ref, invalid SHA, writer policy, deduplication, reconciled release, failure hold, explicit retry'
 }finally{
  Get-ChildItem -LiteralPath $dir -File | Remove-Item

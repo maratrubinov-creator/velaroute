@@ -16,7 +16,7 @@ if not exist "%base%tools\pwsh\pwsh.exe" goto missing
 cd /d "%base%" || goto missing
 set "mode=%~1"
 if defined mode goto execute
-echo 1. Install and start automatic release
+echo 1. Install or update automatic release schedule
 echo 2. Status
 echo 3. Check access
 echo 4. Retry failed release
