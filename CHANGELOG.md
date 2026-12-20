@@ -1,5 +1,9 @@
 # История выпусков
 
+## 0.12.0 · кандидат · 20 декабря 2026
+
+[Раздельное туннелирование и проверки](docs/split-tunneling.md). Android поддерживает два режима выбора приложений. Windows использует явный HTTP CONNECT по списку EXE. Проверки на устройствах ещё не завершены. Последний опубликованный выпуск — 0.11.1.
+
 ## 0.11.1 · 20 декабря 2026
 
 [Windows x64](https://github.com/maratrubinov-creator/velaroute-windows/releases/tag/v0.11.1-awg.1) · [Android ARM64](https://github.com/maratrubinov-creator/velaroute-android/releases/tag/v0.11.1-android.11) · [PR №11](https://github.com/maratrubinov-creator/velaroute/pull/11)

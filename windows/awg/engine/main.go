@@ -9,6 +9,8 @@ import (
  "bytes"
  "errors"
  "io"
+ "encoding/json"
+ "unicode/utf8"
  "os"
  "path/filepath"
  "strings"
@@ -32,7 +34,7 @@ func main(){
  profile=filepath.Join(root,name+".conf.dpapi")
  exe=filepath.Join(root,"VelaService.exe")
  conf.PresetRootDirectory(root)
- if os.Args[1]=="service"{if tunnel.Run(profile,configureDNS)!=nil{os.Exit(11)};return}
+ if os.Args[1]=="service"{stopDirect,err:=startDirect(root);if err!=nil{os.Exit(11)};defer stopDirect();if tunnel.Run(profile,configureDNS)!=nil{os.Exit(11)};return}
  os.Exit(run(os.Args[1]))
 }
 
@@ -78,7 +80,8 @@ func run(cmd string)int{
  guard:=guardErr==nil
  if cmd=="settings"{
   mode,e:=dnsMode(root);if e!=nil{return 18}
-  fmt.Printf("%d %s %s %d %t",mode,cached(true).Version,cached(false).Version,activeProvider(root),guard);return 0
+  fmt.Printf("%d %s %s %d %t",mode,cached(true).Version,cached(false).Version,activeProvider(root),guard)
+  paths,err:=appPaths(root);if err!=nil{fmt.Print("\n!")}else{for _,p:=range paths{fmt.Print("\n",p)}};return 0
  }
  if cmd=="list"||cmd=="ping"{
   rows,e:=entries();if e!=nil{return 18}
@@ -120,6 +123,27 @@ func run(cmd string)int{
  switch cmd{
  case "update-hy","update-awg","reset-hy","reset-awg":
   return componentUpdate(strings.HasSuffix(cmd,"-hy"),strings.HasPrefix(cmd,"reset-"))
+ case "direct-toggle","direct-clear":
+  if prepare()!=nil{return 18}
+  var paths []string
+  if cmd=="direct-toggle"{
+   saved,err:=appPaths(root);if err!=nil{return 202}
+   data,err:=io.ReadAll(io.LimitReader(os.Stdin,1025))
+   p:=string(data)
+   if err!=nil||!utf8.Valid(data)||!localExe(p){return 202}
+   removed:=false
+   for _,old:=range saved{
+    if strings.EqualFold(old,p){removed=true}else{paths=append(paths,old)}
+   }
+   if !removed{
+    info,err:=os.Stat(p)
+    if err!=nil||!info.Mode().IsRegular()||len(paths)>=32{return 202}
+    paths=append(paths,p)
+   }
+  }
+  encoded,err:=json.Marshal(paths)
+  if err!=nil||atomic(filepath.Join(root,"direct.json"),encoded)!=nil{return 18}
+  return 201
  case "guard-toggle":
   if prepare()!=nil{return 18}
   if guard{if os.Remove(guardPath)!=nil{return 18}}else if atomic(guardPath,[]byte{1})!=nil{return 18}

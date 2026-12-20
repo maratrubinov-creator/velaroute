@@ -52,6 +52,9 @@ class VelaUi(private val a:Main) {
     private var quality by mutableIntStateOf(0)
     private var log by mutableStateOf("")
     private var guard by mutableStateOf(false)
+    private var routing by mutableStateOf(false)
+    private var routeMode by mutableIntStateOf(0)
+    private var routeApps by mutableStateOf(emptySet<String>())
     fun diagnostics(value:String){log=value}
     private var stats by mutableStateOf("")
     fun pingResult(id:Int,value:String){if(profiles.any{it.id==id})latency[id]=value else latency.remove(id)}
@@ -76,6 +79,8 @@ class VelaUi(private val a:Main) {
     fun editor(value:String){draft=value}
     fun reload(){
         val p=a.prefs
+        routeMode=p.getInt("routeMode",0)
+        routeApps=p.getStringSet("routeApps",emptySet())?.toSet().orEmpty()
         log=a.timings();guard=p.getBoolean("guard",false)
         theme=p.getInt("theme",0).coerceIn(themes.indices)
         dns=p.getInt("dns",0).coerceIn(providers.indices)
@@ -102,12 +107,13 @@ class VelaUi(private val a:Main) {
             }
             MaterialTheme(colorScheme=scheme){
                 var settings by rememberSaveable{mutableStateOf(false)}
-                BackHandler(settings){settings=false}
+                val goBack:()->Unit={if(routing)routing=false else settings=false}
+                BackHandler(settings,goBack)
                 Scaffold(modifier=Modifier.semantics { testTagsAsResourceId=true },
                     topBar={TopAppBar(
-                        title={Text(if(settings)"Настройки" else "VelaRoute",fontWeight=FontWeight.SemiBold)},
+                        title={Text(if(routing)"Приложения" else if(settings)"Настройки" else "VelaRoute",fontWeight=FontWeight.SemiBold)},
                         navigationIcon={
-                            if(settings) IconButton(onClick={settings=false}){
+                            if(settings) IconButton(onClick=goBack){
                                 Icon(Icons.AutoMirrored.Rounded.ArrowBack,"Назад")
                             } else Image(painterResource(R.drawable.vela),null,Modifier.padding(start=16.dp,end=10.dp).size(32.dp))
                         },
@@ -120,7 +126,13 @@ class VelaUi(private val a:Main) {
                         text={Text("Добавить профиль")},icon={Icon(Icons.Rounded.Add,null)},onClick={add()})}
                 ){pad->
                     AnimatedContent(settings,Modifier.padding(pad).fillMaxSize(),label="screen"){show->
-                        if(show) Settings() else Home()
+                        if(!show) Home() else if(!routing) Settings() else AppPicker(a,routeMode,routeApps){mode,names->
+                            if(active||locked)a.toast("Сначала отключите VPN") else {
+                                a.prefs.edit().putInt("routeMode",mode).putStringSet("routeApps",names).apply()
+                                routing=false
+                                reload()
+                            }
+                        }
                     }
                 }
                 Modals()
@@ -243,17 +255,24 @@ class VelaUi(private val a:Main) {
             Column(Modifier.widthIn(max=640.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text("Подключение",Modifier.padding(8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.AutoMirrored.Rounded.List,"DNS",providers[dns]){choice="dns"}
+                Setting(Icons.AutoMirrored.Rounded.List,"Раздельное туннелирование",when(routeMode){
+                    AppRouting.EXCLUDE->"Напрямую · ${routeApps.size}"
+                    AppRouting.INCLUDE->"Только через VPN · ${routeApps.size}"
+                    else->"Все приложения через VPN"
+                },"app_routing"){
+                    if(active||locked)a.toast("Сначала отключите VPN") else routing=true
+                }
                 Setting(Icons.Rounded.Lock,"Kill Switch",if(guard)"Включён для полного туннеля" else "Выключен"){
                     if(active||locked)a.toast("Сначала отключите VPN") else {
                         guard=!guard
                         a.prefs.edit().putBoolean("guard",guard).apply()
                     }
                 }
-                Text(if(guard)"Во время работы службы трафик других приложений блокируется при сбое VPN. Прямой доступ к IP сервера отключён. При остановке службы защита снимается." else "Выбор DNS применяется при следующем подключении. Трафик к IP сервера идёт напрямую.",
+                Text(if(guard)"При сбое блокируются только приложения в VPN. Исключения сохраняют прямой доступ. Прямой доступ к IP сервера отключён. При остановке службы защита снимается." else "Выбор DNS применяется при следующем подключении. Трафик к IP сервера идёт напрямую.",
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.11.1 (11)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.12.0 (12)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Время подключения и отключения",log){
                     a.prefs.edit().remove("timings").apply()
                     log=a.timings()

@@ -95,7 +95,7 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
  if cmd!="status"{
   for id in [1,3,4,6,9,16,22]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","direct-toggle"|"direct-clear"=>"Сохранение списка…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -106,6 +106,15 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
   *COMPLETION.lock().unwrap()=Some((code,cmd=="status",stats));
   PostMessageW(window as HWND,DONE,0,0);
  });
+}}
+unsafe fn direct_file(h:HWND)->Option<String>{unsafe {
+ let mut buf=[0u16;32768];
+ let mut d:OPENFILENAMEW=zeroed();let filter=wide("Приложения Windows\0*.exe\0");
+ d.lStructSize=size_of::<OPENFILENAMEW>() as u32;d.hwndOwner=h;d.lpstrFilter=filter.as_ptr();
+ d.lpstrFile=buf.as_mut_ptr();d.nMaxFile=buf.len() as u32;d.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
+ if GetOpenFileNameW(&mut d)==0{return None}
+ let path=std::ffi::OsString::from_wide(&buf[..buf.iter().position(|&x|x==0)?]);
+ path.into_string().ok()
 }}
 unsafe fn file(h:HWND)->Option<(String,Vec<u8>)>{unsafe {
  let mut buf=[0u16;32768];
@@ -130,7 +139,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   else if code<2||id==7{PostMessageW(h,WM_COMMAND,cmd as usize,GetDlgItem(h,id) as isize);}
  }
  if poll&&pending==121{PostMessageW(h,WM_COMMAND,21,0);}
- if !poll&&(90..=99).contains(&code){
+ if !poll&&matches!(code,90..=99|201|202){
   label(h,12,match code{
    90=>"В последнем выпуске нет более новой сборки движка.",
    91=>"Движок обновлён. Новая версия будет использована при подключении.",
@@ -140,6 +149,8 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
    99=>"Настройка Kill Switch сохранена.",
    97=>"Kill Switch требует полного туннеля. Проверьте AllowedIPs.",
    98=>"Не удалось включить Kill Switch. Туннель остановлен.",
+   201=>"Список приложений сохранён. Изменения вступят в силу при подключении.",
+   202=>"Проверьте путь к локальному EXE и лимит 32 приложений. Повреждённый список можно очистить.",
    95=>"DNS сохранён. Новая настройка применяется при подключении.",
    _=>"Восстановлена встроенная версия движка."
   });
