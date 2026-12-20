@@ -1,0 +1,180 @@
+name: Android VPN
+on:
+  push:
+    branches: [main, migration/public-client]
+  pull_request:
+    branches: [main]
+    paths: ['mobile/**', 'windows/awg/**', '.github/workflows/android-vpn.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            arch: arm64
+            cc: aarch64
+          - abi: x86_64
+            arch: amd64
+            cc: x86_64
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: HyNetworks/hysteria
+          ref: 9e099131c474a699d2c310bab676d0d717c497f0
+          path: hy
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: windows/awg/.go-version
+          cache-dependency-path: hy/app/go.sum
+      - name: Test and cross-compile VPN engines
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.1.0' 'ndk;28.2.13676358'
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          javac -d classes mobile/java/{AppRouting,LinkChange}.java mobile/tests/{AppRouting,LinkChange}Test.java
+          java -ea -cp classes app.velaroute.mobile.AppRoutingTest
+          java -ea -cp classes app.velaroute.mobile.LinkChangeTest
+          python3 mobile/stage.py
+          if [ "${{ matrix.arch }}" = amd64 ]; then
+            cp mobile/tests/fixture.go hy/app/mobile/
+            sed -i 's/cfg.ConnFactory=sock;/cfg.ConnFactory=sock;localServer(cfg);/' hy/app/mobile/native.go
+            sed -i '/transport:=newTunnelDNS/a\ localDNS(transport)' hy/app/mobile/native.go
+          fi
+          cd hy/app
+          export GOWORK=off
+          go mod edit -go=1.27.5 -require=github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20261116
+          gofmt -w mobile/*.go
+          go test -tags with_gvisor -mod=mod -v ./mobile
+          export GOOS=android GOARCH=${{ matrix.arch }} CGO_ENABLED=1
+          export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}-linux-android26-clang
+          go build -tags with_gvisor -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Add emulator-only fixture
+        if: matrix.arch == 'amd64'
+        run: |
+          mkdir previous
+          cp -r mobile libvela.so previous/
+          sed -i -E 's/versionCode [0-9]+/versionCode 1/' previous/mobile/build.gradle
+          mkdir previous/build
+          keytool -genkeypair -keystore previous/build/debug.jks -storepass android -keypass android -alias test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=VelaRoute test only"
+          cp mobile/tests/Seed.java previous/mobile/java/
+          sed -i '/^        tick.run();/a\        Seed.run(this);' previous/mobile/java/Main.java
+          (cd previous && bash mobile/build.sh seed)
+          mv previous/build/upgrade.apk previous/build/VelaRoute-Android-x86_64.apk
+          bash mobile/tests/probe.sh
+          sed -i '/super.onActivityResult(request,result,data);/a\        if(request==88){if(result!=RESULT_OK)throw new AssertionError("probe failed");Smoke.afterProbe.run();return;}' mobile/java/Main.java
+          cp mobile/tests/Smoke.java mobile/java/
+          sed -i '/^        tick.run();/a\        Smoke.run(this);' mobile/java/Main.java
+      - name: Package and verify Android
+        run: bash mobile/build.sh ${{ matrix.abi }}
+      - name: Enable KVM
+        if: matrix.arch == 'amd64'
+        run: |
+          pip install Pillow==11.3.0
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.arch == 'amd64'
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: bash mobile/tests/run.sh
+      - uses: actions/upload-artifact@v6
+        if: matrix.arch == 'arm64' 
+        with:
+          name: VelaRoute-Android
+          path: build/aligned.apk
+          if-no-files-found: error
+  publish:
+    needs: apk
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && !contains(github.event.head_commit.message, '[preview]')
+    permissions:
+      contents: write
+      actions: read
+    concurrency: velaroute-android-release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          name: VelaRoute-Android
+          path: unsigned
+      - name: Check published version
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sdkmanager 'build-tools;36.1.0'
+          "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump badging unsigned/aligned.apk > badging
+          code=$(sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p" badging)
+          latest=$(gh release view --json tagName --jq .tagName)
+          gh release download "$latest" -p update.json
+          old=$(jq -er '.code | numbers' update.json)
+          [[ "$code" =~ ^[0-9]+$ && "$old" =~ ^[0-9]+$ ]]
+          if (( code > old )); then echo 'publish=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Sign with persistent Android certificate
+        if: steps.release.outputs.publish == 'true'
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING" || { echo "Missing ANDROID_SIGNING"; exit 1; }
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          export STORE_PASS="${SIGNING%%.*}"
+          printf '%s' "${SIGNING#*.}" | base64 -d > "$key"
+          unset SIGNING
+          export PATH="$ANDROID_HOME/build-tools/36.1.0:$PATH"
+          mkdir dist
+          apk=VelaRoute-Android-arm64-v8a.apk
+          apksigner sign --ks "$key" --ks-type PKCS12 --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out "dist/$apk" unsigned/aligned.apk
+          unset STORE_PASS
+          cd dist
+          apksigner verify --verbose --print-certs "$apk" > ../certificate
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 35b91b01cacdce6b03985841217da372f57cd4e70e05a418af12e279481c86ba' ../certificate
+          sha256sum "$apk" > SHA256SUMS
+          aapt2 dump badging "$apk" > ../badging
+          python3 - <<'PY'
+          import json,re,pathlib
+          line=pathlib.Path('../badging').read_text().splitlines()[0]
+          m=re.match(r"package: name='app\.velaroute\.android' versionCode='(\d+)' versionName='(\d+\.\d+\.\d+-android\.\d+)'",line)
+          assert m,line
+          version=m[2]
+          pathlib.Path('update.json').write_text(json.dumps(dict(code=int(m[1]),version=version,sha256=pathlib.Path('SHA256SUMS').read_text().split()[0])))
+          pathlib.Path('../tag').write_text('v'+version)
+          PY
+      - name: Publish verified Android release
+        if: steps.release.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          tag=$(cat tag)
+          cd dist
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "VelaRoute $tag · Android ARM64" --notes "Android 8+. ARM64." VelaRoute-Android-arm64-v8a.apk SHA256SUMS update.json
+          gh release download "$tag" -D verify
+          cmp update.json verify/update.json
+          (cd verify && sha256sum -c ../SHA256SUMS)
+          test "$(gh release view --json tagName --jq .tagName)" = "$tag"
