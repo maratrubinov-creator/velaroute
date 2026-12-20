@@ -173,7 +173,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           tag=$(cat tag)
           cd dist
-          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "VelaRoute $tag · Android ARM64" --notes "Android 8+. ARM64." VelaRoute-Android-arm64-v8a.apk SHA256SUMS update.json
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "VelaRoute $tag · Android ARM64" --notes-file ../mobile/RELEASE.md VelaRoute-Android-arm64-v8a.apk SHA256SUMS update.json
           gh release download "$tag" -D verify
           cmp update.json verify/update.json
           (cd verify && sha256sum -c ../SHA256SUMS)

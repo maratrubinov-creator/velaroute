@@ -43,6 +43,27 @@ public final class Main extends ComponentActivity {
             }finally{Arrays.fill(raw,(byte)0);}
         }catch(Exception|LinkageError ignored){return "";}
     }
+    private boolean testingDNS;
+    void testDNS(){
+        if(testingDNS)return;
+        if(active||locked!=0||QuickVpn.running(this)){toast("Сначала отключите VPN");return;}
+        testingDNS=true;
+        ui.dnsProgress(true);
+        new Thread(()->{
+            String message="Не удалось проверить DNS";
+            try{
+                byte[] result=Bridge.dnsReport();
+                if(result!=null)message=new String(result,StandardCharsets.UTF_8);
+            }catch(RuntimeException|LinkageError ignored){}
+            String report=message;
+            runOnUiThread(()->{
+                testingDNS=false;
+                if(isDestroyed())return;
+                ui.dnsProgress(false);
+                ui.dnsResult(active||QuickVpn.running(this)?"VPN уже включён. Повторите проверку после отключения.":report);
+            });
+        },"DNS check").start();
+    }
     void ping(int id){
         final String blob=prefs.getString("data"+id,null);
         final int dns=prefs.getInt("dns",0);
@@ -60,7 +81,7 @@ public final class Main extends ComponentActivity {
                 }
             }catch(Exception|LinkageError ignored){}
             String label=result;
-            runOnUiThread(()->{if(!isDestroyed())ui.pingResult(id,label);});
+            runOnUiThread(()->{if(!isDestroyed()&&java.util.Objects.equals(blob,prefs.getString("data"+id,null)))ui.pingResult(id,label);});
         });
     }
     protected void onDestroy(){probes.shutdownNow();super.onDestroy();}

@@ -51,6 +51,12 @@ class VelaUi(private val a:Main) {
     private val latency=mutableStateMapOf<Int,String>()
     private var rename by mutableStateOf<Profile?>(null)
     private var quality by mutableIntStateOf(0)
+    private var testingDNS by mutableStateOf(false)
+    private var reportDNS by mutableStateOf<String?>(null)
+    private var hostRevision by mutableStateOf(0)
+    fun dnsProgress(value:Boolean){testingDNS=value}
+    fun dnsResult(value:String){reportDNS=value}
+    fun refreshedProfiles(){hosts.clear();latency.clear();hostRevision++;reload()}
     private var log by mutableStateOf("")
     private var guard by mutableStateOf(false)
     private var routing by mutableStateOf(false)
@@ -149,7 +155,7 @@ class VelaUi(private val a:Main) {
     }
 
     @Composable private fun Home(){
-        LaunchedEffect(profiles){
+        LaunchedEffect(profiles,hostRevision){
             for(p in profiles){
                 if(p.id !in hosts){
                     val host=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){a.profileHost(p.id)}
@@ -305,7 +311,11 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.17.0 (18)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.18.0 (19)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить DNS",if(testingDNS)"Проверка…" else if(active)"Сначала отключите VPN" else "Cloudflare, Quad9 и Google · HTTPS"){
+                    if(active||locked)a.toast("Сначала отключите VPN")
+                    else if(!testingDNS)confirm("Проверить DNS?","Запрос example.com без VPN. Три DNS-сервиса увидят ваш IP.","Проверить"){a.testDNS()}
+                }
                 Setting(Icons.Rounded.Refresh,"Диагностика подключения",log){
                     a.prefs.edit().remove("timings").apply()
                     log=a.timings()
@@ -330,6 +340,11 @@ class VelaUi(private val a:Main) {
     }
 
     @Composable private fun Modals(){
+        reportDNS?.let{result->
+            AlertDialog(onDismissRequest={reportDNS=null},title={Text("Проверка DNS · HTTPS")},
+                text={Text(result+"\n\nМеньшее время означает более быстрый ответ DNS. Настройки не изменены.")},
+                confirmButton={TextButton(onClick={reportDNS=null}){Text("Закрыть")}})
+        }
         if(sheet) ModalBottomSheet(sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),onDismissRequest={sheet=false}){
             Column(Modifier.semantics{testTagsAsResourceId=true}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
