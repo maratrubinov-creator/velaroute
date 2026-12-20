@@ -6,5 +6,6 @@ final class Bridge {
     static native void cancelAttempt();
     static native void disconnect();
     static native int health();
+    static native byte[] exitInfo();
     static native boolean connect(int fd);
 }

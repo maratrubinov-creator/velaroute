@@ -204,6 +204,12 @@ class VelaUi(private val a:Main) {
                 if(unconfirmed)Text(if(detail.startsWith("Hysteria"))"Нет ответа DNS через туннель. Проверьте DNS и доступность сервера." else "Нет свежего обмена ключами. Проверьте сервер и доступ к UDP.",style=MaterialTheme.typography.bodyMedium)
                 if(failed)Text(detail,style=MaterialTheme.typography.bodyMedium)
                 if(active&&stats.isNotEmpty())Text(stats,style=MaterialTheme.typography.bodySmall)
+                if(ready) TextButton(enabled=!locked&&!stats.contains("Проверка IP…"),onClick={
+                    confirm("Внешний IP","Сервис ipwho.is увидит адрес выхода VPN. Проверить страну и провайдера?","Проверить"){
+                        try{a.startService(android.content.Intent(a,Tunnel::class.java).setAction("exit-info"))}
+                        catch(_:IllegalStateException){stats+="\nСлужба недоступна"}
+                    }
+                }){Text("Внешний IP и провайдер")}
                 if(chosen!=null||active) Button(onClick={a.toggle()},enabled=!locked,
                     modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Icon(if(active)Icons.Rounded.Close else Icons.Rounded.PlayArrow,null)
@@ -296,7 +302,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.15.1 (16)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.16.0 (17)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Диагностика подключения",log){
                     a.prefs.edit().remove("timings").apply()
                     log=a.timings()

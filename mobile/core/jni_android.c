@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <stdlib.h>
+#include <string.h>
 #include "_cgo_export.h"
 
 JNIEXPORT jstring JNICALL Java_app_velaroute_mobile_Bridge_prepare(JNIEnv *env,jclass cls,jbyteArray data,jint mode) {
@@ -10,6 +11,15 @@ JNIEXPORT jstring JNICALL Java_app_velaroute_mobile_Bridge_prepare(JNIEnv *env,j
     (*env)->ReleaseByteArrayElements(env,data,buf,JNI_ABORT);
     if(!result) return NULL;
     jstring value=(*env)->NewStringUTF(env,result);
+    free(result);
+    return value;
+}
+JNIEXPORT jbyteArray JNICALL Java_app_velaroute_mobile_Bridge_exitInfo(JNIEnv *env,jclass cls){
+    char *result=ExitInfo();
+    if(!result)return NULL;
+    jsize n=(jsize)strlen(result);
+    jbyteArray value=(*env)->NewByteArray(env,n);
+    if(value)(*env)->SetByteArrayRegion(env,value,0,n,(const jbyte*)result);
     free(result);
     return value;
 }
