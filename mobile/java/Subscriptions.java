@@ -67,7 +67,7 @@ final class Subscriptions {
             }
         },"Subscription").start();
     }
-    private void apply(String url,List<String[]> rows){
+    void apply(String url,List<String[]> rows){
         int count=prefs().getInt("count",0),selected=a.selected();
         Map<String,Integer> prior=new HashMap<>();
         for(int i=1;i<=count;i++)if(prefs().contains("feedKey"+i))prior.put(prefs().getString("feedKey"+i,""),i);

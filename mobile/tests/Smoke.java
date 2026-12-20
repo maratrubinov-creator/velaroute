@@ -37,6 +37,22 @@ final class Smoke {
             if(!"AmneziaWG".equals(Bridge.prepare(raw,-1)))throw new AssertionError();
             String encrypted=Vault.seal(raw), hyBlob=Vault.seal(hy);
             if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError();
+            String feedUrl=Vault.seal("https://example.org/private-test-token".getBytes(StandardCharsets.UTF_8));
+            java.util.List<String[]> feed=new java.util.ArrayList<>();
+            feed.add(new String[]{"north","North","Hysteria 2",hyBlob});
+            feed.add(new String[]{"south","South","Hysteria 2",hyBlob});
+            a.feeds.apply(feedUrl,feed);
+            if(a.selected()!=1||a.prefs.getInt("count",0)!=3||!a.prefs.contains("data3"))throw new AssertionError("subscription import");
+            a.prefs.edit().putString("name2","Custom").putInt("selected",2).commit();
+            feed.remove(1);
+            String nextBlob=Vault.seal(hy);
+            feed.get(0)[3]=nextBlob;
+            a.feeds.apply(feedUrl,feed);
+            if(!nextBlob.equals(a.prefs.getString("data2",""))||!"Custom".equals(a.prefs.getString("name2",""))||a.prefs.contains("data3"))throw new AssertionError("subscription refresh");
+            a.feeds.detach();
+            if(a.prefs.contains("feedUrl")||!a.prefs.contains("data2")||a.prefs.contains("feedKey2"))throw new AssertionError("subscription detach");
+            if(Bridge.subscription("http://127.0.0.1/".getBytes(StandardCharsets.UTF_8))!=null)throw new AssertionError("unsafe feed");
+            Log.i("VelaTest","Subscription refresh and detach OK");
             a.prefs.edit().remove("protocol1").putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();
             a.ui.reload();
