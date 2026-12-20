@@ -1,6 +1,7 @@
 #![windows_subsystem="windows"]
 #![deny(unsafe_op_in_unsafe_fn)]
 mod fluent;
+mod metrics;
 mod theme;
 mod tray;
 mod recovery;
@@ -80,11 +81,11 @@ unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){unsafe {
 }}
 fn engine(cmd:&str,data:&[u8],stats:&mut String)->std::io::Result<i32>{
  let exe=std::env::current_exe()?.with_file_name("VelaEngine.exe");
- let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(if cmd=="status"{Stdio::piped()}else{Stdio::null()}).stderr(Stdio::null()).spawn()?;
+ let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(if matches!(cmd,"status"|"exit-info"){Stdio::piped()}else{Stdio::null()}).stderr(Stdio::null()).spawn()?;
  if let Some(mut pipe)=child.stdin.take(){let _=pipe.write_all(data);}
  for _ in 0..400{
   if let Some(s)=child.try_wait()?{
-   if let Some(out)=child.stdout.take(){let _=out.take(160).read_to_string(stats);}
+   if let Some(out)=child.stdout.take(){let _=out.take(1024).read_to_string(stats);}
    return Ok(s.code().unwrap_or(10))
   }
   std::thread::sleep(std::time::Duration::from_millis(100));
@@ -92,7 +93,7 @@ fn engine(cmd:&str,data:&[u8],stats:&mut String)->std::io::Result<i32>{
  let _=child.kill();let _=child.wait();Ok(23)
 }
 unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
- if cmd=="stop"{tray::cancel()}
+ if cmd=="stop"{tray::cancel();metrics::refresh(h,"")}
  if BUSY.replace(true){return}
  POLL.set(cmd=="status");
  if cmd!="status"{
@@ -294,17 +295,18 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
    if let Some(id)=id{request(h,"select",id)}
   }
  },
+ metrics::READY=>metrics::show(h),
  DONE=>{
   let Some((code,poll,stats))=COMPLETION.lock().unwrap().take() else{return 0};
   result(h,code,poll);
   if poll{
-   let title=if stats.is_empty(){"VelaRoute".to_string()}else{format!("VelaRoute  ·  {stats}")};
-   SetWindowTextW(h,wide(&title).as_ptr());
+   metrics::refresh(h,&stats);
   }
  },
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
+  if id==23{metrics::lookup(h);return 0}
   if id==21{if BUSY.get(){if POLL.get(){QUEUED.set(121)}}else{fluent::settings(h)}return 0}
   if id==19{theme::cycle(h);return 0}
   if id==17{paste_profile(h);return 0}

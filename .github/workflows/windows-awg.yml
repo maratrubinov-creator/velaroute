@@ -123,6 +123,8 @@ jobs:
           Pop-Location
           python windows/awg/smoke.py
           if ($LASTEXITCODE) {throw "Network smoke failed"}
+          cargo test --locked --manifest-path windows/awg/Cargo.toml
+          if ($LASTEXITCODE) {exit 1}
           cargo build --locked --release --manifest-path windows/awg/Cargo.toml
           if ($LASTEXITCODE) {exit 1}
           Copy-Item windows/awg/target/release/velaroute-awg.exe dist/VelaRoute.exe

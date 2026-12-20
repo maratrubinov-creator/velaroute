@@ -53,7 +53,7 @@ pub unsafe fn layout(h:HWND){unsafe {
  let extra=(height-600).min(124);
  let half=(side-52)/2;
  for (id,left,top,width,ht) in [
-  (19,w-452,20,164,38),(21,w-278,20,122,38),(16,w-146,20,122,38),(7,x-155,94,118,36),
+  (19,w-452,20,164,38),(21,w-278,20,122,38),(16,w-146,20,122,38),(7,x-155,94,118,36),(23,x+side-148,85,128,32),
   (9,34,168,x-60,height-312),(15,56,222,x-104,40),
   (22,44,height-116,(x-116)/2,40),(6,56+(x-116)/2,height-116,(x-116)/2,40),(12,26,height-46,w-52,38),
   (11,x+20,119+extra,side-40,29),(13,x+20,151+extra,side-40,40),
@@ -84,7 +84,7 @@ pub unsafe fn paint(h:HWND){unsafe {
   let title=["Название","Домен",if list.right<540{"Тип"}else{"Протокол"},"Пинг"][index];
   txt(dc,area(34+left,136,width,24),title,3,muted_color(),if index==3{DT_RIGHT}else{0});
  }
- txt(dc,area(x+20,94,side-40,24),"Состояние туннеля",3,muted_color(),0);
+ txt(dc,area(x+20,90,side-172,24),"Состояние туннеля",3,muted_color(),0);
  if extra>=78{
   ROWS.with(|rows|{
    let rows=rows.borrow();let current=rows.first().map(|r|r.title.as_str()).unwrap_or("Нет профиля");
@@ -160,6 +160,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  (21,"BUTTON","Настройки",460,20,122,38,btn,0),
  (19,"BUTTON","Тема",400,20,164,38,btn,0),
  (16,"BUTTON","Обновления",588,20,180,38,btn,0),
+ (23,"BUTTON","Внешний IP",420,85,128,32,btn,3),
  (7,"BUTTON","Пинг всех",245,94,118,36,btn,0),
  (22,"BUTTON","Переименовать",44,484,150,40,btn,0),
  (6,"BUTTON","Удалить",44,484,320,40,btn,0),
@@ -171,7 +172,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  (1,"BUTTON","Файл",590,484,158,40,btn,0)]{
  let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_CHILD|style|if id==9{0}else{WS_VISIBLE},x,y,width,height,h,id as usize as _,instance,null());
  SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);
- if (id<10&&id!=2)||id==16||id==22{EnableWindow(c,0);}
+ if (id<10&&id!=2)||id==16||id==22||id==23{EnableWindow(c,0);}
  }
  SendMessageW(GetDlgItem(h,9),LB_SETITEMHEIGHT,0,48);
  SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);

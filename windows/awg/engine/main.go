@@ -113,9 +113,13 @@ func run(cmd string)int{
    return 16
   }
   if q.State!=svc.Stopped{
-   if cmd!="status"{return 17}
+   if cmd!="status"&&cmd!="exit-info"{return 17}
    if q.State==svc.Running{
     hy:=currentHy()
+    if cmd=="exit-info"{
+     windows.CloseHandle(h);h=0
+     return printExit(hy,q.ProcessId)
+    }
     printStats(q.ProcessId,hy)
     if hy{return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
