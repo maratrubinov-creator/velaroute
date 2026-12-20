@@ -62,6 +62,9 @@ func syncFeed(cmd,link string)int{
   return 205
  }
  items,e:=downloadFeed(f.URL);if e!=nil{return 204}
+ return applyFeed(cmd,f,current,items)
+}
+func applyFeed(cmd string,f feedState,current []byte,items []feedItem)int{
  next:=feedState{URL:f.URL,Updated:time.Now().Unix()}
  counts:=map[string]int{}
  var selected []byte
