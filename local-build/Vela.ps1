@@ -73,9 +73,37 @@ if($release){
  if($code -le [int]$old.code){throw 'Android versionCode must increase'}
  Write-Host "Testing $Commit for Windows $win and Android $android"
 }
-if($Task -in 'Windows','All'){& "$PSScriptRoot\Windows.ps1" -Out $Out}
+function Invoke-PairedBuild([string]$WorkDir,[scriptblock]$WindowsBuild,[scriptblock]$AndroidBuild){
+ # Keep the WSL tar input stable while Cargo creates windows/awg/target.
+ # Match the source tree depth used by Android.sh and its output directory.
+ $snapshot=Join-Path $WorkDir 'android/src'
+ $null=New-Item -ItemType Directory -Path "$snapshot/windows"
+ Copy-Item -LiteralPath 'mobile' -Destination $snapshot -Recurse
+ Copy-Item -LiteralPath 'windows/awg' -Destination "$snapshot/windows" -Recurse
+ $job=Start-Job -WorkingDirectory $snapshot -ScriptBlock $AndroidBuild
+ try{
+  & $WindowsBuild
+  Receive-Job -Job $job -Wait -ErrorAction Stop
+  if($job.State -ne 'Completed'){throw "Android build ended in state $($job.State)"}
+ }finally{
+  if($job.State -notin 'Completed','Failed','Stopped'){Stop-Job -Job $job}
+  Remove-Job -Job $job
+ }
+}
+$buildWindows={& "$PSScriptRoot\Windows.ps1" -Out $Out}
+$buildAndroid={
+ $ErrorActionPreference='Stop'
+ $PSNativeCommandUseErrorActionPreference=$false
+ wsl.exe -d Ubuntu-24.04 -- bash ../../../../Android.sh build ../../out 2>&1 | ForEach-Object { "$_" }
+ if($LASTEXITCODE -ne 0){throw "Android build failed (exit $LASTEXITCODE)"}
+}
+if($Task -eq 'All' -and $env:VELA_SERIAL_BUILD -ne '1'){
+ Invoke-PairedBuild $work $buildWindows $buildAndroid
+}else{
+ if($Task -in 'Windows','All'){& $buildWindows}
+ if($Task -in 'Android','All'){& $buildAndroid}
+}
 if($Task -in 'Android','All'){
- wsl.exe -d Ubuntu-24.04 -- bash ../../../../Android.sh build ../../out
  & "$PSScriptRoot\Sign.ps1" -Apk "$Out\aligned.apk" -Out "$Out\Android"
  Copy-Item mobile/README.md "$Out\Android.md"
 }

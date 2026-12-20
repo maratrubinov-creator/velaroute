@@ -30,6 +30,17 @@ unsafe fn txt(dc:HDC,mut r:RECT,s:&str,f:usize,color:u32,align:u32){unsafe {
  SelectObject(dc,prev);
 }}
 fn area(x:i32,y:i32,w:i32,h:i32)->RECT{RECT{left:x,top:y,right:x+w,bottom:y+h}}
+// Left edge and width of each cell, relative to the list client area.
+fn profile_columns(width:i32)->[(i32,i32);4]{
+ let compact=width<540;
+ let (left,right,gap,ping,protocol)=if width<340{(12,6,4,54,36)}
+  else if compact{(14,10,6,62,40)}else{(14,10,14,96,128)};
+ let ping_x=width-right-ping;
+ let protocol_x=ping_x-gap-protocol;
+ let free=(protocol_x-left-2*gap).max(0);
+ let name=free*45/100;
+ [(left,name),(left+name+gap,free-name),(protocol_x,protocol),(ping_x,ping)]
+}
 // The list uses the remaining width and height. Keep the form readable on wide displays.
 unsafe fn bounds(h:HWND)->(i32,i32,i32,i32){unsafe {
  let mut r:RECT=zeroed();GetClientRect(h,&mut r);
@@ -67,9 +78,12 @@ pub unsafe fn paint(h:HWND){unsafe {
  txt(dc,area(215,18,w-685,42),&caption,3,muted_color(),DT_RIGHT);
  for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,white_color(),line_color(),22)}
  txt(dc,area(44,94,152,36),"Профили",2,ink_color(),0);
- txt(dc,area(45,136,135,24),"Название",3,muted_color(),0);
- if x>=550{txt(dc,area(x-302,136,130,24),"Протокол",3,muted_color(),0);}
- txt(dc,area(x-172,136,116,24),"Пинг",3,muted_color(),DT_RIGHT);
+ let mut list:RECT=zeroed();
+ GetClientRect(GetDlgItem(h,9),&mut list);
+ for (index,(left,width)) in profile_columns(list.right).into_iter().enumerate(){
+  let title=["Название","Домен",if list.right<540{"Тип"}else{"Протокол"},"Пинг"][index];
+  txt(dc,area(34+left,136,width,24),title,3,muted_color(),if index==3{DT_RIGHT}else{0});
+ }
  txt(dc,area(x+20,94,side-40,24),"Состояние туннеля",3,muted_color(),0);
  if extra>=78{
   ROWS.with(|rows|{
@@ -106,22 +120,16 @@ pub unsafe fn draw(i:&Item){unsafe {
      rect(dc,tile,tone(rgb(0xe4f1ff),rgb(0x213f60)),tone(rgb(0xe4f1ff),rgb(0x213f60)),12);
      rect(dc,area(r.left+2,r.top+9,4,26),blue_color(),blue_color(),4);
     }
-    let mut a=r;a.left+=14;a.right-=108;a.bottom-=4;
-    let large=r.right>=490;
-    if !large&&row.hy{txt(dc,area(r.left+14,r.top,40,44),"HY2",3,blue_color(),0);a.left+=44;}
-    if large{
-     a.right-=146;
-     txt(dc,area(r.right-260,r.top,132,44),if row.hy{"Hysteria 2"}else{"AmneziaWG"},3,muted_color(),0);
-    }
-    if !row.host.is_empty(){
-     let mut sub=a;
-     sub.top+=23;
-     a.bottom=sub.top;
-     txt(dc,sub,&row.host,3,muted_color(),0);
-    }
-    txt(dc,a,&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
-    let mut b=r;b.left=r.right-108;b.right-=10;b.bottom-=4;
-    txt(dc,b,&row.ping,3,if row.ping.ends_with("мс"){tone(rgb(0x007758),rgb(0x56dbb1))}else{muted_color()},DT_RIGHT);
+    let width=r.right-r.left;
+    let cols=profile_columns(width);
+    let cell=|i:usize|area(r.left+cols[i].0,r.top,cols[i].1,r.bottom-r.top-4);
+    let protocol=match (width<540,row.hy){
+     (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"
+    };
+    txt(dc,cell(0),&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
+    txt(dc,cell(1),if row.host.is_empty(){"—"}else{&row.host},if width<540{3}else{0},ink_color(),0);
+    txt(dc,cell(2),protocol,3,muted_color(),0);
+    txt(dc,cell(3),&row.ping,3,if row.ping.ends_with("мс"){tone(rgb(0x007758),rgb(0x56dbb1))}else{muted_color()},DT_RIGHT);
    }
   });
  }else{
