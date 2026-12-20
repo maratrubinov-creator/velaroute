@@ -113,6 +113,12 @@ pub unsafe fn draw(i:&Item){unsafe {
      a.right-=146;
      txt(dc,area(r.right-260,r.top,132,44),if row.hy{"Hysteria 2"}else{"AmneziaWG"},3,muted_color(),0);
     }
+    if !row.host.is_empty(){
+     let mut sub=a;
+     sub.top+=23;
+     a.bottom=sub.top;
+     txt(dc,sub,&row.host,3,muted_color(),0);
+    }
     txt(dc,a,&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
     let mut b=r;b.left=r.right-108;b.right-=10;b.bottom-=4;
     txt(dc,b,&row.ping,3,if row.ping.ends_with("мс"){tone(rgb(0x007758),rgb(0x56dbb1))}else{muted_color()},DT_RIGHT);

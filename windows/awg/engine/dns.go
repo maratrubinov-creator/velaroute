@@ -162,3 +162,21 @@ func(d *tunnelDNS)probe(ctx context.Context)bool{
   _,e:=r.lookupVia(c,"example.com",h);return e
  })==nil
 }
+
+// Only the configured endpoint host is safe for the profile list.
+// Never resolve it or send a URI, credential, port or control byte to the UI.
+func profileHost(host string) string {
+ if ip,err:=netip.ParseAddr(host);err==nil {
+  if ip.Zone()!=""{return ""}
+  return ip.String()
+ }
+ host=strings.TrimSuffix(host,".")
+ if len(host)>253{return ""}
+ for _,label:=range strings.Split(host,"."){
+  if len(label)==0||len(label)>63||label[0]=='-'||label[len(label)-1]=='-'{return ""}
+  for _,c:=range label{
+   if !(c>='a'&&c<='z'||c>='A'&&c<='Z'||c>='0'&&c<='9'||c=='-'||c=='_'){return ""}
+  }
+ }
+ return host
+}
