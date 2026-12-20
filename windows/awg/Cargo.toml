@@ -1,6 +1,6 @@
 [package]
 name = "velaroute-awg"
-version = "0.16.0-awg.1"
+version = "0.17.0-awg.1"
 edition = "2024"
 rust-version = "1.100.1"
 [dependencies]

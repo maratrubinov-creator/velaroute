@@ -99,7 +99,7 @@ unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
  if cmd!="status"{
   for id in [1,3,4,6,9,16,22]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","direct-toggle"|"direct-clear"=>"Сохранение списка…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"feed-add"|"feed-refresh"|"feed-auto"=>"Проверка подписки…","feed-off"=>"Отключение подписки…","update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","direct-toggle"|"direct-clear"=>"Сохранение списка…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -143,6 +143,17 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   else if code<2||id==7{PostMessageW(h,WM_COMMAND,cmd as usize,GetDlgItem(h,id) as isize);}
  }
  if poll&&pending==121{PostMessageW(h,WM_COMMAND,21,0);}
+ if !poll&&(203..=209).contains(&code){
+  if code!=209{
+   label(h,12,match code{
+    203=>"Подписка обновлена.",204=>"Подписка не обновлена. Проверьте ссылку и формат списка.",
+    205=>"Подписка отключена. Профили сохранены.",206=>"Сначала отключите прежнюю подписку в настройках.",
+    _=>"Нет подписки. Добавьте HTTPS-ссылку."
+   });
+   STATE.set(-1);
+  }
+  request(h,"status",vec![]);return
+ }
  if !poll&&matches!(code,90..=99|201|202){
   label(h,12,match code{
    90=>"В последнем выпуске нет более новой сборки движка.",
@@ -273,6 +284,11 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
   if w==18||w==7{SetTimer(h,2,2500,None);}
   return 1
  },
+ WM_TIMER if w==3=>{
+  if !BUSY.get()&&matches!(STATE.get(),0|1)&&windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{
+   SetTimer(h,3,900000,None);request(h,"feed-auto",vec![])
+  }
+ },
  WM_TIMER if w==2=>{
   if !BUSY.get(){KillTimer(h,2);request(h,"status",vec![])}
  },
@@ -332,6 +348,14 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
      for x in &mut b{if *x==0x2028{*x=10}}
      let v=String::from_utf16_lossy(&b[..n as usize]).into_bytes();b.fill(0);(String::new(),v)
     };
+    if id==3&&String::from_utf8_lossy(&data).trim().starts_with("https://"){
+     let answer=MessageBoxW(h,wide("Добавить подписку с ежедневным обновлением вне VPN? Провайдер увидит ваш IP.\n\nДа — подписка. Нет — разовый импорт.").as_ptr(),wide("Импорт HTTPS").as_ptr(),MB_YESNOCANCEL|MB_ICONQUESTION|MB_DEFBUTTON3);
+     if answer==IDYES{
+      label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
+      request(h,"feed-add",data);return 0
+     }
+     if answer!=IDNO{return 0}
+    }
     let mut payload=name.into_bytes();
     payload.push(10);payload.extend(data);
     label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
@@ -366,7 +390,7 @@ fn main(){unsafe{
  let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute").as_ptr(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
  if h.is_null(){return}
  fluent::controls(h,instance);theme::init(h);
- fluent::layout(h);tray::init(h);if !tray::login(){ShowWindow(h,SW_SHOWMAXIMIZED);}request(h,"status",vec![]);SetTimer(h,1,4000,None);
+ fluent::layout(h);tray::init(h);if !tray::login(){ShowWindow(h,SW_SHOWMAXIMIZED);}request(h,"status",vec![]);SetTimer(h,1,4000,None);SetTimer(h,3,15000,None);
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
   let prefs=fluent::settings_window();
   if !prefs.is_null(){

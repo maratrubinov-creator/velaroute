@@ -31,6 +31,7 @@ func preserve() error {
  data,e:=os.ReadFile(profile)
  if os.IsNotExist(e){return nil}
  if e!=nil{return e}
+ f,e:=loadFeed();if e!=nil{return e};if f.find(identity(data))!=nil{return nil}
  return atomic(archive(identity(data)),data)
 }
 func readEntry(data []byte)entry{
@@ -50,6 +51,8 @@ func entries()([]entry,error){
  data,e:=os.ReadFile(profile)
  current:=""
  if e==nil{current=identity(data);rows=append(rows,readEntry(data))}else if !os.IsNotExist(e){return nil,e}
+ feed,e:=loadFeed();if e!=nil{return nil,e}
+ for _,r:=range feed.Profiles{if identity(r.Blob)!=current{rows=append(rows,readEntry(r.Blob))}}
  files,e:=os.ReadDir(root)
  if os.IsNotExist(e){return rows,nil}
  if e!=nil{return nil,e}
@@ -58,7 +61,7 @@ func entries()([]entry,error){
   path:=filepath.Join(root,f.Name())
   b,e:=os.ReadFile(path)
   if e!=nil||archive(identity(b))!=path{return nil,invalid}
-  if identity(b)!=current{rows=append(rows,readEntry(b))}
+  if identity(b)!=current&&feed.find(identity(b))==nil{rows=append(rows,readEntry(b))}
  }
  return rows,nil
 }
@@ -66,7 +69,9 @@ func choose(remove bool)int{
  items,e:=entries()
  if e!=nil{return 18}
  if len(items)==0{return 0}
+ f,e:=loadFeed();if e!=nil{return 18}
  if remove{
+  if f.drop(items[0].id)!=nil{return 18}
   if e=os.Remove(archive(items[0].id));e!=nil&&!os.IsNotExist(e){return 18}
   if len(items)==1{if os.Remove(profile)!=nil{return 18};return 0}
   items=items[1:]
@@ -76,7 +81,7 @@ func choose(remove bool)int{
   for len(items)>0&&items[0].id!=string(b){items=items[1:]}
   if len(items)==0{return 24}
  }
- b,e:=os.ReadFile(archive(items[0].id))
+ b:=f.find(items[0].id);if b==nil{b,e=os.ReadFile(archive(items[0].id))}
  if e!=nil||identity(b)!=items[0].id{return 18}
  if !remove&&preserve()!=nil{return 18}
  if atomic(profile,b)!=nil{return 18}
@@ -169,6 +174,8 @@ func renameSelected()int{
  }
  // Current profile is still intact if removing the redundant archive fails.
  if e:=os.Remove(archive(id));e!=nil&&!os.IsNotExist(e){return 18}
+ f,e:=loadFeed();if e!=nil{return 18}
  if save(text)!=nil{return 18}
+ if f.drop(id)!=nil{return 18}
  return 1
 }
