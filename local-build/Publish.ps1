@@ -43,6 +43,55 @@ try{
 $setup=(Get-Item "$Root/Windows/VelaRoute-AWG-Setup-x64.exe").VersionInfo
 if("v$($setup.FileMajorPart).$($setup.FileMinorPart).$($setup.FileBuildPart)" -ne ($win -split '-')[0]){throw 'Installer mismatch'}
 if($win -notmatch '^v\d+\.\d+\.\d+-awg\.\d+$'){throw 'Invalid Windows version'}
+function Assert-ReleaseSource {
+ if($env:VELA_APPROVED_SHA -and $env:VELA_APPROVED_SHA -cne $Commit){throw 'Release approval changed'}
+ foreach($ref in 'git/ref/heads/release/approved','git/ref/heads/main'){
+  if((gh api "repos/$repo/$ref" --jq .object.sha) -cne $Commit){throw "Changed source ref: $ref"}
+ }
+}
+function Get-ReleaseRecord($repository,$tag){
+ $record=gh release view $tag -R $repository --json databaseId,assets,isDraft,isPrerelease,name,tagName,targetCommitish | ConvertFrom-Json
+ if(!$record.databaseId -or $record.tagName -cne $tag){throw "Unexpected release: $repository $tag"}
+ if($record.isPrerelease){throw "Prerelease left unchanged: $repository $tag"}
+ return $record
+}
+function Get-MissingAssets($record,$paths){
+ $expected=@{}
+ foreach($path in $paths){$expected[[IO.Path]::GetFileName($path)]="sha256:$((Get-FileHash -LiteralPath $path).Hash)"}
+ foreach($asset in $record.assets){
+  if(!$expected.ContainsKey($asset.name) -or $asset.state -ne 'uploaded' -or $asset.digest -ne $expected[$asset.name]){
+   throw "Unexpected or incomplete asset: $($asset.name). No files overwritten."
+  }
+  $expected.Remove($asset.name)
+ }
+ foreach($path in $paths){if($expected.ContainsKey([IO.Path]::GetFileName($path))){$path}}
+}
+function Assert-PrivateDraft($record,$repository,$tag){
+ if($repository -cne $repo -or !$record.isDraft -or $record.isPrerelease -or $record.name -cne "VelaRoute $tag" -or $record.targetCommitish -cne $Commit){
+  throw "Unrecognized draft left unchanged: $repository $tag"
+ }
+ Assert-ReleaseSource
+ $refs=@(gh api "repos/$repository/git/matching-refs/tags/$tag" --jq '.[] | [.ref,.object.sha] | @tsv')
+ foreach($line in $refs){
+  $pair=$line -split "\s+"
+  if($pair[0] -ceq "refs/tags/$tag" -and $pair[1] -cne $Commit){throw "Tag conflict: $tag"}
+ }
+}
+function Resume-PrivateDraft($record,$repository,$tag,$paths,$latest){
+ Assert-PrivateDraft $record $repository $tag
+ $missing=@(Get-MissingAssets $record $paths)
+ if($missing.Count){
+  Write-Host "Restoring $($missing.Count) missing asset(s) for $repository $tag"
+  gh release upload $tag -R $repository @missing | Out-Host
+ }
+ $fresh=Get-ReleaseRecord $repository $tag
+ if($fresh.databaseId -ne $record.databaseId){throw 'Draft changed during recovery'}
+ Assert-PrivateDraft $fresh $repository $tag
+ if(@(Get-MissingAssets $fresh $paths).Count){throw "Incomplete draft: $tag"}
+ Write-Host "Publishing verified draft $repository $tag"
+ gh api --method PATCH "repos/$repository/releases/$($fresh.databaseId)" -F draft=false -f "make_latest=$latest" --silent | Out-Host
+ return Get-ReleaseRecord $repository $tag
+}
 function Send-VelaRelease($repository,$tag,$platform,$latest){
  $dir="$Root/$platform"
  $names=if($platform -eq 'Windows'){@('VelaRoute-AWG-Setup-x64.exe','VelaRoute-AWG-Windows-x64.zip')+@('preview.png','dark.png','settings.png' | Where-Object {Test-Path "$dir/$_"})}else{@($apk,'update.json')}
@@ -69,8 +118,10 @@ function Send-VelaRelease($repository,$tag,$platform,$latest){
   $paths=@($paths)
   gh @argsList @paths
  }
- $release=gh release view $tag -R $repository --json assets,isDraft,isPrerelease | ConvertFrom-Json
- if($release.isDraft -or $release.isPrerelease){throw 'Not published'}
+ $release=Get-ReleaseRecord $repository $tag
+ if($release.isDraft){$release=Resume-PrivateDraft $release $repository $tag @($paths) $latest}
+ if($release.isDraft -or $release.isPrerelease){throw "Not published: $repository $tag"}
+ if($repository -ceq $repo -and (gh api "repos/$repo/commits/$tag" --jq .sha) -cne $Commit){throw "Wrong source tag: $tag"}
  foreach($name in $names){
   $asset=$release.assets | Where-Object name -eq $name
   if($asset.digest -ne "sha256:$((Get-FileHash "$dir/$name").Hash)"){throw "Remote mismatch $name"}
