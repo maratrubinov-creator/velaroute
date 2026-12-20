@@ -1,6 +1,6 @@
 ﻿#define Product "VelaRoute AWG"
 #ifndef AppVer
-#define AppVer "0.13.0"
+#define AppVer "0.14.0"
 #endif
 [Setup]
 SetupIconFile=velaroute.ico

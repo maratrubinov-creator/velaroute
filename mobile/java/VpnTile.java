@@ -8,19 +8,21 @@ import android.service.quicksettings.*;
 public final class VpnTile extends TileService {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private long busyUntil;
+    private boolean targetRunning;
     private boolean listening;
     private final Runnable tick=new Runnable(){
         public void run(){
             if(!listening)return;
             Tile tile=getQsTile();
             if(tile==null)return;
-            boolean busy=SystemClock.elapsedRealtime()<busyUntil;
             boolean running=QuickVpn.running(VpnTile.this);
+            if(running==targetRunning)busyUntil=0;
+            boolean busy=SystemClock.elapsedRealtime()<busyUntil;
             tile.setState(busy?Tile.STATE_UNAVAILABLE:running?Tile.STATE_ACTIVE:Tile.STATE_INACTIVE);
             tile.setLabel("VelaRoute");
-            if(Build.VERSION.SDK_INT>=29)tile.setSubtitle(busy?"Подождите…":running?"Служба запущена":"Отключено");
+            if(Build.VERSION.SDK_INT>=29)tile.setSubtitle(busy?(targetRunning?"Запуск…":"Отключение…"):running?"Служба запущена":"Отключено");
             tile.updateTile();
-            handler.postDelayed(this,1000);
+            handler.postDelayed(this,busy?100:1000);
         }
     };
     public void onStartListening(){super.onStartListening();listening=true;handler.removeCallbacks(tick);tick.run();}
@@ -34,11 +36,12 @@ public final class VpnTile extends TileService {
         if(SystemClock.elapsedRealtime()<busyUntil)return;
         SharedPreferences prefs=getSharedPreferences("profiles",MODE_PRIVATE);
         try{
-            if(QuickVpn.running(this))startService(new Intent(this,Tunnel.class).setAction("stop"));
+            targetRunning=!QuickVpn.running(this);
+            if(!targetRunning)startService(new Intent(this,Tunnel.class).setAction("stop"));
             else if(QuickVpn.ready(this,prefs))QuickVpn.start(this,prefs);
             else {openApp();return;}
         }catch(IllegalStateException|SecurityException denied){openApp();return;}
-        busyUntil=SystemClock.elapsedRealtime()+1500;
+        busyUntil=SystemClock.elapsedRealtime()+(targetRunning?3000:26000);
         handler.removeCallbacks(tick);tick.run();
     }
     @SuppressWarnings("deprecation")
