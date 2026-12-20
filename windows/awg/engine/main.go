@@ -167,6 +167,7 @@ func run(cmd string)int{
    if err!=nil||readErr!=nil||string(id)!=identity(data){return 24}
   }
   if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
+ if cmd=="dns-check"{fmt.Print(dnsReport());return 210}
  if cmd=="feed-add"||cmd=="feed-refresh"||cmd=="feed-off"||cmd=="feed-auto"{
   var url string
   if cmd=="feed-add"{b,e:=io.ReadAll(io.LimitReader(os.Stdin,16385));if e!=nil||len(b)>16384{return 26};url=strings.TrimSpace(string(b));clear(b)}

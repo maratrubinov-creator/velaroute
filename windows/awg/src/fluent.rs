@@ -298,8 +298,8 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{uns
    SetDCBrushColor(dc,bg_color());FillRect(dc,&ps.rcPaint,GetStockObject(DC_BRUSH));
    rect(dc,area(16,16,528,184),white_color(),line_color(),16);
    rect(dc,area(16,214,528,196),white_color(),line_color(),16);
-   DETAILS.with(|v|txt(dc,area(34,26,480,32),&v.borrow().3,2,ink_color(),0));
-   txt(dc,area(34,57,490,24),"Авто выбирает первый ответивший сервис при подключении.",3,muted_color(),0);
+   DETAILS.with(|v|txt(dc,area(34,26,306,32),&v.borrow().3,2,ink_color(),0));
+   txt(dc,area(34,57,306,24),"Авто выбирает доступный DNS.",3,muted_color(),0);
    txt(dc,area(34,224,480,30),"Сетевые движки",2,ink_color(),0);
    txt(dc,area(34,254,490,24),"Из совместимого выпуска VelaRoute. Нужен доступ к GitHub.",3,muted_color(),0);
    DETAILS.with(|v|{
@@ -317,6 +317,12 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{uns
   WM_COMMAND if w>>16==0=>{
    let id=w&65535;
    if id==2||id==59{close_settings(h);return 0}
+   if id==64&&matches!(STATE.get(),0|1)&&!BUSY.get(){
+    if confirm(h,"Проверить example.com через Cloudflare, Quad9 и Google без VPN? Сервисы увидят ваш IP."){
+     let owner=GetWindow(h,GW_OWNER);close_settings(h);request(owner,"dns-check",vec![]);
+    }
+    return 0
+   }
    if matches!(id,62|63)&&STATE.get()<2&&!BUSY.get(){
     if id==63&&!confirm(h,"Отключить подписку и оставить все профили на устройстве?"){return 0}
     let owner=GetWindow(h,GW_OWNER);close_settings(h);
@@ -378,7 +384,7 @@ pub unsafe fn settings(owner:HWND){unsafe {
   (parent.left+parent.right-width)/2,(parent.top+parent.bottom-height)/2,width,height,owner,null_mut(),instance,null());
  if h.is_null(){return}
  theme::title(h);
- for (id,x,y,width,title) in [(50,34,90,240,"Авто"),(51,286,90,240,"Cloudflare  ·  1.1.1.1"),(52,34,140,240,"Quad9  ·  9.9.9.9"),(53,286,140,240,"Google  ·  8.8.8.8"),
+ for (id,x,y,width,title) in [(64,350,34,176,"Проверить DNS"),(50,34,90,240,"Авто"),(51,286,90,240,"Cloudflare  ·  1.1.1.1"),(52,34,140,240,"Quad9  ·  9.9.9.9"),(53,286,140,240,"Google  ·  8.8.8.8"),
  (54,266,286,120,"Обновить"),(55,266,340,120,"Обновить"),(56,396,286,130,"Вернуть"),(57,396,340,130,"Вернуть"),(60,34,474,232,"Добавить / убрать EXE"),(61,276,474,250,list.as_str()),(58,34,538,348,if values[4]=="true"{"Kill Switch  ·  Включён"}else{"Kill Switch  ·  Выключен"}),(59,404,538,138,"Закрыть"),(62,34,586,232,"Обновить подписку"),(63,276,586,250,"Отключить подписку")]{
   let text=if id==50+mode{format!("✓  {title}")}else{title.to_owned()};
   let b=CreateWindowExW(0,wide("BUTTON").as_ptr(),wide(&text).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|11,x,y,width,40,h,id as _,instance,null());

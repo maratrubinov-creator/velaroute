@@ -75,7 +75,7 @@ func downloadFeed(s string)([]feedItem,error){
   return nil,invalid
  }}
  req,e:=http.NewRequestWithContext(ctx,"GET",s,nil);if e!=nil{return nil,invalid}
- req.Header.Set("User-Agent","VelaRoute/0.17")
+ req.Header.Set("User-Agent","VelaRoute/0.18")
  res,e:=tr.RoundTrip(req);if e!=nil{return nil,invalid};defer res.Body.Close()
  if res.StatusCode!=200{return nil,invalid}
  b,e:=io.ReadAll(io.LimitReader(res.Body,limit+1));if e!=nil||len(b)>limit{return nil,invalid}

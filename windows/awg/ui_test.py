@@ -159,6 +159,7 @@ def open_settings():
 for mode in (2,1,3,0):
     prefs=open_settings()
     assert all(u.GetDlgItem(prefs,i) for i in range(50,58))
+    assert u.IsWindowEnabled(u.GetDlgItem(prefs,64)), "DNS check unavailable"
     if mode==2:
         time.sleep(.25)
         capture(prefs,'settings.png')
