@@ -36,6 +36,10 @@ PY
       sleep 1
       return
     fi
+    if [[ "$1" == Тема ]]; then
+      read -r width height < <(adb shell wm size | tr -d '\r' | tail -1 | awk -F'[: x]+' '{print $(NF-1),$NF}')
+      adb shell input swipe "$((width/2))" "$((height*3/4))" "$((width/2))" "$((height/3))" 400
+    fi
     sleep 1
   done
   head -c 12000 ui.xml
