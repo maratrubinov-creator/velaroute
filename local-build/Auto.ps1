@@ -76,15 +76,71 @@ function Invoke-AutoCheck([switch]$Retry){
   throw
  }
 }
+function Invoke-ReleasePoll([switch]$Retry){
+ if(!$Retry -and (Test-Path -LiteralPath "$dir\stop")){return}
+ $lock=$null
+ try{
+  try{
+   $lock=[IO.File]::Open("$dir\run.lock",'OpenOrCreate','ReadWrite','None')
+  }catch [IO.IOException]{
+   if(!$Retry -and ($_.Exception.HResult -band 65535) -in 32,33){return}
+   throw
+  }
+  if(!$Retry){
+   if(Test-Path -LiteralPath "$dir\stop"){return}
+   Get-Date -Format o | Set-Content -LiteralPath "$dir\last-check.txt"
+  }
+  Invoke-AutoCheck -Retry:$Retry
+  if(!$Retry){Get-Date -Format o | Set-Content -LiteralPath "$dir\last-success.txt"}
+ }catch{
+  if(!$Retry){
+   Write-AutoLog "Poll failed at line $($_.InvocationInfo.ScriptLineNumber) ($($_.Exception.GetType().Name)). Run Auto.cmd Check."
+  }
+  throw
+ }finally{if($lock){$lock.Dispose()}}
+}
+function Assert-ReleaseTask($task,$scriptFile){
+ if(@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ne $pwsh -or
+    $task.Actions[0].Arguments -ne ('-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $scriptFile + '" Run')){
+  throw 'Unexpected task action. No changes made.'
+ }
+}
+function Install-ReleaseSchedule($scriptFile,$user){
+ $existing=Get-ScheduledTask -TaskPath '\' -ErrorAction Stop | Where-Object TaskName -eq $name
+ if($existing){
+  Assert-ReleaseTask $existing $scriptFile
+  if($existing.State -eq 'Running'){throw 'Worker running. Wait for the active check to finish before reinstalling.'}
+ }
+ $action=New-ScheduledTaskAction -Execute $pwsh -WorkingDirectory $PSScriptRoot -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $scriptFile + '" Run')
+ $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+ $triggers=@(
+  New-ScheduledTaskTrigger -AtLogOn -User $user
+  New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval ([TimeSpan]::FromMinutes(5))
+ )
+ $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+ $params=@{TaskName=$name;TaskPath='\';Action=$action;Principal=$principal;Trigger=$triggers;Settings=$settings}
+ if($existing){$params.Force=$true}
+ Register-ScheduledTask @params | Out-Null
+ $saved=Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction Stop
+ Assert-ReleaseTask $saved $scriptFile
+ if(!($saved.Triggers | Where-Object {$_.Repetition.Interval -eq 'PT5M' -and !$_.Repetition.Duration})){
+  throw 'Missing five-minute trigger. Check Task Scheduler.'
+ }
+ if(Test-Path "$dir\stop"){Remove-Item -LiteralPath "$dir\stop"}
+ Start-ScheduledTask -TaskName $name -TaskPath '\'
+ Write-Host "Installed. Poll at logon and every 5 minutes. Logs: $dir"
+}
 if($MyInvocation.InvocationName -eq '.'){return}
 Set-Location $PSScriptRoot
 New-Item $dir -ItemType Directory -Force | Out-Null
 switch($Mode){
  'Check'{Test-AutoAccess; Test-Writers; Get-Approved; return}
  'Status'{
-  $task=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+  $task=Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
   if($task){
-   $info=Get-ScheduledTaskInfo -TaskName $name
+   $info=Get-ScheduledTaskInfo -TaskName $name -TaskPath '\'
+   Write-Host "Next scheduled check: $($info.NextRunTime)"
+   if(!($task.Triggers | Where-Object {$_.Repetition.Interval -eq 'PT5M'})){Write-Warning 'Run Auto.cmd Install to upgrade the schedule.'}
    Write-Host ("Worker {0}, last start {1}, result 0x{2:X8}" -f $task.State,$info.LastRunTime,$info.LastTaskResult)
   }
   $last=Get-ChildItem -LiteralPath $dir -Filter '*.state' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -102,15 +158,16 @@ switch($Mode){
   }
   if(Test-Path "$dir\release.log"){Get-Content "$dir\release.log" -Tail 12}
   if(Test-Path "$dir/last-check.txt"){Write-Host "Last worker poll: $(Get-Content "$dir/last-check.txt")"}
+  if(Test-Path "$dir/last-success.txt"){Write-Host "Last successful poll: $(Get-Content "$dir/last-success.txt")"}
   if(!$task){Write-Host 'Scheduler unavailable or task not installed.'}
   Write-Host "Logs: $dir"
   return
  }
  'Remove'{
-  $task=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+  $task=Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
   if($task){
-   if($task.Actions.Execute -ne $pwsh){throw 'Unexpected task path'}
-   Unregister-ScheduledTask -TaskName $name -Confirm:$false
+   Assert-ReleaseTask $task $PSCommandPath
+   Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false
   }
   New-Item "$dir\stop" -ItemType File -Force | Out-Null
   Write-Host 'Autostart removed. Active build will finish.'
@@ -122,39 +179,8 @@ switch($Mode){
   $approved=Get-Approved
   Write-Host "Approved main: $approved"
   $user=[Security.Principal.WindowsIdentity]::GetCurrent().Name
-  $action=New-ScheduledTaskAction -Execute $pwsh -WorkingDirectory $PSScriptRoot -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $PSCommandPath + '" Run')
-  $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-  $trigger=New-ScheduledTaskTrigger -AtLogOn -User $user
-  $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-  if(Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue){throw 'Already installed. Use Status.'}
-  if(Test-Path "$dir\stop"){Remove-Item -LiteralPath "$dir\stop"}
-  Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Trigger $trigger -Settings $settings | Out-Null
-  Start-ScheduledTask -TaskName $name
-  Write-Host "Installed. Logs: $dir"
+  Install-ReleaseSchedule $PSCommandPath $user
   return
  }
 }
-do{
- $lock=$null
- try{
-  $lock=[IO.File]::Open("$dir\run.lock",'OpenOrCreate','ReadWrite','None')
-  if($Mode -eq 'Run' -and (Test-Path "$dir\stop")){break}
-  if($Mode -eq 'Run'){(Get-Date -Format o) | Set-Content "$dir/last-check.txt"}
-  Invoke-AutoCheck -Retry:($Mode -eq 'Retry')
- }catch{
-  if($Mode -eq 'Retry'){throw}
-  Write-AutoLog "Check failed at line $($_.InvocationInfo.ScriptLineNumber). Run Auto.cmd Check."
- }finally{if($lock){$lock.Dispose()}}
- if($Mode -eq 'Retry'){break}
- for($i=0;$i -lt 60;$i++){
-  if(Test-Path "$dir\stop"){return}
-  Start-Sleep -Seconds 5
- }
-}while($true)
-if($Mode -eq 'Retry' -and !(Test-Path "$dir\stop")){
- $task=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
- if($task -and $task.State -eq 'Ready' -and $task.Actions.Execute -eq $pwsh){
-  Start-ScheduledTask -TaskName $name
-  Write-Host 'Background worker restart requested.'
- }
-}
+Invoke-ReleasePoll -Retry:($Mode -eq 'Retry')
