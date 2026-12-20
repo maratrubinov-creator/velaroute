@@ -1,0 +1,163 @@
+package app.velaroute.mobile;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.*;
+import android.net.Uri;
+import android.provider.Settings;
+import java.io.*;
+import java.net.*;
+import java.security.MessageDigest;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONObject;
+
+final class Updates {
+    static final String ROOT="https://github.com/maratrubinov-creator/velaroute-android/releases/";
+    static final String APK="VelaRoute-Android-arm64-v8a.apk";
+    static final AtomicBoolean busy=new AtomicBoolean();
+    final Main a;
+    Updates(Main activity){a=activity;}
+
+    static void download(String url,OutputStream out,long limit)throws Exception{download(url,out,limit,null);}
+    static void download(String url,OutputStream out,long limit,java.util.function.IntConsumer listener)throws Exception{
+        for(int hops=0;hops<5;hops++){
+            URL dest=new URL(url);
+            if(!"https".equals(dest.getProtocol())||dest.getUserInfo()!=null||
+               !(dest.getHost().equals("github.com")||dest.getHost().equals("release-assets.githubusercontent.com")||
+                 dest.getHost().equals("objects.githubusercontent.com")))throw new IOException();
+            HttpsURLConnection c=(HttpsURLConnection)dest.openConnection();
+            try{
+                c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+                c.setConnectTimeout(12000);c.setReadTimeout(25000);
+                int status=c.getResponseCode();
+                if(status==301||status==302||status==303||status==307||status==308){
+                    url=new URL(dest,c.getHeaderField("Location")).toString();continue;
+                }
+                if(status!=200||c.getContentLengthLong()>limit)throw new IOException();
+                try(InputStream in=c.getInputStream()){
+                    byte[] b=new byte[32768];int n,last=-1;long total=c.getContentLengthLong(),received=0;
+                    while((n=in.read(b))!=-1){
+                        if((limit-=n)<0)throw new IOException();
+                        out.write(b,0,n);received+=n;
+                        if(listener!=null&&total>0){
+                            int percent=(int)(received*100/total);
+                            if(last!=percent){listener.accept(percent);last=percent;}
+                        }
+                    }
+                }
+                return;
+            }finally{c.disconnect();}
+        }
+        throw new IOException();
+    }
+    static String hash(File f)throws Exception{
+        MessageDigest d=MessageDigest.getInstance("SHA-256");
+        try(InputStream in=new FileInputStream(f)){
+            byte[] b=new byte[32768];int n;
+            while((n=in.read(b))!=-1)d.update(b,0,n);
+        }
+        StringBuilder s=new StringBuilder();
+        for(byte b:d.digest())s.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+        return s.toString();
+    }
+    static boolean valid(PackageInfo old,PackageInfo next){
+        return next!=null&&old.packageName.equals(next.packageName)&&next.versionCode>old.versionCode
+            &&old.signatures!=null&&old.signatures.length==1&&next.signatures!=null&&next.signatures.length==1
+            &&old.signatures[0].equals(next.signatures[0]);
+    }
+    PackageInfo installed()throws Exception{
+        return a.getPackageManager().getPackageInfo(a.getPackageName(),PackageManager.GET_SIGNATURES);
+    }
+    PackageInfo verify(File f)throws Exception{
+        PackageInfo next=a.getPackageManager().getPackageArchiveInfo(f.getPath(),PackageManager.GET_SIGNATURES);
+        if(!valid(installed(),next))throw new SecurityException();
+        return next;
+    }
+    boolean alive(){return !a.isFinishing()&&!a.isDestroyed();}
+    interface Result {void show(Updates current);}
+    interface Task {Result work()throws Exception;}
+    private static java.lang.ref.WeakReference<Updates> visible=new java.lang.ref.WeakReference<>(null);
+    private static Result pending;
+    private static String progress;
+    void attach(){
+        visible=new java.lang.ref.WeakReference<>(this);
+        a.ui.progress(progress);
+        if(pending!=null){Result next=pending;pending=null;next.show(this);}
+    }
+    void detach(){if(visible.get()==this)visible.clear();}
+    static void showProgress(String text){
+        progress=text;
+        Updates current=visible.get();
+        if(current!=null&&current.alive())current.a.ui.progress(text);
+    }
+    void run(String title,Task task){
+        if(!busy.compareAndSet(false,true)){a.toast("Проверка уже выполняется");return;}
+        showProgress(title);
+        new Thread(()->{
+            Result result;
+            try{result=task.work();}
+            catch(SecurityException e){result=u->u.a.toast("Проверка APK не пройдена. Установка отменена");}
+            catch(Exception e){result=u->u.a.toast("Не удалось получить обновление. Проверьте сеть и повторите");}
+            Result callback=result;
+            a.runOnUiThread(()->{
+                busy.set(false);
+                showProgress(null);
+                Updates current=visible.get();
+                if(current!=null&&current.alive())callback.show(current);
+                else pending=callback;
+            });
+        }).start();
+    }
+    void check(){
+        run("Проверяем обновления…",()->{
+            ByteArrayOutputStream data=new ByteArrayOutputStream();
+            download(ROOT+"latest/download/update.json?check="+java.util.UUID.randomUUID(),data,16384);
+            JSONObject meta=new JSONObject(data.toString("UTF-8"));
+            int code=meta.getInt("code");
+            String version=meta.getString("version"),sum=meta.getString("sha256");
+            if(!version.matches("[0-9]+[.][0-9]+[.][0-9]+-android[.][0-9]+")||!sum.matches("[a-f0-9]{64}"))throw new SecurityException();
+            if(code<=installed().versionCode)return u->u.a.toast("Установлена актуальная версия");
+            return u->u.a.ui.confirm("Доступна версия "+version,"Профили и настройки сохранятся. Перед установкой отключите VPN.","Скачать",()->u.fetch(code,version,sum));
+        });
+    }
+    void fetch(int code,String version,String sum){
+        a.refresh();
+        if(a.active){a.toast("Перед загрузкой отключите VPN");return;}
+        run("Загружаем и проверяем APK…",()->{
+            File cached=ApkProvider.file(a);
+            if(cached.isFile()&&sum.equals(hash(cached))&&verify(cached).versionCode==code)return u->u.install(true);
+            File tmp=File.createTempFile("vela-",".apk",a.getCacheDir());
+            try{
+                try(OutputStream out=new FileOutputStream(tmp)){
+                    download(ROOT+"download/v"+version+"/"+APK,out,128L*1024*1024,p->a.runOnUiThread(()->showProgress("Загружено "+p+" %")));
+                }
+                if(!sum.equals(hash(tmp)))throw new SecurityException();
+                PackageInfo next=verify(tmp);
+                if(next.versionCode!=code||!version.equals(next.versionName))throw new SecurityException();
+                if(!tmp.renameTo(ApkProvider.file(a)))throw new IOException();
+            }finally{tmp.delete();}
+            return u->u.install(true);
+        });
+    }
+    void install(boolean ask){
+        a.refresh();
+        if(a.active){a.toast("Отключите VPN и повторите проверку обновлений");return;}
+        if(!a.getPackageManager().canRequestPackageInstalls()){
+            if(!ask){a.toast("Установка не разрешена");return;}
+            a.ui.confirm("Разрешение на установку","Разрешите VelaRoute устанавливать обновления в настройках Android.","Настройки",()->{
+                    try{a.startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())),37);}
+                    catch(ActivityNotFoundException e){a.toast("Разрешите установку вручную в настройках Android");}
+                });return;
+        }
+        run("Проверяем подпись…",()->{
+            verify(ApkProvider.file(a));
+            return u->{
+                u.a.refresh();if(u.a.active){u.a.toast("Отключите VPN перед установкой");return;}
+                try{u.a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(ApkProvider.URI,ApkProvider.TYPE)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
+                catch(RuntimeException e){u.a.toast("Не удалось открыть установщик Android");}
+            };
+        });
+    }
+}

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+app=app.velaroute.android
+wait_log(){
+  for i in {1..70}; do
+    if adb logcat -d -s VelaTest:I | grep "$1"; then return; fi
+    if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then break; fi
+    sleep 1
+  done
+  adb logcat -d -s VelaTest:I AndroidRuntime:E Go:E Vpn:E libc:F DEBUG:F | tail -65
+  exit 1
+}
+capture(){
+  sleep 1
+  adb exec-out screencap -p > "$1.png"
+  python3 -c 'from PIL import Image; import sys,base64,io; im=Image.open(sys.argv[1]+".png").convert("RGB"); im.thumbnail((380,820)); b=io.BytesIO(); im.save(b,"JPEG",quality=78); print("SHOT"+sys.argv[1]+"="+base64.b64encode(b.getvalue()).decode())' "$1"
+}
+tap(){
+  echo "Looking for $1"
+  for attempt in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+    adb exec-out cat /sdcard/ui.xml > ui.xml
+    if read -r x y < <(python3 - "$@" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+nodes=list(ET.parse("ui.xml").iter("node"))
+for label in sys.argv[1:]:
+    for n in nodes:
+        if any(label in (n.get(k) or "") for k in ("resource-id","content-desc","text")):
+            x,y,r,b=map(int,re.findall("[0-9]+",n.get("bounds")))
+            if x<r and y<b:
+                print((x+r)//2,(y+b)//2)
+                sys.exit(0)
+PY
+    ); then
+      adb shell input tap "$x" "$y"
+      sleep 1
+      return
+    fi
+    if [[ "$1" == Тема ]]; then
+      read -r width height < <(adb shell wm size | tr -d '\r' | tail -1 | awk -F'[: x]+' '{print $(NF-1),$NF}')
+      adb shell input swipe "$((width/2))" "$((height*3/4))" "$((width/2))" "$((height/3))" 400
+    fi
+    sleep 1
+  done
+  head -c 12000 ui.xml
+  exit 1
+}
+adb install probe/probe.apk
+adb install previous/build/VelaRoute-Android-x86_64.apk
+adb logcat -c
+adb shell am start -W -n "$app/app.velaroute.mobile.Main"
+wait_log SEEDED
+adb install -r build/upgrade.apk
+adb shell appops set "$app" ACTIVATE_VPN allow
+adb shell am start -W -n "$app/app.velaroute.mobile.Main"
+wait_log UPGRADED
+wait_log PASS
+adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP"
+capture home
+tap Настройки
+capture settings
+tap Тема
+tap Тёмная
+adb shell input keyevent BACK
+capture dark
+tap add_profile 'Добавить профиль'
+capture sheet
+tap paste_profile 'Вставить ссылку'
+adb shell dumpsys window windows > windows.txt
+grep -i -w SECURE windows.txt || { grep -E "Window #|mAttrs|fl=" windows.txt | head -80; exit 1; }
+adb shell input keyevent BACK
