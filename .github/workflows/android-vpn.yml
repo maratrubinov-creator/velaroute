@@ -1,7 +1,7 @@
 name: Android VPN
 on:
   push:
-    branches: [main, migration/public-client]
+    branches: [main]
   pull_request:
     branches: [main]
     paths: ['mobile/**', 'windows/awg/**', '.github/workflows/android-vpn.yml']
@@ -38,7 +38,7 @@ jobs:
           cache-dependency-path: hy/app/go.sum
       - name: Test and cross-compile VPN engines
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;36.1.0' 'ndk;28.2.13676358'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.1.0' 'ndk;28.2.13676358'
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           javac -d classes mobile/java/{AppRouting,LinkChange}.java mobile/tests/{AppRouting,LinkChange}Test.java
           java -ea -cp classes app.velaroute.mobile.AppRoutingTest
@@ -124,7 +124,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sdkmanager 'build-tools;36.1.0'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.1.0'
           "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump badging unsigned/aligned.apk > badging
           code=$(sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p" badging)
           latest=$(gh release view --json tagName --jq .tagName)
