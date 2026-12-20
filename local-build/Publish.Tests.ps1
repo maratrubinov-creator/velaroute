@@ -20,18 +20,30 @@ function gh {
    $state.record.assets+=@(Asset $paths[1])
   }
   'api --method'{
+   if($args[3] -eq "repos/$pub/releases/7" -and 'make_latest=true' -in $args){
+    $state.edits++
+    $state.record.isDraft=$false
+    return
+   }
    if($args[2] -ne 'PATCH' -or $args[3] -ne 'repos/test/private/releases/7' -or 'make_latest=false' -notin $args){throw 'Wrong edit'}
    $state.edits++
    $state.record.isDraft=$false
   }
   default{
+   if($args[1] -eq "repos/$pub"){return 'main'}
+   if($args[1] -eq "repos/$pub/commits/main"){return ('b'*40)}
+   if($args[1] -eq "repos/$pub/releases/7"){
+    $json=$state.detail|ConvertTo-Json -Compress
+    $json | & "$PSHOME/pwsh.exe" -NoProfile -Command '[Console]::InputEncoding=[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Console]::Write([Console]::In.ReadToEnd())'
+    return
+   }
    if($args[1] -like '*/git/ref/heads/*'){return $state.source}
    if($args[1] -like '*/git/matching-refs/*'){return}
    throw 'Unexpected call'
   }
  }
 }
-function Resume-Test {Resume-PrivateDraft $state.record $repo $tag $paths 'false'}
+function Resume-Test {Resume-VelaDraft $state.record $repo $tag $paths 'false'}
 foreach($case in 'hash','commit','prerelease','unexpected','approval'){
  $state.record=Draft
  $state.source=$Commit
@@ -52,4 +64,13 @@ if((Resume-Test).isDraft -or $state.uploads -ne 1 -or $state.edits -ne 1){throw 
 $state.record=Draft
 $state.record.assets+=@(Asset $paths[1])
 if((Resume-Test).isDraft -or $state.uploads -ne 1 -or $state.edits -ne 2){throw 'Complete draft'}
+$pub='test/android'
+$android=$tag
+$state.record=Draft
+$state.record.targetCommitish='main'
+$state.detail=@{author=@{login='other'};body='Android ARM64. Обновление через настройки VelaRoute.';draft=$true;id=7;tag_name=$tag}
+function Resume-PublicTest {Resume-VelaDraft $state.record $pub $tag $paths 'true'}
+try{Resume-PublicTest;throw 'Accepted wrong author'}catch{if($_.Exception.Message -ne 'Public draft identity mismatch: author'){throw}}
+$state.detail.author.login='test'
+if((Resume-PublicTest).isDraft -or $state.uploads -ne 2 -or $state.edits -ne 3){throw 'Public draft'}
 'PASS draft recovery and refusal checks'
