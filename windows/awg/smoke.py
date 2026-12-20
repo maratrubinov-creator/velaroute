@@ -1,0 +1,145 @@
+import subprocess, os, base64, time, pathlib
+def run(action, expected, data=b''):
+    p=subprocess.run(['dist/VelaEngine.exe',action],input=data,timeout=35)
+    if p.returncode!=expected: raise AssertionError((action,p.returncode,expected))
+import socket
+peer=subprocess.Popen([os.path.abspath('peer.exe')],stdout=subprocess.PIPE)
+port,priv,pub,protection=peer.stdout.readline().decode().strip().split()
+profile=f'''[Interface]
+PrivateKey = {priv}
+Address = 192.0.2.3/32
+Jc = 4
+Jmin = 15
+Jmax = 80
+S1 = 15
+S2 = 18
+S3 = 53
+S4 = 24
+I1 = <r 119>
+HeaderProtectionKey = {protection}
+ContentPaddingAddition = 24-37
+RekeyAfterTime = 107-134
+RekeyTimeout = 5-6
+RejectAfterTime = 173-211
+KeepaliveTimeout = 9-12
+MaxHandshakeAttempts = 19-25
+RandomTrailers = on
+DisableCookies = on
+H1 = 123456
+H2 = 67543
+H3 = 123123
+H4 = 32345
+[Peer]
+PublicKey = {pub}
+AllowedIPs = 192.0.2.4/32
+Endpoint = {socket.gethostbyname(socket.gethostname())}:{port}
+'''.encode()
+run('status',0)
+# Explicit provider keeps local CI independent of public resolvers.
+run('dns-2',95)
+try:
+    run('import',20,b'invalid')
+    run('link',1,b'\nvpn://'+base64.urlsafe_b64encode(profile).rstrip(b'='))
+    path=pathlib.Path(os.environ['ProgramFiles'])/'VelaRouteAWG'/'VelaRouteAWG.conf.dpapi'
+    assert profile.splitlines()[1].split(b' = ')[1] not in path.read_bytes()
+    try: run('start',2)
+    except AssertionError:
+        subprocess.run(["pwsh","-NoProfile","-Command","Get-NetAdapter | Where-Object InterfaceDescription -Match 'Wintun|WireGuard|Amnezia' | Select-Object Name,Status,InterfaceDescription; Get-NetIPAddress -IPAddress 192.0.2.3 -ErrorAction SilentlyContinue | Select-Object InterfaceAlias,AddressState"])
+        # Only synthetic CI data. Report startup milestones, never configuration.
+        log=path.parent/'log.bin'
+        if log.exists():
+            raw=log.read_bytes()
+            for word in [b'Starting',b'Resolving DNS',b'Creating Wintun',b'Using Wintun',b'Dropping privileges',b'Setting interface',b'Bringing peers',b'Listening for UAPI',b'Startup complete',b'panic',b'Access is denied',b'not found',b'Unable to load configuration']:
+                if word in raw: print(word)
+        raise
+    time.sleep(2)
+    run('status',2)
+    run('dns-1',17)
+    run('update-hy',17)
+    run('update-awg',17)
+    run('forget',17)
+    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
+        sock.settimeout(2)
+        for _ in range(60):
+            try:
+                sock.bind(('192.0.2.3',0))
+                break
+            except OSError as e:
+                if e.winerror!=10049: raise
+                time.sleep(.25)
+        else:
+            run('status',2)
+            raise AssertionError('No Wintun IPv4 address after 15s')
+        for _ in range(5):
+            sock.sendto(b'VelaRoute-echo',('192.0.2.4',45001))
+            try:
+                if sock.recvfrom(1024)==(b'VelaRoute-echo',('192.0.2.4',45001)): break
+            except TimeoutError: pass
+        else: raise AssertionError('No encrypted roundtrip')
+        run('status',4)
+        print('Encrypted AmneziaWG roundtrip OK')
+finally:
+    if (path.parent/'log.bin').exists():
+        data=(path.parent/'log.bin').read_bytes()
+        for word in [b'Setting device v4 addresses',b'Startup complete',b'Shutting down',b'handshake initiation',b'handshake response',b'Invalid handshake',b'Failed to send',b'No route']:
+            if word in data: print('Milestone',word)
+    peer.kill()
+    peer.wait()
+    run('stop',0)
+    run('forget',0)
+run('status',0)
+def rows(action):
+    return [s.split('\t') for s in subprocess.check_output(['dist/VelaEngine.exe',action]).decode().splitlines()]
+local=profile.replace(profile.split(b'Endpoint = ')[1],b'127.0.0.1:51855\n')
+run('import',1,local)
+first=rows('list')[0][0]
+for _ in range(3):
+    run('start',2)
+    run('stop',0)
+print("Three rapid start-stop cycles OK")
+run('link',26,b'\nhttp://example.com/blocked')
+assert rows('list')[0][0]==first
+run('add',1,'Тест 2\n'.encode()+local)
+pair=rows('ping')
+assert len(pair)==2 and pair[0][1]=='Тест 2' and all(v[2].endswith(' мс') for v in pair)
+run('select',1,first.encode())
+assert rows('list')[0][0]==first
+run('add',20,b'invalid\ninvalid')
+assert len(rows('list'))==2
+run('forget',1)
+assert rows('list')[0][1]=='Тест 2'
+run('forget',0)
+assert not rows('list')
+print("Profile migration, selection, ping and deletion OK")
+print('Profile protection, service start, TUN and stop OK')
+
+
+secret=os.urandom(18).hex()
+run('link',71,b'\nhy2://local@127.0.0.1?insecure=1')
+run('link',1,('\nhy2://'+secret+'@127.0.0.1:443?sni=example.org#Local').encode())
+assert rows('list')[0][1:] == ['Local','','true','127.0.0.1'] and secret.encode() not in path.read_bytes()
+old_id=rows('list')[0][0]
+run('rename',1,(old_id+'\nLab #2').encode())
+assert rows('list')[0][1]=='Lab #2'
+run('rename',24,(old_id+'\nStale').encode())
+print('Profile rename and stale selection OK')
+try:
+    run('start',5)
+    for _ in range(24):
+        state=subprocess.run(['dist/VelaEngine.exe','status'],timeout=10).returncode
+        if state==7: break
+        assert state==5, state
+        time.sleep(.5)
+    assert state==7, 'unreachable server was not detected'
+    print('HY2 negative connectivity check OK')
+    run('dns-3',17)
+    assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[3]==b'2'
+    subprocess.run(['pwsh','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; $v6=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv6).ServerAddresses; if ($v6 -notcontains '2620:fe::fe') {throw 'IPv6 DNS'}; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
+finally:
+    try: run('stop',0)
+    except AssertionError:
+        subprocess.run(["pwsh","-NoProfile","-Command","Get-Service '*VelaRouteAWG' | Select-Object Name,Status; Get-NetAdapter -IncludeHidden | Where-Object Name -eq VelaRouteHY2 | Select-Object Name,Status"])
+        raise
+run('forget',0)
+run('dns-0',95)
+print("Hysteria 2 Windows service and TUN start/stop OK")

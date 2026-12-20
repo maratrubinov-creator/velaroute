@@ -1,0 +1,221 @@
+name: Windows AWG
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths: ['windows/awg/**', '.github/workflows/windows-awg.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      GOTOOLCHAIN: local
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: amnezia-vpn/amneziawg-windows
+          ref: e90531d15802cb976773f3b63443bc281f738ca3
+          path: official-awg
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: HyNetworks/hysteria
+          ref: 9e099131c474a699d2c310bab676d0d717c497f0
+          path: official-hy
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: windows/awg/.go-version
+          cache-dependency-path: |
+            official-awg/go.sum
+            official-hy/app/go.sum
+      - name: Parse Go sources before fetching modules
+        run: gofmt -l windows/awg > $null
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.3'
+      - name: Install verified PowerShell and Rust toolchains
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x64.zip -OutFile pwsh.zip
+          if ((Get-FileHash pwsh.zip).Hash -ne '8f4c3878c8da9a5a599c23294fd585ab3c4269a4ec140cf18b7904cdca132a48') {throw 'PowerShell checksum mismatch'}
+          Expand-Archive pwsh.zip "$env:RUNNER_TEMP\pwsh771"
+          "$env:RUNNER_TEMP\pwsh771" >> $env:GITHUB_PATH
+          rustup toolchain install 1.100.1 --profile minimal
+          if ($LASTEXITCODE) {exit 1}
+          'RUSTUP_TOOLCHAIN=1.100.1' >> $env:GITHUB_ENV
+      - name: Verify the Go toolchain and application version
+        id: version
+        shell: pwsh
+        run: |
+          python --version
+          rustc --version
+          if ((pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()') -ne '7.7.1') {throw 'Wrong PowerShell'}
+          $go = 'go' + (Get-Content windows/awg/.go-version -Raw).Trim()
+          if ((go env GOVERSION) -ne $go) {throw 'Wrong Go toolchain'}
+          "VELA_GO=$go" >> $env:GITHUB_ENV
+          $version = (Get-Content windows/awg/Cargo.toml | Select-String '^version = "([^"]+)"$').Matches[0].Groups[1].Value
+          if ($version -notmatch '^[0-9]+[.][0-9]+[.][0-9]+-awg[.][0-9]+$') {throw 'Invalid release version'}
+          "VELA_TAG=v$version" >> $env:GITHUB_ENV
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+      - shell: pwsh
+        run: |
+          python windows/awg/prepare.py
+          if ($LASTEXITCODE) {exit 1}
+          Copy-Item windows/awg/engine upstream/velaroute -Recurse
+          New-Item dist -ItemType Directory
+          Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile driver.zip
+          if ((Get-FileHash driver.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') {throw 'Wintun checksum mismatch'}
+          Expand-Archive driver.zip driver
+          Copy-Item driver/wintun/bin/amd64/wintun.dll upstream/velaroute/
+          Copy-Item driver/wintun/LICENSE.txt dist/WINTUN-LICENSE.txt
+          Copy-Item LICENSE dist/
+          Copy-Item upstream/README.md dist/AMNEZIAWG-WINDOWS.md
+          Copy-Item windows/awg/hy hysteria/app/velahy -Recurse
+          Copy-Item windows/awg/engine/hy.go hysteria/app/velahy/
+          Copy-Item windows/awg/engine/dns*.go hysteria/app/velahy/
+          Copy-Item hysteria/LICENSE.md dist/HYSTERIA-LICENSE.md
+          Push-Location hysteria/app
+          go test -trimpath -mod=readonly -v ./velahy
+          if ($LASTEXITCODE) {exit 1}
+          go build -mod=readonly -trimpath -ldflags="-s -w" -o ../../dist/VelaHy.exe ./velahy
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
+      - name: Build AmneziaWG and verify Windows integration
+        shell: pwsh
+        run: |
+          go version
+          $hyDigest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant()
+          Push-Location upstream
+          go mod download
+          if ($LASTEXITCODE) {exit 1}
+          # The pinned upstream wintun_test.go uses the obsolete single-packet API.
+          # Select production files for this OS and only our own tunnel tests.
+          Push-Location tunnel
+          $sources = go list -mod=readonly -f '{{range .GoFiles}}{{println .}}{{end}}' .
+          if ($LASTEXITCODE) {exit 1}
+          go test -trimpath -mod=readonly -v @sources velaroute_test.go
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
+          go test -trimpath -mod=readonly -v ./velaroute
+          if ($LASTEXITCODE) {exit 1}
+          go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest" -o ../dist/VelaEngine.exe ./velaroute
+          if ($LASTEXITCODE) {exit 1}
+          $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun
+          $i = 0
+          foreach ($dir in $modules) {
+            if ($dir -and (Test-Path "$dir/LICENSE")) {
+              $i++
+              Copy-Item "$dir/LICENSE" "../dist/NOTICE-$i.txt"
+            }
+          }
+          Copy-Item "$(go env GOROOT)/LICENSE" ../dist/GO-LICENSE.txt
+          go build -mod=readonly -trimpath -o ../peer.exe ../windows/awg/peer/main.go
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
+          python windows/awg/smoke.py
+          if ($LASTEXITCODE) {throw "Network smoke failed"}
+          cargo build --locked --release --manifest-path windows/awg/Cargo.toml
+          if ($LASTEXITCODE) {exit 1}
+          Copy-Item windows/awg/target/release/velaroute-awg.exe dist/VelaRoute.exe
+          Copy-Item windows/awg/README.md dist/
+          $p = Start-Process ./dist/VelaRoute.exe -PassThru
+          try {
+            Start-Sleep 3
+            $p.Refresh()
+            if (!$p.MainWindowHandle -or $p.HasExited) {throw 'No Win32 window'}
+            python windows/awg/ui_test.py $p.MainWindowHandle.ToInt64()
+            if ($LASTEXITCODE) {exit 1}
+            $p.CloseMainWindow()
+            if (!$p.WaitForExit(8000)) {throw 'Close failed'}
+          } finally { if (!$p.HasExited) { $p.Kill() } }
+          $tag = $env:VELA_TAG
+          foreach ($binary in 'dist/VelaEngine.exe','dist/VelaHy.exe') {
+            $info = go version -m $binary
+            if ($LASTEXITCODE -or !$info[0].EndsWith($env:VELA_GO)) {throw "Wrong Go version for $binary"}
+            Write-Host $info[0]
+          }
+          $manifest = @{
+            Hysteria = @{ ABI=1; Tag=$tag; Version='2.14.1'; Digest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant() }
+            Amnezia = @{ ABI=1; Tag=$tag; Version='3.1.20261116'; Digest=(Get-FileHash dist/VelaEngine.exe).Hash.ToLowerInvariant() }
+          }
+          $manifest | ConvertTo-Json | Set-Content dist/components.json -Encoding utf8NoBOM
+          Get-ChildItem dist -File | ForEach-Object { (Get-FileHash $_.FullName).Hash + '  ' + $_.Name } | Set-Content SHA256SUMS -Encoding ascii
+          Move-Item SHA256SUMS dist/
+      - name: Build and verify Windows setup
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile inno.exe
+          if ((Get-FileHash inno.exe).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') {throw 'Inno checksum mismatch'}
+          $innoDir = "$env:RUNNER_TEMP\inno711"
+          $p = Start-Process .\inno.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$innoDir`"" -PassThru -Wait
+          $iscc = Join-Path $innoDir 'ISCC.exe'
+          if ($p.ExitCode -or !(Test-Path $iscc)) {throw 'Inno Setup 7.1.1 unavailable'}
+          New-Item -ItemType Directory fixture,setup
+          & $iscc /Q /DAppVer=0.3.0 "/O$pwd\fixture" windows/awg/setup.iss
+          if ($LASTEXITCODE) {exit 1}
+          & $iscc /Q windows/awg/setup.iss
+          if ($LASTEXITCODE) {exit 1}
+          ./windows/awg/setup_test.ps1
+          $file=Get-Item setup/VelaRoute-AWG-Setup-x64.exe
+          $v = $file.VersionInfo
+          if ("$($v.FileMajorPart).$($v.FileMinorPart).$($v.FileBuildPart)" -ne ($env:VELA_TAG.Substring(1) -split '-')[0]) {throw 'Setup version mismatch'}
+          Add-Type -AssemblyName System.Drawing
+          foreach ($item in (Get-Item dist/VelaRoute.exe), $file) {
+            $icon=[System.Drawing.Icon]::ExtractAssociatedIcon($item.FullName)
+            if (!$icon) {throw "Missing icon on $item"}
+            $bitmap=$icon.ToBitmap()
+            $center=$bitmap.GetPixel([int]($bitmap.Width/2),[int]($bitmap.Height*0.68))
+            if ($center.R -lt 190 -or $center.G -lt 190 -or $center.B -lt 190) {throw "Missing white V on $item"}
+            $bitmap.Dispose()
+            $icon.Dispose()
+          }
+          (Get-FileHash $file.FullName).Hash + '  ' + $file.Name | Set-Content setup/SHA256SUMS -Encoding ascii
+          exit 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: VelaRoute-AWG-Setup-x64
+          path: setup/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: VelaRoute-AWG-Windows-x64
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AWG-UI
+          path: |
+            dark.png
+            settings.png
+            preview.png
+            delete.png
+
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: velaroute-windows-release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.3'
+      - name: Verify tested artifacts, publish and check Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VELA_TAG: ${{ needs.windows.outputs.tag }}
+        run: python windows/awg/publish.py
