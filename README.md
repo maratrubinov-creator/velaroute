@@ -4,17 +4,17 @@
 
 [Старт для нового чата](START_HERE.md) · [Состояние и передача проекта](HANDOFF.md) · [История версий](CHANGELOG.md)
 
-## Android ARM64 · 0.11.0 (11010)
+## Android ARM64 · 0.11.1 (11011)
 
-[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.11.0-android.10/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.11.0-android.10/SHA256SUMS) · [Проверки выпуска](HANDOFF.md) · [Инструкция](mobile/README.md)
+[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.11.1-android.11/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.11.1-android.11/SHA256SUMS) · [Проверки выпуска](HANDOFF.md) · [Инструкция](mobile/README.md)
 
-Android 8 и новее. Для обновления поверх 0.10.0 используйте ту же подпись. Перед установкой сохраните исходные конфигурации. Постоянная версия устанавливается рядом со старой (6). Отключите прежний VPN и один раз импортируйте исходные конфигурации в новый клиент. Дальше используйте «Настройки → Проверить обновления».
+Android 8 и новее. Для обновления поверх 0.11.0 используйте ту же подпись. Перед установкой сохраните исходные конфигурации. Постоянная версия устанавливается рядом со старой (6). Отключите прежний VPN и один раз импортируйте исходные конфигурации в новый клиент. Дальше используйте «Настройки → Проверить обновления».
 
 Выберите «Добавить профиль», импортируйте конфигурацию, нажмите «Подключить» и подтвердите разрешение VPN. Для удаления отключите VPN и выберите «⋮ → Удалить» рядом с профилем. Скриншоты доступны за исключением окна ввода ключа.
 
 ## VelaRoute AWG · Windows x64
 
-**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute-windows/releases/download/v0.11.0-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.11.0-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.11.0-awg.1/SHA256SUMS) · [Описание v0.11.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.11.0-awg.1) · [Проверки выпуска](HANDOFF.md)
+**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute-windows/releases/download/v0.11.1-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.11.1-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.11.1-awg.1/SHA256SUMS) · [Описание v0.11.1-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.11.1-awg.1) · [Проверки выпуска](HANDOFF.md)
 
 > [!WARNING]
 > Тестовая сборка. Установщик без цифровой подписи. Требуются права администратора. Шифрованный обмен проверен между тестовыми узлами. Внешний сервер, полный маршрут и отсутствие утечек DNS и IPv6 требуют проверки.
@@ -39,7 +39,7 @@ Android 8 и новее. Для обновления поверх 0.10.0 исп�
 
 Профили зашифрованы средствами Windows и доступны администраторам компьютера. После аварийного закрытия окна служба может продолжить работу. Откройте приложение снова и отключите туннель.
 
-[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.11.0-awg.1/windows/awg) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
+[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.11.1-awg.1/windows/awg) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
 
 ### DNS и маршруты
 

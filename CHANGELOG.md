@@ -1,6 +1,8 @@
 # История выпусков
 
-## 0.11.1 · кандидат от 20 декабря 2026
+## 0.11.1 · 20 декабря 2026
+
+[Windows x64](https://github.com/maratrubinov-creator/velaroute-windows/releases/tag/v0.11.1-awg.1) · [Android ARM64](https://github.com/maratrubinov-creator/velaroute-android/releases/tag/v0.11.1-android.11) · [PR №11](https://github.com/maratrubinov-creator/velaroute/pull/11)
 
 - Android. Исправлены устаревшие статусы при смене сети, замеры старта, очистка ресурсов при сбоях и удержание TUN при ошибке дублирования дескриптора. Уменьшена задержка обработки смены сети с 1200 до 350 мс. Проверка обновлений избегает старого ответа кэша.
 - Windows. Для Kill Switch AmneziaWG проверяется полный IPv4-маршрут в контроллере и службе.
