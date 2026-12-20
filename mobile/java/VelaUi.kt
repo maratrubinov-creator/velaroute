@@ -156,11 +156,12 @@ class VelaUi(private val a:Main) {
     @Composable private fun Connection(){
         val chosen=profiles.find{it.id==selected}
         val failed=detail.startsWith("Нет сети")||detail.startsWith("Не удалось")||detail.startsWith("Движок")
-        val starting=detail.startsWith("Переподключение")||detail=="Подключение…"||detail=="Отключение…"
+        val starting=detail.startsWith("Смена сети")||detail.startsWith("Переподключение")||detail=="Подключение…"||detail=="Отключение…"
         val tunnel=active&&detail.contains("VPN активен")
         val ready=tunnel&&quality==1
         val unconfirmed=tunnel&&quality==2
         val title=when{
+            detail.startsWith("Нет сети")->"Ожидание сети"
             failed->"Ошибка подключения"
             starting->detail
             ready->"Связь подтверждена"
@@ -189,6 +190,7 @@ class VelaUi(private val a:Main) {
                 Text(chosen?.label?:"Добавьте профиль для подключения",style=MaterialTheme.typography.titleMedium,
                     maxLines=2,overflow=TextOverflow.Ellipsis)
                 if(tunnel) Text(if(ready)detail.substringAfterLast(" · ") else "VPN активен · "+detail.substringBefore(" · "),style=MaterialTheme.typography.bodyMedium)
+                if(unconfirmed)Text(if(detail.startsWith("Hysteria"))"Нет ответа DNS через туннель. Проверьте DNS и доступность сервера." else "Нет свежего обмена ключами. Проверьте сервер и доступ к UDP.",style=MaterialTheme.typography.bodyMedium)
                 if(failed)Text(detail,style=MaterialTheme.typography.bodyMedium)
                 if(active&&stats.isNotEmpty())Text(stats,style=MaterialTheme.typography.bodySmall)
                 if(chosen!=null||active) Button(onClick={a.toggle()},enabled=!locked,
@@ -281,13 +283,13 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.13.0 (13)"){a.updates.check()}
-                Setting(Icons.Rounded.Refresh,"Время подключения и отключения",log){
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.14.0 (14)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Диагностика подключения",log){
                     a.prefs.edit().remove("timings").apply()
                     log=a.timings()
-                    a.toast("Журнал времени очищен")
+                    a.toast("Журнал очищен")
                 }
-                Text("Нажмите на журнал, чтобы очистить. Время указано от нажатия кнопки.",Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall)
+                Text("Последние 8 событий при открытом приложении. Время от нажатия кнопки. Нажмите на журнал для очистки.",Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall)
                 Text("AmneziaWG 3.1  ·  Hysteria 2.14.1",Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
         }

@@ -17,8 +17,12 @@ public final class Main extends ComponentActivity {
     long pressed,startedAt;
     String timings(){return prefs.getString("timings","Пока нет измерений");}
     void timing(String stage,long millis){
+        rememberEvent(stage+" · "+millis+" мс");
+    }
+    private String network="",lastDiagnostic="";
+    private void rememberEvent(String event){
         String prev=timings();
-        String row=stage+" · "+millis+" мс";
+        String row=event+(network.isEmpty()?"":" · "+network);
         String[] lines=prev.split("\n");
         for(int i=0;i<Math.min(lines.length,7);i++)if(!lines[i].equals("Пока нет измерений"))row+="\n"+lines[i];
         prefs.edit().putString("timings",row).apply();
@@ -76,8 +80,17 @@ public final class Main extends ComponentActivity {
             locked=0;
             health=i.getIntExtra("health",0);
             stats=i.getStringExtra("stats");if(stats==null)stats="";
+            network=i.getStringExtra("networkType");
+            if(network==null)network="";
             last=i.getStringExtra("message");
             if(last==null)last="";
+            if(!last.equals(lastDiagnostic)){
+                lastDiagnostic=last;
+                if(last.startsWith("Не удалось")||last.startsWith("Движок")||last.startsWith("Нет сети")||last.startsWith("Смена сети")||health==2)
+                    rememberEvent(last);
+            }
+            int handovers=i.getIntExtra("handovers",0);
+            if(handovers>0)stats+=" · Смен сети: "+handovers;
             long ready=i.getLongExtra("tunReadyAt",0);
             long confirmed=i.getLongExtra("confirmedAt",0);
             if(pressed!=0&&ready>=pressed){
@@ -86,7 +99,8 @@ public final class Main extends ComponentActivity {
             if(health==1&&startedAt!=0&&confirmed>=startedAt){
                 timing("Подтверждение связи",confirmed-startedAt);startedAt=0;
             }
-            refresh();
+            active=true;
+            ui.report(true,last,false,health,stats);
         }
     };
 
@@ -101,7 +115,13 @@ public final class Main extends ComponentActivity {
             ending=true;pressed=SystemClock.elapsedRealtime();locked=pressed+26000;
             timer.removeCallbacks(tick);timer.postDelayed(tick,100);
             last="Отключение…";refresh();
-            startService(new Intent(this,Tunnel.class).setAction("stop"));return;
+            try{startService(new Intent(this,Tunnel.class).setAction("stop"));}
+            catch(IllegalStateException|SecurityException denied){
+                locked=pressed=0;ending=false;
+                last="Не удалось отправить команду остановки. Используйте уведомление VPN";
+                rememberEvent(last);refresh();
+            }
+            return;
         }
         if(!prefs.contains("data"+selected())){ui.add();return;}
         Intent ask=VpnService.prepare(this);
@@ -143,14 +163,25 @@ public final class Main extends ComponentActivity {
     void connect(){
         String blob=prefs.getString("data"+selected(),null);if(blob==null)return;
         pressed=startedAt=SystemClock.elapsedRealtime();
-        last="Подключение…";
-        QuickVpn.start(this,prefs);
+        lastDiagnostic="";network="";last="Подключение…";
+        try{QuickVpn.start(this,prefs);}
+        catch(IllegalStateException|SecurityException denied){
+            pressed=startedAt=0;
+            last="Не удалось запустить службу VPN. Проверьте разрешение и ограничения Android";
+            rememberEvent(last);refresh();return;
+        }
         locked=pressed+3000;refresh();timer.removeCallbacks(tick);timer.postDelayed(tick,100);
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==37){updates.install(false);return;}
-        if(result!=RESULT_OK)return;
+        if(result!=RESULT_OK){
+            if(request==1){
+                last="Не удалось подключиться без разрешения Android на VPN";
+                network="";rememberEvent(last);refresh();
+            }
+            return;
+        }
         if(request==1){connect();return;}
         if(request==2&&data!=null&&data.getData()!=null){
             new Thread(()->{
@@ -171,7 +202,7 @@ public final class Main extends ComponentActivity {
         if((ending&&!active)||SystemClock.elapsedRealtime()>=locked){locked=0;ending=false;}
         boolean busy=locked!=0;
         if(!active&&!busy&&!last.startsWith("Не удалось")&&!last.startsWith("Движок"))last="";
-        if(!active){stats="";health=0;}
+        if(!active){stats="";health=0;if(!busy){startedAt=0;pressed=0;}}
         ui.report(active,last,busy,health,stats);
     }
     protected void onResume(){
