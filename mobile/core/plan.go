@@ -16,6 +16,7 @@ import (
 func validateNative(s string)(string,error){return s,nil}
 
 type plan struct {
+ Source netip.Addr
  Host string
  AutoDNS bool
  HY hyProfile
@@ -145,6 +146,7 @@ func prepareWith(parent context.Context,raw string,mode byte,validate bool)(*pla
   for _,prefix:=range allowed{if reachable&&prefix.Contains(a)&&ip!=a{n.Servers=append(n.Servers,s);break}}
  }
  if len(n.Servers)==0||len(n.Routes)==0{return nil,"",invalid}
+ if n.Full{for _,a:=range n.Addresses{ip:=netip.MustParsePrefix(a).Addr();if ip.Is4(){p.Source=ip;break}}}
  data,e:=json.Marshal(n);return p,string(data),e
 }
 

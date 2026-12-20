@@ -53,6 +53,8 @@ public final class Tunnel extends VpnService {
     private Intent profile;
     private long since,rx,tx;
     private int quality;
+    private long sampleAt,previousDown,previousUp;
+    private String speed="";
     private String metrics(){
         if(since==0)return "";
         long sec=(SystemClock.elapsedRealtime()-since)/1000;
@@ -60,13 +62,36 @@ public final class Tunnel extends VpnService {
         int uid=android.os.Process.myUid();
         long down=TrafficStats.getUidRxBytes(uid)-rx,up=TrafficStats.getUidTxBytes(uid)-tx;
         if(rx<0||tx<0||down<0||up<0)return t;
-        return t+"   ·   VelaRoute ↓ "+Formatter.formatShortFileSize(this,down)+"  ↑ "+Formatter.formatShortFileSize(this,up);
+        long now=SystemClock.elapsedRealtime(),ms=now-sampleAt;
+        if(sampleAt==0||ms>=900){
+            speed=sampleAt!=0&&ms<=10000&&down>=previousDown&&up>=previousUp?
+                String.format(java.util.Locale.ROOT,"\n↓ %.2f   ↑ %.2f Мбит/с",(down-previousDown)*0.008/ms,(up-previousUp)*0.008/ms):"";
+            sampleAt=now;previousDown=down;previousUp=up;
+        }
+        return t+"   ·   VelaRoute ↓ "+Formatter.formatShortFileSize(this,down)+"  ↑ "+Formatter.formatShortFileSize(this,up)+speed;
+    }
+    private String exit="";
+    private boolean probing;
+    private void checkExit(){
+        if(stopping||replacing||changed||quality!=1||probing)return;
+        long session=tunReadyAt;
+        probing=true;exit="Проверка IP…";report(state);
+        new Thread(()->{
+            byte[] data=Bridge.exitInfo();
+            main.post(()->{
+                probing=false;
+                if(stopping||destroyed||session!=tunReadyAt||replacing||changed||quality!=1)return;
+                exit=data==null?"IP через VPN недоступен":new String(data,java.nio.charset.StandardCharsets.UTF_8);
+                report(state);
+            });
+        },"VPN exit").start();
     }
     private String state="Подключение…";
     private final Handler main=new Handler(Looper.getMainLooper());
     private void report(String text){
+        if(quality!=1||replacing||changed)exit="";
         state=text;
-        sendBroadcast(new Intent(EVENT).setPackage(getPackageName()).putExtra("networkType",networkType).putExtra("handovers",handovers).putExtra("tunReadyAt",tunReadyAt).putExtra("confirmedAt",confirmedAt).putExtra("message",text).putExtra("health",quality).putExtra("stats",metrics()));
+        sendBroadcast(new Intent(EVENT).setPackage(getPackageName()).putExtra("networkType",networkType).putExtra("handovers",handovers).putExtra("tunReadyAt",tunReadyAt).putExtra("confirmedAt",confirmedAt).putExtra("message",text).putExtra("health",quality).putExtra("stats",metrics()+(exit.isEmpty()?"":"\n"+exit)));
     }
     private void display(String text){
         NotificationManager nm=getSystemService(NotificationManager.class);
@@ -168,6 +193,10 @@ public final class Tunnel extends VpnService {
         });
     }
     public int onStartCommand(Intent intent,int flags,int id){
+        if(intent!=null&&"exit-info".equals(intent.getAction())){
+            if(started)checkExit();else stopSelf(id);
+            return START_NOT_STICKY;
+        }
         if(intent!=null&&"status".equals(intent.getAction())){
             if(started&&!stopping)report(state);else if(!started)stopSelf(id);
             return START_NOT_STICKY;
@@ -257,6 +286,7 @@ public final class Tunnel extends VpnService {
                 main.post(()->{if(!stopping){
                     if(since==0){
                         since=SystemClock.elapsedRealtime();
+                        sampleAt=0;speed="";exit="";
                         rx=TrafficStats.getUidRxBytes(android.os.Process.myUid());
                         tx=TrafficStats.getUidTxBytes(android.os.Process.myUid());
                     }
