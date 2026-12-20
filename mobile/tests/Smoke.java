@@ -15,7 +15,7 @@ final class Smoke {
         try{
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
-            if(current.versionCode!=12012||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
+            if(current.versionCode!=13013||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
                 throw new AssertionError("upgrade lost state");
             if(!"Hysteria 2".equals(a.protocol(1))||!"192.0.2.9".equals(Bridge.prepare(hy,-2)))throw new AssertionError("protocol migration or ping address");
             Log.i("VelaTest","UPGRADED");

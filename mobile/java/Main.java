@@ -1,5 +1,4 @@
 package app.velaroute.mobile;
-import android.app.ActivityManager;
 import android.content.*;
 import android.net.VpnService;
 import android.os.*;
@@ -119,7 +118,7 @@ public final class Main extends ComponentActivity {
         if(selected()==id){
             int next=0;
             for(int j=1;j<=count;j++)if(j!=id&&prefs.contains("data"+j)){next=j;break;}
-            edit.putInt("selected",next);
+            edit.putInt("selected",next).putBoolean("bootVpn",false);
         }
         edit.apply();ui.reload();
     }
@@ -145,9 +144,7 @@ public final class Main extends ComponentActivity {
         String blob=prefs.getString("data"+selected(),null);if(blob==null)return;
         pressed=startedAt=SystemClock.elapsedRealtime();
         last="Подключение…";
-        String[] routes=prefs.getStringSet("routeApps",java.util.Collections.emptySet()).toArray(new String[0]);
-        startForegroundService(new Intent(this,Tunnel.class).setAction("start")
-            .putExtra("routeMode",prefs.getInt("routeMode",0)).putExtra("routeApps",routes).putExtra("blob",blob).putExtra("guard",prefs.getBoolean("guard",false)).putExtra("dns",prefs.getInt("dns",0)));
+        QuickVpn.start(this,prefs);
         locked=pressed+3000;refresh();timer.removeCallbacks(tick);timer.postDelayed(tick,100);
     }
     protected void onActivityResult(int request,int result,Intent data){
@@ -166,9 +163,7 @@ public final class Main extends ComponentActivity {
         }
     }
     void refresh(){
-        active=false;
-        for(ActivityManager.RunningServiceInfo item:getSystemService(ActivityManager.class).getRunningServices(50))
-            if(item.service.getClassName().equals(Tunnel.class.getName())&&item.started)active=true;
+        active=QuickVpn.running(this);
         if(ending&&!active&&pressed!=0){
             timing("Отключение",SystemClock.elapsedRealtime()-pressed);
             pressed=0;startedAt=0;

@@ -119,6 +119,14 @@ public final class Tunnel extends VpnService {
             }
         }
     };
+    private boolean listening;
+    private final BroadcastReceiver wake=new BroadcastReceiver(){
+        public void onReceive(Context c,Intent i){
+            if(!Intent.ACTION_SCREEN_ON.equals(i.getAction())||stopping||replacing||changed||protocol==null||unsupportedGuard)return;
+            main.removeCallbacks(observe);
+            main.postDelayed(observe,350);
+        }
+    };
     private void shutdown(){
         if(stopping)return;
         stopping=true;quality=0;profile=null;
@@ -155,6 +163,12 @@ public final class Tunnel extends VpnService {
         if(started){report(state);return START_NOT_STICKY;}
         if(!"start".equals(intent.getAction())){shutdown();return START_NOT_STICKY;}
         started=true;
+        try{
+            IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_ON);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(wake,filter,RECEIVER_NOT_EXPORTED);
+            else registerReceiver(wake,filter);
+            listening=true;
+        }catch(SecurityException ignored){}
         display("Подключение…");
         profile=intent;guard=intent.getBooleanExtra("guard",false);
         try{
@@ -257,6 +271,7 @@ public final class Tunnel extends VpnService {
     }
     public void onRevoke(){main.post(this::shutdown);}
     public void onDestroy(){
+        if(listening){unregisterReceiver(wake);listening=false;}
         destroyed=true;
         shutdown();
         stopForeground(STOP_FOREGROUND_REMOVE);
