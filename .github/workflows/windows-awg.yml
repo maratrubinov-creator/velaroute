@@ -1,7 +1,7 @@
 name: Windows AWG
 on:
   push:
-    branches: [main, migration/public-client]
+    branches: [main]
   pull_request:
     branches: [main]
     paths: ['windows/awg/**', '.github/workflows/windows-awg.yml']
@@ -122,7 +122,7 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           Pop-Location
           python windows/awg/smoke.py
-          $networkResult = $LASTEXITCODE
+          if ($LASTEXITCODE) {throw "Network smoke failed"}
           cargo build --locked --release --manifest-path windows/awg/Cargo.toml
           if ($LASTEXITCODE) {exit 1}
           Copy-Item windows/awg/target/release/velaroute-awg.exe dist/VelaRoute.exe
@@ -137,7 +137,6 @@ jobs:
             $p.CloseMainWindow()
             if (!$p.WaitForExit(8000)) {throw 'Close failed'}
           } finally { if (!$p.HasExited) { $p.Kill() } }
-          if ($networkResult) {throw "Network smoke failed"}
           $tag = $env:VELA_TAG
           foreach ($binary in 'dist/VelaEngine.exe','dist/VelaHy.exe') {
             $info = go version -m $binary
