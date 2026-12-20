@@ -63,6 +63,8 @@ class VelaUi(private val a:Main) {
     private var detail by mutableStateOf("")
     private var locked by mutableStateOf(false)
     private var sheet by mutableStateOf(false)
+    private var subscribed by mutableStateOf(false)
+    private var subscription=false
     private var draft by mutableStateOf<String?>(null)
     private var prompt by mutableStateOf<Prompt?>(null)
     private var loading by mutableStateOf<String?>(null)
@@ -78,8 +80,9 @@ class VelaUi(private val a:Main) {
     private fun minimize(){minimized=true;loading=null}
     fun confirm(title:String,body:String,action:String,run:Runnable){prompt=Prompt(title,body,action,run)}
     fun add(){sheet=true}
-    fun editor(value:String){draft=value}
+    fun editor(value:String){subscription=false;draft=value}
     fun reload(){
+        subscribed=a.prefs.contains("feedUrl")
         val p=a.prefs
         bootVpn=p.getBoolean("bootVpn",false)
         routeMode=p.getInt("routeMode",0)
@@ -302,13 +305,19 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.16.0 (17)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.17.0 (18)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Диагностика подключения",log){
                     a.prefs.edit().remove("timings").apply()
                     log=a.timings()
                     a.toast("Журнал очищен")
                 }
                 Text("Последние 8 событий при открытом приложении. Время от нажатия кнопки. Нажмите на журнал для очистки.",Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall)
+                if(subscribed){
+                    Setting(Icons.Rounded.Refresh,"Обновить подписку","Автоматически раз в сутки при отключённом VPN"){a.feeds.update(null,false)}
+                    Setting(Icons.Rounded.Edit,"Отключить подписку","Сохранить профили на устройстве"){
+                        confirm("Отключить подписку?","Ссылка будет удалена, профили останутся.","Отключить"){a.feeds.detach()}
+                    }
+                }
                 Text("AmneziaWG 3.1  ·  Hysteria 2.14.1",Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
         }
@@ -324,6 +333,7 @@ class VelaUi(private val a:Main) {
         if(sheet) ModalBottomSheet(sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),onDismissRequest={sheet=false}){
             Column(Modifier.semantics{testTagsAsResourceId=true}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
+                if(!subscribed)Setting(Icons.Rounded.Refresh,"Добавить подписку","HTTPS · до 64 профилей"){sheet=false;subscription=true;draft=""}
                 Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","hy2://, hysteria2://, vpn://, amneziawg://","paste_profile"){sheet=false;editor("")}
                 Setting(Icons.Rounded.Add,"Открыть файл","Конфигурация до 256 КиБ"){sheet=false;a.file()}
             }
@@ -372,17 +382,17 @@ class VelaUi(private val a:Main) {
         var name by remember{mutableStateOf("")}
         var raw by remember{mutableStateOf(initial)}
         var error by remember{mutableStateOf<String?>(null)}
-        AlertDialog(properties=editorPolicy,onDismissRequest={draft=null},title={Text("Новый профиль")},
+        AlertDialog(properties=editorPolicy,onDismissRequest={draft=null},title={Text(if(subscription)"Подписка" else "Новый профиль")},
             text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                OutlinedTextField(name,{name=it;error=null},Modifier.fillMaxWidth(),label={Text("Название (необязательно)")},singleLine=true)
-                OutlinedTextField(raw,{raw=it;error=null},Modifier.fillMaxWidth(),label={Text("Ключ или конфигурация")},
+                if(subscription) Text("Обновление раз в сутки при открытом приложении и отключённом VPN. Провайдер увидит ваш IP.") else OutlinedTextField(name,{name=it;error=null},Modifier.fillMaxWidth(),label={Text("Название (необязательно)")},singleLine=true)
+                OutlinedTextField(raw,{raw=it;error=null},Modifier.fillMaxWidth(),label={Text(if(subscription)"HTTPS-ссылка" else "Ключ или конфигурация")},
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
                     visualTransformation=PasswordVisualTransformation(),minLines=2,maxLines=5,isError=error!=null)
                 error?.let{Text(it,color=colors.error)}
             }},
             dismissButton={TextButton(onClick={draft=null}){Text("Отмена")}},
             confirmButton={TextButton(enabled=raw.isNotBlank(),onClick={
-                error=a.save(name,raw)
+                error=if(subscription){if(!raw.trim().startsWith("https://"))"Нужна HTTPS-ссылка" else {a.feeds.update(raw.trim(),false);null}}else a.save(name,raw)
                 if(error==null)draft=null
             }){Text("Сохранить")}})
     }

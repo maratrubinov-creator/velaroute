@@ -36,3 +36,17 @@ JNIEXPORT jint JNICALL Java_app_velaroute_mobile_Bridge_health(JNIEnv *env,jclas
 
 JNIEXPORT void JNICALL Java_app_velaroute_mobile_Bridge_beginAttempt(JNIEnv *env,jclass cls){BeginAttempt();}
 JNIEXPORT void JNICALL Java_app_velaroute_mobile_Bridge_cancelAttempt(JNIEnv *env,jclass cls){CancelAttempt();}
+
+JNIEXPORT jbyteArray JNICALL Java_app_velaroute_mobile_Bridge_subscription(JNIEnv *env,jclass cls,jbyteArray input){
+    jsize size=(*env)->GetArrayLength(env,input);
+    if(size<1||size>16384)return NULL;
+    char url[16384];
+    (*env)->GetByteArrayRegion(env,input,0,size,(jbyte*)url);
+    char *result=Subscription(url,size);
+    if(!result)return NULL;
+    jsize n=(jsize)strlen(result);
+    jbyteArray value=(*env)->NewByteArray(env,n);
+    if(value)(*env)->SetByteArrayRegion(env,value,0,n,(const jbyte*)result);
+    free(result);
+    return value;
+}
