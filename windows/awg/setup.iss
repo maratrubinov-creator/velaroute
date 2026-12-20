@@ -1,6 +1,6 @@
 #define Product "VelaRoute AWG"
 #ifndef AppVer
-#define AppVer "0.15.1"
+#define AppVer "0.16.0"
 #endif
 [Setup]
 SetupIconFile=velaroute.ico
@@ -9,8 +9,8 @@ AppName={#Product}
 AppVersion={#AppVer}
 VersionInfoVersion={#AppVer}.0
 AppPublisher=VelaRoute
-AppPublisherURL=https://github.com/maratrubinov-creator/velaroute-windows
-AppUpdatesURL=https://github.com/maratrubinov-creator/velaroute-windows/releases/latest
+AppPublisherURL=https://github.com/maratrubinov-creator/velaroute
+AppUpdatesURL=https://github.com/maratrubinov-creator/velaroute/releases/latest
 DefaultDirName={autopf}\VelaRoute
 DisableDirPage=yes
 DisableProgramGroupPage=yes

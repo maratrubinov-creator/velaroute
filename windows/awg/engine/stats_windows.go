@@ -20,5 +20,5 @@ func printStats(pid uint32,hy bool){
  var created,exit,kernel,user windows.Filetime
  if windows.GetProcessTimes(handle,&created,&exit,&kernel,&user)!=nil{return}
  sec:=max(int64(0),int64(time.Since(time.Unix(0,created.Nanoseconds())).Seconds()))
- fmt.Printf("%02d:%02d:%02d  ·  ↓ %.1f МиБ  ↑ %.1f МиБ",sec/3600,sec/60%60,sec%60,float64(row.InOctets)/(1<<20),float64(row.OutOctets)/(1<<20))
+ fmt.Printf("%d %d %d %02d:%02d:%02d  ·  ↓ %.1f МиБ  ↑ %.1f МиБ",pid,row.InOctets,row.OutOctets,sec/3600,sec/60%60,sec%60,float64(row.InOctets)/(1<<20),float64(row.OutOctets)/(1<<20))
 }
