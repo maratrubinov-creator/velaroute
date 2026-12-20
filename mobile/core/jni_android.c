@@ -50,3 +50,13 @@ JNIEXPORT jbyteArray JNICALL Java_app_velaroute_mobile_Bridge_subscription(JNIEn
     free(result);
     return value;
 }
+
+JNIEXPORT jbyteArray JNICALL Java_app_velaroute_mobile_Bridge_dnsReport(JNIEnv *env,jclass cls){
+    char *result=DNSReport();
+    if(!result)return NULL;
+    jsize n=(jsize)strlen(result);
+    jbyteArray value=(*env)->NewByteArray(env,n);
+    if(value)(*env)->SetByteArrayRegion(env,value,0,n,(const jbyte*)result);
+    free(result);
+    return value;
+}

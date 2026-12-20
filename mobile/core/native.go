@@ -111,8 +111,7 @@ func Prepare(data *C.char,size,mode C.int)*C.char{
  if mode<=-2&&mode>=-5{
   ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
   if ip,e:=netip.ParseAddr(p.Host);e==nil{if ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil};return C.CString(ip.String())}
-  r,e:=chooseProvider(ctx,byte(-mode-2));if e!=nil{return nil}
-  ip,e:=r.lookup(ctx,p.Host);if e!=nil||!ip.IsGlobalUnicast(){return nil}
+  _,ip,e:=resolveEndpoint(ctx,p.Host,byte(-mode-2),false,resolverLookup);if e!=nil||!ip.IsGlobalUnicast(){return nil}
   return C.CString(ip.String())
  }
  if mode>=0{current=p}
@@ -153,3 +152,6 @@ func Subscription(data *C.char,size C.int)*C.char{
  b,e:=json.Marshal(items);if e!=nil{return nil}
  return C.CString(string(b))
 }
+
+//export DNSReport
+func DNSReport()*C.char{return C.CString(dnsReport())}

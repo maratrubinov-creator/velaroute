@@ -85,6 +85,6 @@ final class Subscriptions {
         }
         edit.putInt("count",count).putInt("selected",selected).putString("feedUrl",url)
             .putLong("feedTime",System.currentTimeMillis()).apply();
-        a.ui.reload();
+        a.ui.refreshedProfiles();
     }
 }

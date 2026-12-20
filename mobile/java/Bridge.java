@@ -7,6 +7,7 @@ final class Bridge {
     static native void disconnect();
     static native int health();
     static native byte[] subscription(byte[] url);
+    static native byte[] dnsReport();
     static native byte[] exitInfo();
     static native boolean connect(int fd);
 }
