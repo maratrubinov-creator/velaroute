@@ -2,6 +2,7 @@
 . "$PSScriptRoot/Auto.ps1"
 $dir=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
 New-Item $dir -ItemType Directory | Out-Null
+$workRoot=$dir
 $state=@{main='a'*40;approved='b'*40;writers=@($owner);calls=0;fail=$false}
 function gh {
  switch -Wildcard ($args[1]){
@@ -32,6 +33,9 @@ try{
  Invoke-AutoCheck
  Invoke-AutoCheck -Retry
  if($state.calls -ne 1){throw 'Duplicate release'}
+ 'verified-public' | Set-Content "$dir/$($state.main).state"
+ Invoke-AutoCheck -Retry
+ if($state.calls -ne 1){throw 'Repeated a reconciled release'}
  $state.main=$state.approved='c'*40
  $state.fail=$true
  Expect-Error 'Build failed'
@@ -40,7 +44,7 @@ try{
  $state.fail=$false
  Invoke-AutoCheck -Retry
  if($state.calls -ne 3){throw 'Retry failed'}
- 'PASS: mismatched ref, invalid SHA, writer policy, deduplication, failure hold, explicit retry'
+ 'PASS: mismatched ref, invalid SHA, writer policy, deduplication, reconciled release, failure hold, explicit retry'
 }finally{
  Get-ChildItem -LiteralPath $dir -File | Remove-Item
  Remove-Item -LiteralPath $dir

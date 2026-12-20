@@ -1,5 +1,5 @@
 package main
-import("testing";"context";"net/netip";"strings";"encoding/base64")
+import("time";"testing";"context";"net/netip";"strings";"encoding/base64")
 func TestExclusion(t *testing.T){
  for _,s:=range []string{"192.0.2.9","2001:db8::9"}{
   a:=netip.MustParseAddr(s)
@@ -50,4 +50,32 @@ func TestMobileFastPath(t *testing.T){
   if r!=resolvers[1]||h!="vpn.example"{return netip.Addr{},dnsError};return ip,nil
  })
  if e!=nil||got!=ip||r!=resolvers[1]{t.Fatal("auto fallback")}
+}
+
+func TestCancelActiveResolution(t *testing.T) {
+ ctx, cancel := context.WithCancel(context.Background())
+ defer cancel()
+ entered := make(chan struct{},3)
+ done := make(chan error,1)
+ go func(){
+  _,_,err:=resolveMobile(ctx,"vpn.example",0,true,func(ctx context.Context,r resolver,h string)(netip.Addr,error){
+   entered<-struct{}{}
+   <-ctx.Done()
+   return netip.Addr{},ctx.Err()
+  })
+  done<-err
+ }()
+ select{case <-entered:case <-time.After(time.Second):t.Fatal("lookup did not start")}
+ cancel()
+ select{case err:=<-done:if err!=context.Canceled{t.Fatal(err)}
+ case <-time.After(time.Second):t.Fatal("cancel waited for DNS timeout")}
+}
+
+func TestPlanGuardFamilies(t *testing.T) {
+ k:=base64.StdEncoding.EncodeToString([]byte(strings.Repeat("x",32)))
+ raw:="[Interface]\nPrivateKey="+k+"\nAddress=10.4.0.2/32,fd00::2/128\n[Peer]\nPublicKey="+k+"\nEndpoint=192.0.2.9:443\nAllowedIPs="
+ for _,routes:=range []string{"::/0","9.9.9.9/32","0.0.0.0/0, ::/0"} {
+  _,plan,err:=prepare(raw+routes,2,false)
+  if err!=nil||strings.Contains(plan,"\"Full\":true")!=strings.HasPrefix(routes,"0.0.0.0/0"){t.Fatal(routes,err)}
+ }
 }

@@ -23,3 +23,11 @@ func configureDNS(c *conf.Config)error{
  }
  return nil
 }
+
+func guardAllowed(c *conf.Config) bool {
+ if c == nil || len(c.Peers) != 1 || c.Interface.TableOff { return false }
+ for _, p := range c.Peers[0].AllowedIPs {
+  if p.Cidr == 0 && p.IP.To4() != nil && p.IP.IsUnspecified() { return true }
+ }
+ return false
+}

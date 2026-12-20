@@ -11,7 +11,7 @@ public final class Tunnel extends VpnService {
     static final String EVENT="app.velaroute.mobile.STATE";
     private boolean started,watching,replacing,changed,guard;
     private ParcelFileDescriptor hold;
-    private long failedSince,attemptAt;
+    private long failedSince,attemptAt,tunReadyAt,confirmedAt;
     private volatile boolean unsupportedGuard;
     private int retry;
     private void retain(ParcelFileDescriptor next){
@@ -44,7 +44,7 @@ public final class Tunnel extends VpnService {
     private final Handler main=new Handler(Looper.getMainLooper());
     private void report(String text){
         state=text;
-        sendBroadcast(new Intent(EVENT).setPackage(getPackageName()).putExtra("message",text).putExtra("health",quality).putExtra("stats",metrics()));
+        sendBroadcast(new Intent(EVENT).setPackage(getPackageName()).putExtra("tunReadyAt",tunReadyAt).putExtra("confirmedAt",confirmedAt).putExtra("message",text).putExtra("health",quality).putExtra("stats",metrics()));
     }
     private void display(String text){
         NotificationManager nm=getSystemService(NotificationManager.class);
@@ -63,10 +63,10 @@ public final class Tunnel extends VpnService {
     private final Runnable observe=new Runnable(){
         public void run(){
             if(stopping||protocol==null||replacing)return;
-            if(watching&&changed&&physical==null){main.postDelayed(this,3000);return;}
+            if(watching&&changed)return; // Only the replacement can report fresh health.
             int h=Bridge.health();quality=h;
             long now=SystemClock.elapsedRealtime();
-            if(h==1){failedSince=0;retry=0;}
+            if(h==1){if(confirmedAt==0)confirmedAt=now;failedSince=0;retry=0;}
             if(h==2){
                 if(failedSince==0)failedSince=now;
                 long wait=protocol.equals("Hysteria 2")?20000:60000;
@@ -92,14 +92,21 @@ public final class Tunnel extends VpnService {
     };
     private final ConnectivityManager.NetworkCallback networks=new ConnectivityManager.NetworkCallback(){
         public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){
-            if(stopping||!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)||n.equals(physical))return;
+            if(stopping||unsupportedGuard||!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)||n.equals(physical))return;
             if(physical!=null)changed=true;
             physical=n;
-            if(changed){main.removeCallbacks(reconnect);main.postDelayed(reconnect,1200);}
+            if(changed){
+                quality=0;confirmedAt=0;retry=0;
+                main.removeCallbacks(observe);
+                main.removeCallbacks(reconnect);
+                display("Смена сети · Переподключение…");
+                main.postDelayed(reconnect,350);
+            }
         }
         public void onLost(Network n){
-            if(n.equals(physical)){
-                changed=true;physical=null;quality=0;
+            if(!unsupportedGuard&&n.equals(physical)){
+                changed=true;physical=null;quality=0;confirmedAt=0;
+                main.removeCallbacks(observe);
                 main.removeCallbacks(reconnect);
                 if(!stopping)display("Нет сети · Ожидание подключения");
             }
@@ -110,7 +117,11 @@ public final class Tunnel extends VpnService {
         stopping=true;quality=0;profile=null;
         if(nativeReady)try{Bridge.cancelAttempt();}catch(LinkageError ignored){}
         main.removeCallbacks(reconnect);
-        if(watching){getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);watching=false;}
+        if(watching){
+            try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);}
+            catch(IllegalArgumentException ignored){}
+            watching=false;
+        }
         main.removeCallbacks(observe);
         // Only a hung native worker may force the isolated VPN process to exit.
         Runnable emergency=()->android.os.Process.killProcess(android.os.Process.myPid());
@@ -147,7 +158,7 @@ public final class Tunnel extends VpnService {
         return START_NOT_STICKY;
     }
     private void launch(Intent intent,boolean replacement){
-        attemptAt=SystemClock.elapsedRealtime();failedSince=0;
+        replacing=true;attemptAt=SystemClock.elapsedRealtime();failedSince=0;confirmedAt=0;
         worker.execute(()->{
             boolean switched=false;
             String failure="Не удалось подготовить профиль или DNS";
@@ -179,12 +190,16 @@ public final class Tunnel extends VpnService {
                     b.addRoute("0.0.0.0",0);b.addRoute("::",0);
                 }
                 if(stopping)return;
-                try(ParcelFileDescriptor fd=b.establish()){
-                    if(fd==null)throw new Exception();
-                    switched=true;
-                    if(guard)retain(ParcelFileDescriptor.dup(fd.getFileDescriptor()));
+                ParcelFileDescriptor established=b.establish();
+                if(established==null)throw new Exception();
+                switched=true;
+                // Keep the new TUN even if duplication or engine startup fails.
+                if(guard)retain(established);
+                try(ParcelFileDescriptor fd=guard?ParcelFileDescriptor.dup(established.getFileDescriptor()):established){
+                    if(stopping)return;
                     if(!Bridge.connect(fd.detachFd()))throw new Exception();
                 }
+                long ready=SystemClock.elapsedRealtime();
                 String label=config.getString("Protocol");
                 main.post(()->{if(!stopping){
                     if(since==0){
@@ -192,8 +207,15 @@ public final class Tunnel extends VpnService {
                         rx=TrafficStats.getUidRxBytes(android.os.Process.myUid());
                         tx=TrafficStats.getUidTxBytes(android.os.Process.myUid());
                     }
-                    protocol=label;replacing=false;observe.run();
-                    if(changed&&physical!=null){main.removeCallbacks(reconnect);main.postDelayed(reconnect,1200);}
+                    protocol=label;replacing=false;
+                    if(changed){
+                        main.removeCallbacks(reconnect);
+                        if(physical!=null)main.post(reconnect);
+                        return;
+                    }
+                    if(tunReadyAt==0)tunReadyAt=ready;
+                    confirmedAt=0;
+                    observe.run();
                 }});
             }catch(Exception|LinkageError e){
                 if(guard&&hold!=null&&!stopping){

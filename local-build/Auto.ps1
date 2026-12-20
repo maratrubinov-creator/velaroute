@@ -5,7 +5,8 @@ $PSNativeCommandUseErrorActionPreference=$true
 $repo='maratrubinov-creator/velaroute'
 $owner='maratrubinov-creator'
 $name='VelaRoute Local Release'
-$dir="$PSScriptRoot\work\auto"
+$workRoot="$PSScriptRoot\work"
+$dir="$workRoot\auto"
 $pwsh="$PSScriptRoot\tools\pwsh\pwsh.exe"
 $env:GH_PROMPT_DISABLED='1'
 function Write-AutoLog($message){
@@ -44,8 +45,11 @@ function Invoke-AutoCheck([switch]$Retry){
  $resume=$null
  if(Test-Path $marker){
   $status=Get-Content $marker -Raw
-  if($status.Trim() -eq 'done' -or !$Retry){return}
-  $pairs=@(Get-ChildItem "$PSScriptRoot\work\*\out\commit.txt" -File | Where-Object {
+  if($status.Trim() -in 'done','verified-public' -or !$Retry){
+   if($Retry){Write-Host "Release already verified: $sha"}
+   return
+  }
+  $pairs=@(Get-ChildItem "$workRoot\*\out\commit.txt" -File | Where-Object {
    (Get-Content $_.FullName -Raw).Trim() -ceq $sha -and
    (Test-Path "$($_.DirectoryName)\Android\update.json") -and (Test-Path "$($_.DirectoryName)\Windows\SHA256SUMS")
   })
@@ -94,9 +98,11 @@ switch($Mode){
     }catch [IO.IOException]{}
    }
    Write-Host "Build $($last.BaseName) $phase"
-   if(Test-Path "$dir\$($last.BaseName).log"){Get-Content "$dir\$($last.BaseName).log" -Tail 6}
+   if($phase -notin 'done','verified-public' -and (Test-Path "$dir\$($last.BaseName).log")){Get-Content "$dir\$($last.BaseName).log" -Tail 6}
   }
   if(Test-Path "$dir\release.log"){Get-Content "$dir\release.log" -Tail 12}
+  if(Test-Path "$dir/last-check.txt"){Write-Host "Last worker poll: $(Get-Content "$dir/last-check.txt")"}
+  if(!$task){Write-Host 'Scheduler unavailable or task not installed.'}
   Write-Host "Logs: $dir"
   return
  }
@@ -133,6 +139,7 @@ do{
  try{
   $lock=[IO.File]::Open("$dir\run.lock",'OpenOrCreate','ReadWrite','None')
   if($Mode -eq 'Run' -and (Test-Path "$dir\stop")){break}
+  if($Mode -eq 'Run'){(Get-Date -Format o) | Set-Content "$dir/last-check.txt"}
   Invoke-AutoCheck -Retry:($Mode -eq 'Retry')
  }catch{
   if($Mode -eq 'Retry'){throw}

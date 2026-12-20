@@ -10,8 +10,8 @@ android {
         applicationId 'app.velaroute.android'
         minSdk 26
         targetSdk 36
-        versionCode 11010
-        versionName '0.11.0-android.10'
+        versionCode 11011
+        versionName '0.11.1-android.11'
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'

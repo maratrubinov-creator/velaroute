@@ -36,7 +36,7 @@ func monitor(check func(context.Context)bool,fast bool)func(){
  go func(){
   for i:=0;ctx.Err()==nil;i++ {
    delay:=30*time.Second
-   if check(ctx){value.Store(1);i=20}else if fast&&i<12{delay=250*time.Millisecond}else{value.Store(2);delay=10*time.Second}
+   if check(ctx){value.Store(1);fast=false}else if fast&&i<12{delay=250*time.Millisecond}else{value.Store(2);delay=10*time.Second}
    select{case <-ctx.Done():return;case <-time.After(delay):}
   }
  }()
@@ -107,7 +107,11 @@ func Connect(fd C.int)C.int{
  // The OS has already switched to a fresh TUN. Release the old engine
  // only after the new descriptor and network plan are both available.
  if shutdown!=nil{shutdown();shutdown=nil;health.Store(nil)}
- if start(int(fd),current)!=nil{return 0}
+ if start(int(fd),current)!=nil{
+  if shutdown!=nil{shutdown();shutdown=nil}
+  health.Store(nil)
+  return 0
+ }
  return 1
 }
 

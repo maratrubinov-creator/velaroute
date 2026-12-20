@@ -167,11 +167,7 @@ func run(cmd string)int{
  var c *conf.Config
  var err error
  if !hy{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
- if guard&&!hy{
-  full:=false
-  if len(c.Peers)==1&&!c.Interface.TableOff{for _,p:=range c.Peers[0].AllowedIPs{if p.Cidr==0&&p.IP.IsUnspecified(){full=true}}}
-  if !full{return 97}
- }
+ if guard&&!hy&&!guardAllowed(c){return 97}
  path,err:=os.Executable();if err!=nil{return 18}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
  mCore:=cached(hy)

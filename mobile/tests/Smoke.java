@@ -15,7 +15,7 @@ final class Smoke {
         try{
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
-            if(current.versionCode!=11010||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
+            if(current.versionCode!=11011||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
                 throw new AssertionError("upgrade lost state");
             if(!"Hysteria 2".equals(a.protocol(1))||!"192.0.2.9".equals(Bridge.prepare(hy,-2)))throw new AssertionError("protocol migration or ping address");
             Log.i("VelaTest","UPGRADED");
@@ -79,6 +79,8 @@ final class Smoke {
                 a.timer.postDelayed(()->{
                     a.refresh();
                     if(a.active)return;
+                    String times=a.timings();
+                    if(!times.contains("Запуск TUN")||!times.contains("Отключение"))throw new AssertionError("Missing connection timing");
                     android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);
                     for(android.net.Network n:cm.getAllNetworks()){
                         android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(n);

@@ -79,11 +79,13 @@ public final class Main extends ComponentActivity {
             stats=i.getStringExtra("stats");if(stats==null)stats="";
             last=i.getStringExtra("message");
             if(last==null)last="";
-            if(last.contains("VPN активен")&&pressed!=0){
-                timing("Запуск TUN",SystemClock.elapsedRealtime()-pressed);pressed=0;
+            long ready=i.getLongExtra("tunReadyAt",0);
+            long confirmed=i.getLongExtra("confirmedAt",0);
+            if(pressed!=0&&ready>=pressed){
+                timing("Запуск TUN",ready-pressed);pressed=0;
             }
-            if(health==1&&startedAt!=0){
-                timing("Подтверждение связи",SystemClock.elapsedRealtime()-startedAt);startedAt=0;
+            if(health==1&&startedAt!=0&&confirmed>=startedAt){
+                timing("Подтверждение связи",confirmed-startedAt);startedAt=0;
             }
             refresh();
         }

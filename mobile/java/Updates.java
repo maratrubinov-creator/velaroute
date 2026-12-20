@@ -112,7 +112,7 @@ final class Updates {
     void check(){
         run("Проверяем обновления…",()->{
             ByteArrayOutputStream data=new ByteArrayOutputStream();
-            download(ROOT+"latest/download/update.json",data,16384);
+            download(ROOT+"latest/download/update.json?check="+java.util.UUID.randomUUID(),data,16384);
             JSONObject meta=new JSONObject(data.toString("UTF-8"));
             int code=meta.getInt("code");
             String version=meta.getString("version"),sum=meta.getString("sha256");

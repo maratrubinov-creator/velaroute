@@ -199,7 +199,13 @@ func enableFirewall(conf *conf.Config, tun *tun.NativeTun) error {
 	log.Println("Enabling firewall rules")
  pf,e:=windows.KnownFolderPath(windows.FOLDERID_ProgramFiles,0);if e!=nil{return e}
  if _,err:=os.Stat(filepath.Join(pf,"VelaRouteAWG","guard.enabled"));err==nil{
-  if doNotRestrict{return os.ErrInvalid}
+  fullIPv4:=false
+  if !doNotRestrict {
+   for _,p:=range conf.Peers[0].AllowedIPs {
+    if p.Cidr==0 && p.IP.To4()!=nil && p.IP.IsUnspecified(){fullIPv4=true;break}
+   }
+  }
+  if !fullIPv4{return os.ErrInvalid}
   return firewall.EnableFirewall(tun.LUID(),false,conf.Interface.DNS)
  }else if !os.IsNotExist(err){return err}
  return firewall.EnableFirewall(tun.LUID(), doNotRestrict, conf.Interface.DNS, directHost(conf))

@@ -18,3 +18,18 @@ func TestAWGAdapterDNS(t *testing.T){
  ips:=c.Peers[0].AllowedIPs
  if len(ips)!=2||ips[0].Cidr!=0||ips[1].Cidr!=128||!ips[1].IP.Equal(c.Interface.DNS[1]){t.Fatal("routes")}
 }
+
+func TestGuardRequiresFullIPv4(t *testing.T) {
+ c := &conf.Config{Peers: []conf.Peer{{}}}
+ for _, test := range []struct{ ip string; bits uint8; want bool }{
+  {"::",0,false},{"0.0.0.0",1,false},{"10.0.0.0",8,false},{"0.0.0.0",0,true},
+ } {
+  c.Peers[0].AllowedIPs = []conf.IPCidr{{IP:net.ParseIP(test.ip), Cidr:test.bits}}
+  if guardAllowed(c)!=test.want { t.Fatal(test.ip,test.bits) }
+ }
+ c.Interface.TableOff = true
+ if guardAllowed(c) { t.Fatal("routing disabled") }
+ c.Interface.TableOff = false
+ c.Peers = append(c.Peers,conf.Peer{})
+ if guardAllowed(c) { t.Fatal("multiple peers") }
+}

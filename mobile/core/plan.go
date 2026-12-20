@@ -174,6 +174,7 @@ func resolveMobile(ctx context.Context,host string,mode byte,hy bool,lookup look
   select{
   case <-ctx.Done():return resolver{},netip.Addr{},ctx.Err()
   case a:=<-ch:
+   if ctx.Err()!=nil{return resolver{},netip.Addr{},ctx.Err()}
    finished++
    if a.err==nil&&a.ip.IsGlobalUnicast(){
     if parseErr==nil{return a.r,ip.Unmap(),nil}
