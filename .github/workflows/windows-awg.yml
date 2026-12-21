@@ -31,6 +31,12 @@ jobs:
           ref: 9e099131c474a699d2c310bab676d0d717c497f0
           path: official-hy
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: XTLS/Xray-core
+          ref: 676eaf66f8f05d4d558ee7a74b4736623d3feeb9
+          path: xray
+          persist-credentials: false
       - uses: actions/setup-go@v6
         with:
           go-version-file: windows/awg/.go-version
@@ -72,6 +78,16 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           Copy-Item windows/awg/engine upstream/velaroute -Recurse
           New-Item dist -ItemType Directory
+          Copy-Item windows/awg/xray xray/vela -Recurse
+          foreach ($src in 'dns.go','dns_check.go','reality.go') { Copy-Item windows/awg/engine/$src xray/vela/ }
+          Copy-Item xray/LICENSE dist/XRAY-LICENSE.txt
+          Push-Location xray
+          go test -mod=readonly ./vela
+          if ($LASTEXITCODE) {exit 1}
+          go build -mod=readonly -trimpath -ldflags="-s -w" -o ../dist/VelaXray.exe ./vela
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
+          $xrDigest=(Get-FileHash dist/VelaXray.exe).Hash.ToLowerInvariant()
           Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile driver.zip
           if ((Get-FileHash driver.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') {throw 'Wintun checksum mismatch'}
           Expand-Archive driver.zip driver
@@ -107,7 +123,7 @@ jobs:
           Pop-Location
           go test -trimpath -mod=readonly -v ./velaroute
           if ($LASTEXITCODE) {exit 1}
-          go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest" -o ../dist/VelaEngine.exe ./velaroute
+          go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest -X main.xrDigest=$xrDigest" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
           $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun
           $i = 0

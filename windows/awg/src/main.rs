@@ -23,7 +23,7 @@ const DONE:u32=WM_APP+1;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
 unsafe fn label(h:HWND,id:i32,s:&str){unsafe {SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}}
 unsafe fn confirm(h:HWND,s:&str)->bool{unsafe {MessageBoxW(h,wide(s).as_ptr(),wide("VelaRoute").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES}}
-struct Row{id:String,title:String,ping:String,hy:bool,host:String}
+struct Row{id:String,title:String,ping:String,hy:bool,xr:bool,host:String}
 const LIST:u32=WM_APP+2;
 unsafe fn refresh(h:HWND,ping:bool){unsafe {
  if ping{
@@ -42,7 +42,8 @@ unsafe fn refresh(h:HWND,ping:bool){unsafe {
     if !out.status.success(){return None}
     return String::from_utf8(out.stdout).ok()?.lines().map(|line|{
      let mut cols=line.split('\t');
-     Some(Row{id:cols.next()?.into(),title:cols.next()?.into(),ping:cols.next()?.into(),hy:cols.next()==Some("true"),host:cols.next().unwrap_or("").into()})
+     let id=cols.next()?.into();let title=cols.next()?.into();let ping=cols.next()?.into();let kind=cols.next()?;
+     Some(Row{id,title,ping,hy:kind=="true",xr:kind=="xr",host:cols.next().unwrap_or("").into()})
     }).collect();
    }
    None
@@ -191,7 +192,14 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   request(h,if pending==1{"start"}else{"stop"},vec![]);return
  }
  if EXIT.replace(false)&&code==1{DestroyWindow(h);return}
+ let xr=ROWS.with(|r|r.borrow().first().is_some_and(|p|p.xr));
  let msg=match code{
+  5 if xr=>"VLESS REALITY · Проверка связи…",
+  6 if xr=>"Подключено · VLESS REALITY",
+  7 if xr=>"VLESS REALITY · Нет подтверждения",
+  211=>"Проверьте ссылку VLESS REALITY (TCP или RAW).",
+  212=>"VLESS пока несовместим с Kill Switch и исключениями приложений. Подключение отменено.",
+  81|83|84 if xr=>"Не удалось запустить Xray. Проверьте профиль и Wintun.",
   5=>"Hysteria 2   ·   Проверка связи…",
   6=>"Подключено   ·   Hysteria 2",
   7=>"Hysteria 2   ·   Нет подтверждения",
@@ -203,7 +211,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   21=>"Нужен экспорт AmneziaWG для одного сервера без скриптов.",
   22=>"Ошибка запуска. Проверьте профиль и драйвер Wintun.",23=>"Служба не ответила за 40 секунд.",
   24=>"Профиль изменился. Проверьте выбор.",25=>"Проверьте имя файла.",
-  26=>"Вставьте https://, vpn://, amneziawg://, hy2:// или hysteria2://.",
+  26=>"Вставьте vless://, https://, vpn://, amneziawg://, hy2:// или hysteria2://.",
   27=>"Проверьте доступность ссылки и сертификат HTTPS.",
   28=>"Нужна прямая ссылка без перенаправления.",
   71=>"Проверьте ссылку Hysteria 2. Требуется TLS, один порт и поддерживаемые параметры.",

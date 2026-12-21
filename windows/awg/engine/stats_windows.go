@@ -11,7 +11,7 @@ import (
 // Only elapsed time and interface counters go to the GUI, no peer details.
 func printStats(pid uint32,hy bool){
  ifaceName:=name
- if hy{ifaceName="VelaRouteHY2"}
+ if currentXR(){ifaceName="VelaRouteXR"}else if hy{ifaceName="VelaRouteHY2"}
  nic,e:=net.InterfaceByName(ifaceName);if e!=nil{return}
  luid,e:=winipcfg.LUIDFromIndex(uint32(nic.Index));if e!=nil{return}
  row,e:=luid.Interface();if e!=nil{return}

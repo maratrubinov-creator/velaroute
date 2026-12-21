@@ -90,7 +90,7 @@ pub unsafe fn paint(h:HWND){unsafe {
    let rows=rows.borrow();let current=rows.first().map(|r|r.title.as_str()).unwrap_or("Нет профиля");
    txt(dc,area(x+20,126,side-40,40),current,1,ink_color(),0);
    if extra>=100&&!rows.is_empty(){
-    txt(dc,area(x+20,172,side-40,26),if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
+    txt(dc,area(x+20,172,side-40,26),if rows[0].xr{"VLESS   /   REALITY"}else if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
    }
   });
  }
@@ -123,8 +123,8 @@ pub unsafe fn draw(i:&Item){unsafe {
     let width=r.right-r.left;
     let cols=profile_columns(width);
     let cell=|i:usize|area(r.left+cols[i].0,r.top,cols[i].1,r.bottom-r.top-4);
-    let protocol=match (width<540,row.hy){
-     (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"
+    let protocol=if row.xr{"VLESS"}else{match (width<540,row.hy){
+     (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"}
     };
     txt(dc,cell(0),&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
     txt(dc,cell(1),if row.host.is_empty(){"—"}else{&row.host},if width<540{3}else{0},ink_color(),0);

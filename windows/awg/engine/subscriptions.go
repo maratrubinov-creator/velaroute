@@ -1,6 +1,7 @@
 package main
 import(
  "encoding/json"
+ "strings"
  "fmt"
  "os"
  "path/filepath"
@@ -71,8 +72,10 @@ func applyFeed(cmd string,f feedState,current []byte,items []feedItem)int{
  for _,item:=range items{
   raw:=item.Raw
   hy:=isHy(raw)
-  if hy{raw=hyMarker+raw}else{raw="# VelaRoute: "+item.Title+"\n"+raw}
+  xr:=strings.HasPrefix(raw,"vless://")
+  if xr{raw=xrMarker+raw}else if hy{raw=hyMarker+raw}else{raw="# VelaRoute: "+item.Title+"\n"+raw}
   key:=fmt.Sprintf("%t:%s",hy,item.Title)
+  if xr{key="xr:"+item.Title}
   counts[key]++
   key=fmt.Sprintf("%d:%s",counts[key],key)
   blob,e:=protect(raw);if e!=nil{return 18}

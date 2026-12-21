@@ -77,7 +77,8 @@ func parseRealityLink(raw string) (realityProfile, error) {
 		}
 	}
 	p := realityProfile{Name: u.Fragment, Address: host, Port: int(n), ID: u.User.Username(), ServerName: q.Get("sni"), PublicKey: q.Get("pbk"), ShortID: q.Get("sid"), Fingerprint: q.Get("fp"), Flow: q.Get("flow"), SpiderX: q.Get("spx")}
-	if p.Name == "" {
+	if len(p.Name)>240||strings.Contains(p.Name,"://")||strings.IndexFunc(p.Name,func(r rune)bool{return unicode.In(r,unicode.Cf)})>=0{return zero,errRealityLink}
+ if p.Name == "" {
 		p.Name = host
 	}
 	if q.Get("security") != "reality" || !realityDomain(p.ServerName) {
@@ -118,6 +119,9 @@ func realityOutbound(link string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return encodeReality(p)
+}
+func encodeReality(p realityProfile) ([]byte, error) {
 	user := map[string]any{"id": p.ID, "encryption": "none", "flow": p.Flow}
 	server := map[string]any{"address": p.Address, "port": p.Port, "users": []any{user}}
 	settings := map[string]any{"fingerprint": p.Fingerprint, "serverName": p.ServerName, "password": p.PublicKey, "shortId": p.ShortID, "spiderX": p.SpiderX}
@@ -127,3 +131,5 @@ func realityOutbound(link string) ([]byte, error) {
 		"streamSettings": map[string]any{"network": "raw", "security": "reality", "realitySettings": settings},
 	})
 }
+
+const xrMarker = "# VelaRoute-XR\n"
