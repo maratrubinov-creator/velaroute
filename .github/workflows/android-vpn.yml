@@ -32,6 +32,12 @@ jobs:
           ref: 9e099131c474a699d2c310bab676d0d717c497f0
           path: hy
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: XTLS/Xray-core
+          ref: 676eaf66f8f05d4d558ee7a74b4736623d3feeb9
+          path: xray
+          persist-credentials: false
       - uses: actions/setup-go@v6
         with:
           go-version-file: windows/awg/.go-version
@@ -43,6 +49,9 @@ jobs:
           javac -d classes mobile/java/{AppRouting,LinkChange}.java mobile/tests/{AppRouting,LinkChange}Test.java
           java -ea -cp classes app.velaroute.mobile.AppRoutingTest
           java -ea -cp classes app.velaroute.mobile.LinkChangeTest
+          cp -r windows/awg/xray xray/vela
+          cp windows/awg/engine/{dns.go,dns_check.go,reality.go} xray/vela/
+          (cd xray && go test -mod=readonly ./vela)
           python3 mobile/stage.py
           if [ "${{ matrix.arch }}" = amd64 ]; then
             cp mobile/tests/fixture.go hy/app/mobile/
@@ -57,6 +66,12 @@ jobs:
           export GOOS=android GOARCH=${{ matrix.arch }} CGO_ENABLED=1
           export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}-linux-android26-clang
           go build -tags with_gvisor -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+          cd ../../xray
+          go build -mod=readonly -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../libreality.so ./vela
+          mkdir -p ../mobile/nativeLibs/${{ matrix.abi }}
+          cp ../libreality.so ../mobile/nativeLibs/${{ matrix.abi }}/
+          mkdir -p ../mobile/assets
+          cp LICENSE ../mobile/assets/XRAY-LICENSE.txt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

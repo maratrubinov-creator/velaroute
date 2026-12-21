@@ -34,7 +34,9 @@ func splitFeed(body string)([]feedItem,error){
   if len(raw)>262144||len(out)>=64{return nil,invalid}
   if seen[raw]{continue};seen[raw]=true
   title:=keyTitle(raw)
-  if isHy(raw){
+  if strings.HasPrefix(raw,"vless://"){
+   p,e:=parseRealityLink(raw);if e!=nil{return nil,invalid};title=p.Name
+  }else if isHy(raw){
    h,e:=parseHy(raw);if e!=nil{return nil,e};title=h.Label
   }else{
    if strings.HasPrefix(raw,"amneziawg://"){raw="vpn://"+strings.TrimPrefix(raw,"amneziawg://")}

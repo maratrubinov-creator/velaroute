@@ -210,10 +210,10 @@ class VelaUi(private val a:Main) {
                 Text(chosen?.label?:"Добавьте профиль для подключения",style=MaterialTheme.typography.titleMedium,
                     maxLines=2,overflow=TextOverflow.Ellipsis)
                 if(tunnel) Text(if(ready)detail.substringAfterLast(" · ") else "VPN активен · "+detail.substringBefore(" · "),style=MaterialTheme.typography.bodyMedium)
-                if(unconfirmed)Text(if(detail.startsWith("Hysteria"))"Нет ответа DNS через туннель. Проверьте DNS и доступность сервера." else "Нет свежего обмена ключами. Проверьте сервер и доступ к UDP.",style=MaterialTheme.typography.bodyMedium)
+                if(unconfirmed)Text(if(detail.startsWith("Hysteria")||detail.startsWith("VLESS"))"Нет ответа DNS через туннель. Проверьте DNS и доступность сервера." else "Нет свежего обмена ключами. Проверьте сервер и доступ к UDP.",style=MaterialTheme.typography.bodyMedium)
                 if(failed)Text(detail,style=MaterialTheme.typography.bodyMedium)
                 if(active&&stats.isNotEmpty())Text(stats,style=MaterialTheme.typography.bodySmall)
-                if(ready) TextButton(enabled=!locked&&!stats.contains("Проверка IP…"),onClick={
+                if(ready&&!detail.startsWith("VLESS")) TextButton(enabled=!locked&&!stats.contains("Проверка IP…"),onClick={
                     confirm("Внешний IP","Сервис ipwho.is увидит адрес выхода VPN. Проверить страну и провайдера?","Проверить"){
                         try{a.startService(android.content.Intent(a,Tunnel::class.java).setAction("exit-info"))}
                         catch(_:IllegalStateException){stats+="\nСлужба недоступна"}
@@ -243,7 +243,7 @@ class VelaUi(private val a:Main) {
                 }
             }
             if(profiles.isEmpty())item{
-                Text("Импортируйте ссылку AmneziaWG, Hysteria 2 или файл конфигурации.",
+                Text("Импортируйте ссылку VLESS REALITY, AmneziaWG, Hysteria 2 или файл конфигурации.",
                     Modifier.padding(horizontal=8.dp),color=colors.onSurfaceVariant)
             }
             items(profiles,key={it.id}){p->
@@ -328,7 +328,7 @@ class VelaUi(private val a:Main) {
                         confirm("Отключить подписку?","Ссылка будет удалена, профили останутся.","Отключить"){a.feeds.detach()}
                     }
                 }
-                Text("AmneziaWG 3.1  ·  Hysteria 2.14.1",Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                Text("AmneziaWG 3.1  ·  Hysteria 2.14.1  ·  Xray 26.11.9",Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
         }
     }
@@ -349,7 +349,7 @@ class VelaUi(private val a:Main) {
             Column(Modifier.semantics{testTagsAsResourceId=true}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
                 if(!subscribed)Setting(Icons.Rounded.Refresh,"Добавить подписку","HTTPS · до 64 профилей"){sheet=false;subscription=true;draft=""}
-                Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","hy2://, hysteria2://, vpn://, amneziawg://","paste_profile"){sheet=false;editor("")}
+                Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","vless://, hy2://, hysteria2://, vpn://, amneziawg://","paste_profile"){sheet=false;editor("")}
                 Setting(Icons.Rounded.Add,"Открыть файл","Конфигурация до 256 КиБ"){sheet=false;a.file()}
             }
         }
