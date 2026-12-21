@@ -79,7 +79,8 @@ jobs:
           Copy-Item windows/awg/engine upstream/velaroute -Recurse
           New-Item dist -ItemType Directory
           Copy-Item windows/awg/xray xray/vela -Recurse
-          foreach ($src in 'dns.go','dns_check.go','reality.go') { Copy-Item windows/awg/engine/$src xray/vela/ }
+          Copy-Item hysteria/app/internal/velafw xray/vela/velafw -Recurse
+          foreach ($src in 'dns.go','dns_check.go','reality.go','dns_direct_windows.go','dns_direct_windows_test.go') { Copy-Item windows/awg/engine/$src xray/vela/ }
           Copy-Item xray/LICENSE dist/XRAY-LICENSE.txt
           Push-Location xray
           go test -mod=readonly ./vela

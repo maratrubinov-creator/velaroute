@@ -210,9 +210,8 @@ func run(cmd string)int{
  var c *conf.Config
  var err error
  xr:=currentXR()
- if xr{paths,e:=appPaths(root);if e!=nil||guard||len(paths)>0{return 212}}
  if !hy&&!xr{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
- if guard&&!hy&&!guardAllowed(c){return 97}
+ if guard&&!hy&&!xr&&!guardAllowed(c){return 97}
  path,err:=os.Executable();if err!=nil{return 18}
  if xr{path=filepath.Join(filepath.Dir(path),"VelaXray.exe")}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}

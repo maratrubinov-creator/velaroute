@@ -62,7 +62,8 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, s chan<- s
 		return true, 51
 	}
 	dir := filepath.Join(pf, "VelaRouteAWG")
-	if _, e = os.Stat(filepath.Join(dir, "guard.enabled")); !os.IsNotExist(e) {
+	guard, e := guardRequested(dir)
+	if e != nil {
 		return true, 55
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
@@ -71,6 +72,12 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, s chan<- s
 	if e != nil {
 		return true, 52
 	}
+	// Select the physical interface before Xray installs the full routes.
+	stopDirect, e := startDirect(dir)
+	if e != nil {
+		return true, 56
+	}
+	defer stopDirect()
 	health := filepath.Join(dir, "hy.health")
 	defer os.Remove(health)
 	e = active.start(link, ip, r, -1, func(ok bool) {
@@ -83,7 +90,11 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, s chan<- s
 	if e != nil {
 		return true, 54
 	}
-	defer active.stop()
+	cleanup, e := protectSession(guard, r, enableGuard, active.stop)
+	if e != nil {
+		return true, 55
+	}
+	defer cleanup()
 	markProvider(dir, r)
 	running := svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	s <- running

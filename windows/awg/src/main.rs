@@ -198,7 +198,6 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   6 if xr=>"Подключено · VLESS REALITY",
   7 if xr=>"VLESS REALITY · Нет подтверждения",
   211=>"Проверьте ссылку VLESS REALITY (TCP или RAW).",
-  212=>"VLESS пока несовместим с Kill Switch и исключениями приложений. Подключение отменено.",
   81|83|84 if xr=>"Не удалось запустить Xray. Проверьте профиль и Wintun.",
   5=>"Hysteria 2   ·   Проверка связи…",
   6=>"Подключено   ·   Hysteria 2",
