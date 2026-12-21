@@ -217,6 +217,7 @@ jobs:
             settings.png
             preview.png
             delete.png
+            reality.png
 
   publish:
     needs: windows

@@ -74,7 +74,7 @@ pub unsafe fn paint(h:HWND){unsafe {
  DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
  txt(dc,area(78,15,320,46),"VelaRoute",1,ink_color(),0);
  let version=env!("CARGO_PKG_VERSION");
- let caption=if w>=1040{format!("AmneziaWG   ·   Hysteria 2   ·   {version}")}else{version.to_owned()};
+ let caption=if w>=1040{format!("AmneziaWG  ·  Hysteria 2  ·  VLESS  ·  {version}")}else{version.to_owned()};
  txt(dc,area(215,18,w-685,42),&caption,3,muted_color(),DT_RIGHT);
  for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,white_color(),line_color(),22)}
  txt(dc,area(44,94,152,36),"Профили",2,ink_color(),0);
@@ -97,7 +97,7 @@ pub unsafe fn paint(h:HWND){unsafe {
  txt(dc,area(x+20,279+extra,side-40,32),"Добавить профиль",2,ink_color(),0);
  txt(dc,area(x+20,321+extra,side-40,24),"Ключ, конфигурация или ссылка",3,muted_color(),0);
  rect(dc,area(x+20,351+extra,side-149,40),white_color(),line_color(),10);
- txt(dc,area(x+20,405+extra,side-40,24),"vpn://   ·   amneziawg://   ·   hy2://   ·   https://",3,muted_color(),0);
+ txt(dc,area(x+20,405+extra,side-40,24),"vless://  ·  vpn://  ·  hy2://  ·  https://",3,muted_color(),0);
  EndPaint(h,&ps);
 }}
 pub unsafe fn color(dc:HDC,child:HWND)->isize{unsafe {
