@@ -60,6 +60,9 @@ final class Smoke {
             int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
             if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
+            byte[] xr=("vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=reality&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg&sid=aabb&flow=xtls-rprx-vision#Test").getBytes(StandardCharsets.UTF_8);
+            if(!"VLESS REALITY".equals(Bridge.prepare(xr,-1))||!"192.0.2.9".equals(Bridge.prepare(xr,-6)))throw new AssertionError("VLESS profile");
+            a.prefs.edit().putString("data3",Vault.seal(xr)).putString("name3","Test").putString("protocol3","VLESS REALITY").putInt("count",3).commit();
             a.toggle();
             a.timer.postDelayed(new Runnable(){
               int tries=0, cycles=0;
@@ -88,6 +91,7 @@ final class Smoke {
                     a.startActivityForResult(new Intent().setClassName("app.velaroute.probe","app.velaroute.probe.Probe"),88);
                     return;
                 }
+                if(cycles==3&&(!a.last.contains("VLESS REALITY")||a.health==1))throw new AssertionError("wrong engine or false connectivity");
                 stop();
               }
               void stop(){
@@ -103,8 +107,10 @@ final class Smoke {
                         if(caps!=null&&caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))throw new AssertionError("VPN still registered");
                     }
                     if(++cycles==2){a.prefs.edit().putInt("selected",2).commit();a.ui.reload();}
-                    if(cycles<3){tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
-                    Log.i("VelaTest","Three VPN start/stop cycles OK");
+                    if(cycles==3){a.prefs.edit().putInt("selected",3).commit();a.ui.reload();}
+                    if(cycles<4){tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
+                    a.prefs.edit().putInt("selected",2).putInt("count",2).remove("name3").remove("data3").remove("protocol3").commit();
+                    Log.i("VelaTest","VLESS REALITY TUN start and stop OK");
                     a.prefs.edit().putInt("theme",2).apply();a.ui.reload();
                     Log.i("VelaTest","PASS");
                 },2500);

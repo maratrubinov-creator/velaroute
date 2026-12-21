@@ -7,7 +7,7 @@ wait_log(){
     if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then break; fi
     sleep 1
   done
-  adb logcat -d -s VelaTest:I AndroidRuntime:E Go:E Vpn:E libc:F DEBUG:F | tail -65
+  adb logcat -d -s VelaTest:I AndroidRuntime:E Go:E Vpn:E libc:F DEBUG:F | grep -E 'VelaTest|FATAL|Fatal|AndroidRuntime|panic:|fatal error:|SIG[A-Z]+|Caused by' | tail -100
   exit 1
 }
 capture(){
