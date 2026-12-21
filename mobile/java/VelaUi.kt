@@ -311,7 +311,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.18.0 (19)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.0 (20)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Проверить DNS",if(testingDNS)"Проверка…" else if(active)"Сначала отключите VPN" else "Cloudflare, Quad9 и Google · HTTPS"){
                     if(active||locked)a.toast("Сначала отключите VPN")
                     else if(!testingDNS)confirm("Проверить DNS?","Запрос example.com без VPN. Три DNS-сервиса увидят ваш IP.","Проверить"){a.testDNS()}
