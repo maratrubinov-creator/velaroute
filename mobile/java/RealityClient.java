@@ -10,13 +10,16 @@ final class RealityClient {
     private final Context context;
     private volatile Binding active;
     RealityClient(Context context){this.context=context;}
-    private static final class Binding implements ServiceConnection {
+    static final class Binding implements ServiceConnection {
         final CountDownLatch ready=new CountDownLatch(1);
         volatile IReality remote;
+        private boolean lost;
         public void onServiceConnected(ComponentName name,IBinder binder){
-            remote=IReality.Stub.asInterface(binder);ready.countDown();
+            // A replacement process has no TUN. Only a fresh open can restore it.
+            if(!lost)remote=IReality.Stub.asInterface(binder);
+            ready.countDown();
         }
-        public void onServiceDisconnected(ComponentName name){remote=null;ready.countDown();}
+        public void onServiceDisconnected(ComponentName name){lost=true;remote=null;ready.countDown();}
         public void onBindingDied(ComponentName name){onServiceDisconnected(name);}
         public void onNullBinding(ComponentName name){onServiceDisconnected(name);}
     }
@@ -29,7 +32,7 @@ final class RealityClient {
         try{
             if(!b.ready.await(8,TimeUnit.SECONDS))return false;
             IReality remote=b.remote;
-            started=remote!=null&&remote.open(data,tun,ip,dns);
+            started=remote!=null&&remote.open(data,tun,ip,dns)&&remote==b.remote;
             return started;
         }catch(RemoteException e){return false;}
         finally{if(!started)close();}

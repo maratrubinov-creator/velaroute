@@ -207,7 +207,7 @@ public final class Main extends ComponentActivity {
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==37){updates.install(false);return;}
+        if(request==37){updates.afterPermission();return;}
         if(result!=RESULT_OK){
             if(request==1){
                 last="Не удалось подключиться без разрешения Android на VPN";
