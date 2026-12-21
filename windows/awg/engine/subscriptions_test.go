@@ -36,7 +36,8 @@ func TestSubscriptionStorage(t *testing.T){
 func TestRenameKeepsSubscription(t *testing.T){
  oldRoot,oldProfile:=root,profile
  defer func(){root,profile=oldRoot,oldProfile}()
- root=t.TempDir();profile=filepath.Join(root,"test.bin")
+ root=filepath.Join(t.TempDir(),"protected");profile=filepath.Join(root,"test.bin")
+ if e:=prepare();e!=nil{t.Fatal("protected storage",e)}
  link:="https://example.org/feed"
  items,e:=splitFeed("hy2://test@192.0.2.9:443?sni=example.org#North")
  if e!=nil||applyFeed("feed-add",feedState{URL:link},nil,items)!=203{t.Fatal("add")}

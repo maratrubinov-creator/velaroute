@@ -19,8 +19,12 @@ func TestRealityLinks(t *testing.T) {
 	if p, e := parseRealityLink(base); e != nil || p.Name != p.Address || p.Fingerprint != "chrome" {
 		t.Fatal(e)
 	}
+	mapped := strings.Replace(base, "[2001:db8::1]", "[::ffff:192.0.2.9]", 1)
+	if p, e := parseRealityLink(mapped + "&fp=Chrome"); e != nil || p.Address != "192.0.2.9" || p.Fingerprint != "chrome" {
+		t.Fatal("mapped address or fingerprint")
+	}
 	bad := []string{base[:len(base)-1], strings.Repeat("a", 16385)}
-	for _, x := range []string{"&type=ws", "&type=grpc", "&sid=a", "&sid=xx", "&sid=001122334455667788", "&security=tls", "&sni=other.example.com", "&flow=bad", "&encryption=other", "&spx=bad", "&unknown=1", "#%0A", "&fp=%FF"} {
+	for _, x := range []string{"&type=ws", "&type=grpc", "&sid=a", "&sid=xx", "&sid=001122334455667788", "&security=tls", "&sni=other.example.com", "&flow=bad", "&encryption=other", "&spx=bad", "&unknown=1", "#%0A", "&fp=%FF", "&fp=unsafe", "&fp=hellogolang", "&fp=not-a-browser"} {
 		bad = append(bad, base+x)
 	}
 	for k, v := range map[string]string{"443": "65536", "vless": "https", "@": ":secret@", "reality": "none", "example.com": "a..b", "12345678": "bad"} {
