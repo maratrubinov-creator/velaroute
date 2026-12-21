@@ -24,7 +24,7 @@ import (
 
 // Keep the original encrypted service file as the current selection.
 // A crash between archiving and switching can only leave an identical copy.
-type entry struct { id, title, host, delay string;hy bool }
+type entry struct { id, title, host, delay string;hy,xr bool }
 func identity(data []byte) string { return fmt.Sprintf("%x",sha256.Sum256(data)) }
 func archive(id string) string { return filepath.Join(root,"saved-"+id+".bin") }
 func preserve() error {
@@ -40,6 +40,7 @@ func readEntry(data []byte)entry{
  raw,e:=dpapi.Decrypt(data,name)
  if e!=nil{item.title="Ошибка чтения · "+id[:6];return item}
  defer clear(raw)
+ if v,ok:=strings.CutPrefix(string(raw),xrMarker);ok{if p,e:=parseRealityLink(v);e==nil{item.xr=true;item.title=p.Name;item.host=p.Address};return item}
  if strings.HasPrefix(string(raw),hyMarker){if p,e:=parseHy(string(raw[len(hyMarker):]));e==nil{item.hy=true;item.title=p.Label;item.host=p.Host};return item}
  first,_,_:=strings.Cut(string(raw),"\n")
  if title,ok:=strings.CutPrefix(first,"# VelaRoute: ");ok&&title!=""{item.title=title}
@@ -106,7 +107,7 @@ func report(rows []entry,ping bool)int{
   }
   for i:=range rows{jobs<-i};close(jobs);wg.Wait()
  }
- for _,r:=range rows{fmt.Printf("%s\t%s\t%s\t%t\t%s\n",r.id,r.title,r.delay,r.hy,profileHost(r.host))}
+ for _,r:=range rows{kind:="false";if r.hy{kind="true"}else if r.xr{kind="xr"};fmt.Printf("%s\t%s\t%s\t%s\t%s\n",r.id,r.title,r.delay,kind,profileHost(r.host))}
  return 0
 }
 
@@ -150,10 +151,12 @@ func echo(ip net.IP)(uint32,bool){
  return binary.LittleEndian.Uint32(reply[offset+4:]),count>0&&binary.LittleEndian.Uint32(reply[offset:])==0
 }
 
-func currentHy()bool{
+func currentHy()bool{return currentKind(hyMarker)}
+func currentXR()bool{return currentKind(xrMarker)}
+func currentKind(marker string)bool{
  b,e:=os.ReadFile(profile);if e!=nil{return false}
  raw,e:=dpapi.Decrypt(b,name);if e!=nil{return false};defer clear(raw)
- return strings.HasPrefix(string(raw),hyMarker)
+ return strings.HasPrefix(string(raw),marker)
 }
 
 func renameSelected()int{
@@ -164,7 +167,11 @@ func renameSelected()int{
  data,e:=os.ReadFile(profile);if e!=nil||identity(data)!=id{return 24}
  raw,e:=dpapi.Decrypt(data,name);if e!=nil{return 18};defer clear(raw)
  text:=string(raw)
- if strings.HasPrefix(text,hyMarker){
+ if strings.HasPrefix(text,xrMarker){
+  base,_,_:=strings.Cut(strings.TrimPrefix(text,xrMarker),"#")
+  text=xrMarker+base+"#"+url.PathEscape(title)
+  if _,e:=parseRealityLink(strings.TrimPrefix(text,xrMarker));e!=nil{return 25}
+ }else if strings.HasPrefix(text,hyMarker){
   base,_,_:=strings.Cut(strings.TrimPrefix(text,hyMarker),"#")
   text=hyMarker+base+"#"+url.PathEscape(title)
   if _,e:=parseHy(strings.TrimPrefix(text,hyMarker));e!=nil{return 25}

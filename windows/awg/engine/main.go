@@ -25,7 +25,7 @@ import (
 )
 //go:embed wintun.dll
 var driver []byte
-var root,profile,exe,hyDigest string
+var root,profile,exe,hyDigest,xrDigest string
 
 func main(){
  if len(os.Args)!=2{os.Exit(10)}
@@ -124,7 +124,7 @@ func run(cmd string)int{
      return printExit(hy,q.ProcessId)
     }
     printStats(q.ProcessId,hy)
-    if hy{return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
+    if hy||currentXR(){return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
  switch cmd{
@@ -182,7 +182,13 @@ func run(cmd string)int{
    title,raw,_=strings.Cut(raw,"\n");title=strings.Join(strings.Fields(title)," ")
    if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
   }
-  if raw=strings.TrimSpace(raw);isHy(raw){
+  raw=strings.TrimSpace(raw)
+  if strings.HasPrefix(raw,"vless://"){
+   if _,e:=parseRealityLink(raw);e!=nil{return 211}
+   if prepare()!=nil||preserve()!=nil||save(xrMarker+raw)!=nil{return 18}
+   return 1
+  }
+  if isHy(raw){
    _,e:=parseHy(raw);if e!=nil{return 71}
    if prepare()!=nil||preserve()!=nil||save(hyMarker+raw)!=nil{return 18}
    return 1
@@ -203,14 +209,16 @@ func run(cmd string)int{
  hy:=currentHy()
  var c *conf.Config
  var err error
- if !hy{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
- if guard&&!hy&&!guardAllowed(c){return 97}
+ xr:=currentXR()
+ if !hy&&!xr{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
+ if guard&&!hy&&!xr&&!guardAllowed(c){return 97}
  path,err:=os.Executable();if err!=nil{return 18}
+ if xr{path=filepath.Join(filepath.Dir(path),"VelaXray.exe")}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
  mCore:=cached(hy)
- if mCore.valid(){path=binaryPath(mCore)}
+ if !xr&&mCore.valid(){path=binaryPath(mCore)}
  data,err:=os.ReadFile(path);if err!=nil{return 18}
- if mCore.valid(){if !mCore.matches(data){return 93}}else if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
+ if xr{if fmt.Sprintf("%x",sha256.Sum256(data))!=xrDigest{return 72}}else if mCore.valid(){if !mCore.matches(data){return 93}}else if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
  for dst,blob:=range map[string][]byte{exe:data,filepath.Join(root,"wintun.dll"):driver}{
   old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
  }
@@ -230,7 +238,7 @@ func run(cmd string)int{
 func adapterGone()bool{
  adapters,err:=net.Interfaces()
  if err!=nil{return false}
- for _,a:=range adapters{if a.Name==name||a.Name=="VelaRouteHY2"{return false}}
+ for _,a:=range adapters{if a.Name==name||a.Name=="VelaRouteHY2"||a.Name=="VelaRouteXR"{return false}}
  return true
 }
 func launch(s *mgr.Service,c *conf.Config)int{

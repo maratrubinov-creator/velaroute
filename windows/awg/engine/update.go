@@ -19,7 +19,7 @@ import (
 const apiRoot="repos/maratrubinov-creator/velaroute-windows/releases/"
 const installer="VelaRoute-AWG-Setup-x64.exe"
 const maxSetup=64<<20
-var current="v0.18.0-awg.1"
+var current="v0.19.0-awg.1"
 var tagPattern=regexp.MustCompile("^v([0-9]{1,6})[.]([0-9]{1,6})[.]([0-9]{1,6})-awg[.]([0-9]{1,6})$")
 
 func newer(tag string)bool{return later(tag,current)}

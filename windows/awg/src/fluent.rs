@@ -74,7 +74,7 @@ pub unsafe fn paint(h:HWND){unsafe {
  DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
  txt(dc,area(78,15,320,46),"VelaRoute",1,ink_color(),0);
  let version=env!("CARGO_PKG_VERSION");
- let caption=if w>=1040{format!("AmneziaWG   ·   Hysteria 2   ·   {version}")}else{version.to_owned()};
+ let caption=if w>=1040{format!("AmneziaWG  ·  Hysteria 2  ·  VLESS  ·  {version}")}else{version.to_owned()};
  txt(dc,area(215,18,w-685,42),&caption,3,muted_color(),DT_RIGHT);
  for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,white_color(),line_color(),22)}
  txt(dc,area(44,94,152,36),"Профили",2,ink_color(),0);
@@ -90,14 +90,14 @@ pub unsafe fn paint(h:HWND){unsafe {
    let rows=rows.borrow();let current=rows.first().map(|r|r.title.as_str()).unwrap_or("Нет профиля");
    txt(dc,area(x+20,126,side-40,40),current,1,ink_color(),0);
    if extra>=100&&!rows.is_empty(){
-    txt(dc,area(x+20,172,side-40,26),if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
+    txt(dc,area(x+20,172,side-40,26),if rows[0].xr{"VLESS   /   REALITY"}else if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
    }
   });
  }
  txt(dc,area(x+20,279+extra,side-40,32),"Добавить профиль",2,ink_color(),0);
  txt(dc,area(x+20,321+extra,side-40,24),"Ключ, конфигурация или ссылка",3,muted_color(),0);
  rect(dc,area(x+20,351+extra,side-149,40),white_color(),line_color(),10);
- txt(dc,area(x+20,405+extra,side-40,24),"vpn://   ·   amneziawg://   ·   hy2://   ·   https://",3,muted_color(),0);
+ txt(dc,area(x+20,405+extra,side-40,24),"vless://  ·  vpn://  ·  hy2://  ·  https://",3,muted_color(),0);
  EndPaint(h,&ps);
 }}
 pub unsafe fn color(dc:HDC,child:HWND)->isize{unsafe {
@@ -123,8 +123,8 @@ pub unsafe fn draw(i:&Item){unsafe {
     let width=r.right-r.left;
     let cols=profile_columns(width);
     let cell=|i:usize|area(r.left+cols[i].0,r.top,cols[i].1,r.bottom-r.top-4);
-    let protocol=match (width<540,row.hy){
-     (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"
+    let protocol=if row.xr{"VLESS"}else{match (width<540,row.hy){
+     (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"}
     };
     txt(dc,cell(0),&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
     txt(dc,cell(1),if row.host.is_empty(){"—"}else{&row.host},if width<540{3}else{0},ink_color(),0);

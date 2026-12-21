@@ -7,7 +7,7 @@ import (
 
 func printExit(hy bool, pid uint32) int {
 	adapter := name
-	if hy {
+	if currentXR(){adapter="VelaRouteXR"}else if hy {
 		adapter = "VelaRouteHY2"
 	}
 	nic, e := net.InterfaceByName(adapter)
