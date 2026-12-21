@@ -77,7 +77,7 @@ public final class Tunnel extends VpnService {
         long session=tunReadyAt;
         probing=true;exit="Проверка IP…";report(state);
         new Thread(()->{
-            byte[] data=reality?Reality.exitInfo():Bridge.exitInfo();
+            byte[] data=reality?xray.exitInfo():Bridge.exitInfo();
             main.post(()->{
                 probing=false;
                 if(stopping||destroyed||session!=tunReadyAt||replacing||changed||quality!=1)return;
@@ -107,16 +107,17 @@ public final class Tunnel extends VpnService {
     private volatile boolean stopping,nativeReady;
     private boolean destroyed;
     private String protocol;
+    private final RealityClient xray=new RealityClient(this);
     private volatile boolean reality;
     private void closeEngines(){
-        if(reality){reality=false;Reality.stop();}
+        if(reality){reality=false;xray.close();}
         Bridge.disconnect();
     }
     private final Runnable observe=new Runnable(){
         public void run(){
             if(stopping||protocol==null||replacing)return;
             if(watching&&changed)return; // Only the replacement can report fresh health.
-            int h=reality?Reality.health():Bridge.health();quality=h;
+            int h=reality?xray.health():Bridge.health();quality=h;
             long now=SystemClock.elapsedRealtime();
             if(h==1){if(confirmedAt==0)confirmedAt=now;failedSince=0;retry=0;}
             if(h==2){
@@ -288,11 +289,11 @@ public final class Tunnel extends VpnService {
                         closeEngines();
                         byte[] secret=Vault.open(intent.getStringExtra("blob"));
                         try{
-                            reality=Reality.start(secret,fd.getFd(),config.getString("Endpoint"),config.getJSONArray("Servers").getString(0));
+                            reality=xray.open(secret,fd,config.getString("Endpoint"),config.getJSONArray("Servers").getString(0));
                             if(!reality)throw new Exception();
                         }finally{Arrays.fill(secret,(byte)0);}
                     }else{
-                        if(reality){reality=false;Reality.stop();}
+                        if(reality){reality=false;xray.close();}
                         if(!Bridge.connect(fd.detachFd()))throw new Exception();
                     }
                 }

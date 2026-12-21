@@ -17,10 +17,11 @@ android {
         manifest.srcFile 'AndroidManifest.xml'
         java.srcDirs = ['java']
         res.srcDirs = ['res']
+        aidl.srcDirs = ['aidl']
         assets.srcDirs = ['assets']
         jniLibs.srcDirs = ['nativeLibs']
     }
-    buildFeatures { compose true }
+    buildFeatures { compose true; aidl true }
     packaging { jniLibs { useLegacyPackaging true; keepDebugSymbols += ['**/libvela.so'] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
