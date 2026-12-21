@@ -15,3 +15,15 @@ JNIEXPORT jboolean JNICALL Java_app_velaroute_mobile_Reality_start(JNIEnv *env,j
 }
 JNIEXPORT void JNICALL Java_app_velaroute_mobile_Reality_stop(JNIEnv *env,jclass cls){StopReality();}
 JNIEXPORT jint JNICALL Java_app_velaroute_mobile_Reality_health(JNIEnv *env,jclass cls){return RealityHealth();}
+
+#include <stdlib.h>
+#include <string.h>
+JNIEXPORT jbyteArray JNICALL Java_app_velaroute_mobile_Reality_exitInfo(JNIEnv *env,jclass cls){
+    char *value=RealityExit();
+    if(!value)return NULL;
+    jsize n=(jsize)strlen(value);
+    jbyteArray bytes=(*env)->NewByteArray(env,n);
+    if(bytes)(*env)->SetByteArrayRegion(env,bytes,0,n,(jbyte*)value);
+    free(value);
+    return bytes;
+}

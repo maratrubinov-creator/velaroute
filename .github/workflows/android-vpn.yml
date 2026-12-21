@@ -50,7 +50,7 @@ jobs:
           java -ea -cp classes app.velaroute.mobile.AppRoutingTest
           java -ea -cp classes app.velaroute.mobile.LinkChangeTest
           cp -r windows/awg/xray xray/vela
-          cp windows/awg/engine/{dns.go,dns_check.go,reality.go} xray/vela/
+          cp windows/awg/engine/{dns.go,dns_check.go,exit.go,reality.go} xray/vela/
           (cd xray && go test -mod=readonly ./vela)
           python3 mobile/stage.py
           if [ "${{ matrix.arch }}" = amd64 ]; then
@@ -67,7 +67,7 @@ jobs:
           export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}-linux-android26-clang
           go build -tags with_gvisor -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
           cd ../../xray
-          go build -mod=readonly -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../libreality.so ./vela
+          go build -mod=readonly -trimpath -buildmode=c-shared -ldflags="-checklinkname=0 -s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../libreality.so ./vela
           mkdir -p ../mobile/nativeLibs/${{ matrix.abi }}
           cp ../libreality.so ../mobile/nativeLibs/${{ matrix.abi }}/
           mkdir -p ../mobile/assets

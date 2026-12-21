@@ -77,7 +77,7 @@ public final class Tunnel extends VpnService {
         long session=tunReadyAt;
         probing=true;exit="Проверка IP…";report(state);
         new Thread(()->{
-            byte[] data=Bridge.exitInfo();
+            byte[] data=reality?Reality.exitInfo():Bridge.exitInfo();
             main.post(()->{
                 probing=false;
                 if(stopping||destroyed||session!=tunReadyAt||replacing||changed||quality!=1)return;

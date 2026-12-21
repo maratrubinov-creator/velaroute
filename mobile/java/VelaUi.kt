@@ -213,7 +213,7 @@ class VelaUi(private val a:Main) {
                 if(unconfirmed)Text(if(detail.startsWith("Hysteria")||detail.startsWith("VLESS"))"Нет ответа DNS через туннель. Проверьте DNS и доступность сервера." else "Нет свежего обмена ключами. Проверьте сервер и доступ к UDP.",style=MaterialTheme.typography.bodyMedium)
                 if(failed)Text(detail,style=MaterialTheme.typography.bodyMedium)
                 if(active&&stats.isNotEmpty())Text(stats,style=MaterialTheme.typography.bodySmall)
-                if(ready&&!detail.startsWith("VLESS")) TextButton(enabled=!locked&&!stats.contains("Проверка IP…"),onClick={
+                if(ready) TextButton(enabled=!locked&&!stats.contains("Проверка IP…"),onClick={
                     confirm("Внешний IP","Сервис ipwho.is увидит адрес выхода VPN. Проверить страну и провайдера?","Проверить"){
                         try{a.startService(android.content.Intent(a,Tunnel::class.java).setAction("exit-info"))}
                         catch(_:IllegalStateException){stats+="\nСлужба недоступна"}
