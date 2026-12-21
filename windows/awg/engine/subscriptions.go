@@ -14,7 +14,7 @@ type feedState struct{
  Updated int64
  Profiles []feedProfile
 }
-type feedProfile struct{ Key string; Blob []byte }
+type feedProfile struct{ Key string; Blob []byte; Alias string `json:",omitempty"` }
 func feedPath()string{return filepath.Join(root,"subscription.dat")}
 func loadFeed()(feedState,error){
  var f feedState
@@ -66,6 +66,7 @@ func syncFeed(cmd,link string)int{
  return applyFeed(cmd,f,current,items)
 }
 func applyFeed(cmd string,f feedState,current []byte,items []feedItem)int{
+ if len(items)==0||len(items)>64{return 204}
  next:=feedState{URL:f.URL,Updated:time.Now().Unix()}
  counts:=map[string]int{}
  var selected []byte
@@ -78,14 +79,22 @@ func applyFeed(cmd string,f feedState,current []byte,items []feedItem)int{
   if xr{key="xr:"+item.Title}
   counts[key]++
   key=fmt.Sprintf("%d:%s",counts[key],key)
-  blob,e:=protect(raw);if e!=nil{return 18}
+  alias:=""
+  wasSelected:=false
   for _,old:=range f.Profiles{
    if old.Key==key{
-    if identity(old.Blob)==identity(current){selected=blob}
+    alias=old.Alias
+    wasSelected=identity(old.Blob)==identity(current)
     break
    }
   }
-  next.Profiles=append(next.Profiles,feedProfile{key,blob})
+  if alias!=""{
+   var err error
+   raw,err=withTitle(raw,alias);if err!=nil{return 18}
+  }
+  blob,e:=protect(raw);if e!=nil{return 18}
+  if wasSelected{selected=blob}
+  next.Profiles=append(next.Profiles,feedProfile{Key:key,Blob:blob,Alias:alias})
  }
  if len(current)==0{selected=next.Profiles[0].Blob}
  if next.write()!=nil{return 18}
