@@ -1,5 +1,23 @@
 # VelaRoute
 
+Исходники Windows x64 и Android ARM64 версии 0.19.0 объединены в одном дереве. Клиенты поддерживают AmneziaWG, Hysteria 2 и VLESS REALITY. Версия исходников не гарантирует, что соответствующая сборка уже опубликована.
+
+| Платформа | Установка и настройка | Действующий канал обновлений |
+|---|---|---|
+| Windows | [Руководство](windows/awg/PLATFORM-README.md) | [Установщик и контрольные суммы](https://github.com/maratrubinov-creator/velaroute-windows/releases/latest) |
+| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute-android/releases/latest) |
+
+## Разработка
+
+Код Android находится в `mobile`, код Windows в `windows/awg`. Сборка Android также использует Go-файлы из `windows/awg` через `mobile/stage.py`. При их изменении проверяйте обе платформы.
+
+При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Подпись и выдача обновлений остаются в платформенных репозиториях. Не используйте инструкции по выпуску 0.15.0 для публикации версии 0.19.0.
+
+## Архив инструкций до объединения
+
+<details>
+<summary>Версия 0.15.0 и ранние прототипы</summary>
+
 Клиент AmneziaWG 3.1 и Hysteria 2 для Windows x64 и Android ARM64. Обе платформы используют оригинальные ядра протоколов. Прототипы VLESS находятся в архивном разделе.
 
 [Старт для нового чата](START_HERE.md) · [Состояние и передача проекта](HANDOFF.md) · [История версий](CHANGELOG.md)
@@ -85,3 +103,5 @@ APK прототипа 2 не подписан и **не устанавлива�
 ## English
 
 Windows x64 and Android ARM64 clients support AmneziaWG and Hysteria 2. All builds are experimental. Back up profiles before replacing the Android test APK.
+
+</details>

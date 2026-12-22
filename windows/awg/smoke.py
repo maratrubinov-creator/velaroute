@@ -117,7 +117,7 @@ print('Profile protection, service start, TUN and stop OK')
 secret=os.urandom(18).hex()
 run('link',71,b'\nhy2://local@127.0.0.1?insecure=1')
 run('link',1,('\nhy2://'+secret+'@127.0.0.1:443?sni=example.org#Local').encode())
-assert rows('list')[0][1:] == ['Local','','true'] and secret.encode() not in path.read_bytes()
+assert rows('list')[0][1:] == ['Local','','true','127.0.0.1'] and secret.encode() not in path.read_bytes()
 old_id=rows('list')[0][0]
 run('rename',1,(old_id+'\nLab #2').encode())
 assert rows('list')[0][1]=='Lab #2'
@@ -133,7 +133,7 @@ try:
     assert state==7, 'unreachable server was not detected'
     print('HY2 negative connectivity check OK')
     run('dns-3',17)
-    assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[-1]==b'2'
+    assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[3]==b'2'
     subprocess.run(['pwsh','-NoProfile','-Command',"$d=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv4).ServerAddresses; $v6=(Get-DnsClientServerAddress -InterfaceAlias VelaRouteHY2 -AddressFamily IPv6).ServerAddresses; if ($v6 -notcontains '2620:fe::fe') {throw 'IPv6 DNS'}; if ($d -notcontains '9.9.9.9') {throw 'Wrong Hysteria resolver'}"],check=True)
 finally:
     try: run('stop',0)

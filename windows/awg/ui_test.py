@@ -159,6 +159,7 @@ def open_settings():
 for mode in (2,1,3,0):
     prefs=open_settings()
     assert all(u.GetDlgItem(prefs,i) for i in range(50,58))
+    assert u.IsWindowEnabled(u.GetDlgItem(prefs,64)), "DNS check unavailable"
     if mode==2:
         time.sleep(.25)
         capture(prefs,'settings.png')
@@ -227,3 +228,18 @@ assert buf.value==title.value
 u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==3 and first()=='Vela Test')
 print('Rename without duplicating profiles OK')
+
+# Use a synthetic profile. Exercise the real clipboard, encrypted store and list.
+wait(lambda:u.IsWindowEnabled(control(4)))
+paste('vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=reality&type=tcp&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg&sid=aabb&flow=xtls-rprx-vision#Reality%20Test',True)
+command(3)
+wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
+row=subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines()[0].split('\t')
+assert row[1]=='Reality Test' and row[3:]==['xr','192.0.2.9']
+time.sleep(.4)
+capture(h,'reality.png')
+d=show_dialog()
+u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
+wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
+assert first()!='Reality Test'
+print('VLESS REALITY import, list and removal OK')

@@ -74,7 +74,7 @@ def publish():
         notes += f"\n![{label}]({url}/releases/download/{tag}/{path.name})\n"
     notes += f"\n[Изменения]({url}/compare/{old}...{tag}) · [Проверки Windows]({url}/actions/runs/{os.environ['GITHUB_RUN_ID']})\n"
     Path("notes.md").write_text(notes)
-    check(gh("api", api + "/git/ref/heads/release/windows", "--jq", ".object.sha") == sha,
+    check(gh("api", api + "/git/ref/heads/main", "--jq", ".object.sha") == sha,
           "The release branch has advanced")
     print(gh("release", "create", tag, "--target", sha, "--latest", "--title",
              f"VelaRoute {tag} · Windows x64", "--notes-file", "notes.md", *map(str, files)))

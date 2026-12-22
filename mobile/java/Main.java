@@ -9,6 +9,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public final class Main extends ComponentActivity {
+    final Subscriptions feeds=new Subscriptions(this);
     final Updates updates=new Updates(this);
     final VelaUi ui=new VelaUi(this);
     SharedPreferences prefs;
@@ -42,6 +43,27 @@ public final class Main extends ComponentActivity {
             }finally{Arrays.fill(raw,(byte)0);}
         }catch(Exception|LinkageError ignored){return "";}
     }
+    private boolean testingDNS;
+    void testDNS(){
+        if(testingDNS)return;
+        if(active||locked!=0||QuickVpn.running(this)){toast("Сначала отключите VPN");return;}
+        testingDNS=true;
+        ui.dnsProgress(true);
+        new Thread(()->{
+            String message="Не удалось проверить DNS";
+            try{
+                byte[] result=Bridge.dnsReport();
+                if(result!=null)message=new String(result,StandardCharsets.UTF_8);
+            }catch(RuntimeException|LinkageError ignored){}
+            String report=message;
+            runOnUiThread(()->{
+                testingDNS=false;
+                if(isDestroyed())return;
+                ui.dnsProgress(false);
+                ui.dnsResult(active||QuickVpn.running(this)?"VPN уже включён. Повторите проверку после отключения.":report);
+            });
+        },"DNS check").start();
+    }
     void ping(int id){
         final String blob=prefs.getString("data"+id,null);
         final int dns=prefs.getInt("dns",0);
@@ -59,7 +81,7 @@ public final class Main extends ComponentActivity {
                 }
             }catch(Exception|LinkageError ignored){}
             String label=result;
-            runOnUiThread(()->{if(!isDestroyed())ui.pingResult(id,label);});
+            runOnUiThread(()->{if(!isDestroyed()&&java.util.Objects.equals(blob,prefs.getString("data"+id,null)))ui.pingResult(id,label);});
         });
     }
     protected void onDestroy(){probes.shutdownNow();super.onDestroy();}
@@ -77,7 +99,7 @@ public final class Main extends ComponentActivity {
     String last="";
     final Handler timer=new Handler(Looper.getMainLooper());
     final Runnable tick=new Runnable(){
-        public void run(){refresh();timer.postDelayed(this,ending||locked>0?100:1500);}
+        public void run(){refresh();feeds.tick();timer.postDelayed(this,ending||locked>0?100:1500);}
     };
     final BroadcastReceiver events=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){
@@ -145,7 +167,7 @@ public final class Main extends ComponentActivity {
     void remove(int id){
         if(active)return;
         int count=prefs.getInt("count",0);
-        SharedPreferences.Editor edit=prefs.edit().remove("data"+id).remove("name"+id).remove("protocol"+id);
+        SharedPreferences.Editor edit=prefs.edit().remove("feedKey"+id).remove("data"+id).remove("name"+id).remove("protocol"+id);
         if(selected()==id){
             int next=0;
             for(int j=1;j<=count;j++)if(j!=id&&prefs.contains("data"+j)){next=j;break;}

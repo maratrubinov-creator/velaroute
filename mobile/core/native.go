@@ -2,6 +2,7 @@ package main
 import "C"
 import (
  "context"
+ "encoding/json"
  "net"
  "net/netip"
  "time"
@@ -17,6 +18,18 @@ import (
 func main(){}
 // The service serializes prepare/connect/disconnect. Readers only see the current generation.
 var shutdown func()
+type exitProbe struct{run func()string}
+var liveProbe atomic.Pointer[exitProbe]
+
+//export ExitInfo
+func ExitInfo()*C.char{
+ p:=liveProbe.Load()
+ if p==nil{return nil}
+ result:=p.run()
+ if result==""||p!=liveProbe.Load(){return nil}
+ return C.CString(result)
+}
+
 var health atomic.Pointer[atomic.Int32]
 type attempt struct{ctx context.Context;cancel context.CancelFunc}
 var preparing atomic.Pointer[attempt]
@@ -45,7 +58,8 @@ func monitor(check func(context.Context)bool,fast bool)func(){
 func start(fd int,p *plan)error{
  if p.HY.Host==""{
   t,_,e:=awg.CreateUnmonitoredTUNFromFD(fd);if e!=nil{return e}
-  d:=device.NewDevice(t,conn.NewStdNetBind(),device.NewLogger(device.LogLevelSilent,""))
+  probe:=&probeTUN{Device:t}
+  d:=device.NewDevice(probe,conn.NewStdNetBind(),device.NewLogger(device.LogLevelSilent,""))
   shutdown=d.Close
   if e=d.IpcSet(p.UAPI);e!=nil{return e}
   if e=d.Up();e!=nil{return e}
@@ -59,7 +73,8 @@ func start(fd int,p *plan)error{
    }
    return false
   },true)
-  shutdown=func(){cancel();d.Close()}
+  liveProbe.Store(&exitProbe{func()string{return probe.check(p.Source,p.DNS)}})
+  shutdown=func(){liveProbe.Store(nil);cancel();d.Close()}
   return nil
  }
  sock:=&serviceSocket{password:p.HY.Obfs}
@@ -75,7 +90,8 @@ func start(fd int,p *plan)error{
  Inet6Address:[]netip.Prefix{netip.MustParsePrefix("fd8a:67b3:1::1/126")}}
  b.Query=transport.query
  cancel:=monitor(transport.probe,false)
- shutdown=func(){cancel();sock.stop();b.Close();transport.close();c.Close()}
+ liveProbe.Store(&exitProbe{func()string{return exitInfo(r,func(ctx context.Context,addr string)(net.Conn,error){return c.TCP(addr)})}})
+ shutdown=func(){liveProbe.Store(nil);cancel();sock.stop();b.Close();transport.close();c.Close()}
  done:=make(chan error,1);go func(){done<-b.Serve()}()
  var abort <-chan struct{}
  if a:=preparing.Load();a!=nil{abort=a.ctx.Done()}
@@ -95,8 +111,7 @@ func Prepare(data *C.char,size,mode C.int)*C.char{
  if mode<=-2&&mode>=-5{
   ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
   if ip,e:=netip.ParseAddr(p.Host);e==nil{if ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil};return C.CString(ip.String())}
-  r,e:=chooseProvider(ctx,byte(-mode-2));if e!=nil{return nil}
-  ip,e:=r.lookup(ctx,p.Host);if e!=nil||!ip.IsGlobalUnicast(){return nil}
+  _,ip,e:=resolveEndpoint(ctx,p.Host,byte(-mode-2),false,resolverLookup);if e!=nil||!ip.IsGlobalUnicast(){return nil}
   return C.CString(ip.String())
  }
  if mode>=0{current=p}
@@ -129,3 +144,14 @@ func Health()C.int{
  if h:=health.Load();h!=nil{return C.int(h.Load())}
  return 0
 }
+
+//export Subscription
+func Subscription(data *C.char,size C.int)*C.char{
+ if size<1||size>16384{return nil}
+ items,e:=downloadFeed(C.GoStringN(data,size));if e!=nil{return nil}
+ b,e:=json.Marshal(items);if e!=nil{return nil}
+ return C.CString(string(b))
+}
+
+//export DNSReport
+func DNSReport()*C.char{return C.CString(dnsReport())}
