@@ -1,0 +1,53 @@
+name: Preserve upstream history
+on:
+  push:
+    branches: [maintenance/import-20261222]
+    paths: [.github/workflows/import-history.yml]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'maratrubinov-creator/velaroute'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Join verified histories and stage both platform trees
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch -q --no-tags origin refs/heads/main
+          base=$(git rev-parse FETCH_HEAD)
+          test "$base" = 3a29f90265756fbdd6184247a0502fbd9dbba3eb
+          git switch -q --detach "$base"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          parents=(-p "$base")
+          git fetch -q --no-tags https://github.com/maratrubinov-creator/velaroute-android.git refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = 6d360df19584f86a0cfce2ae84a6c5c39f87e82f
+          parents+=(-p 6d360df19584f86a0cfce2ae84a6c5c39f87e82f)
+          git fetch -q --no-tags https://github.com/maratrubinov-creator/velaroute-windows.git refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = 4697baeeeff3bb5df0d7e27227fa6b99405c515a
+          parents+=(-p 4697baeeeff3bb5df0d7e27227fa6b99405c515a)
+          android=6d360df19584f86a0cfce2ae84a6c5c39f87e82f
+          windows=4697baeeeff3bb5df0d7e27227fa6b99405c515a
+          git restore --source="$android" --staged --worktree -- mobile
+          git restore --source="$windows" --staged --worktree -- windows/awg
+          git diff --cached --exit-code "$android" -- mobile
+          git diff --cached --exit-code "$windows" -- windows/awg
+          git diff --name-status "$windows" "$android" -- windows/awg >> "$GITHUB_STEP_SUMMARY"
+          git ls-tree --name-only "$android" >> "$GITHUB_STEP_SUMMARY"
+          git ls-tree --name-only "$windows" >> "$GITHUB_STEP_SUMMARY"
+          git show "$android:README.md" > mobile/PLATFORM-README.md
+          git show "$windows:README.md" > windows/awg/PLATFORM-README.md
+          git add mobile/PLATFORM-README.md windows/awg/PLATFORM-README.md
+          tree=$(git write-tree)
+          result=$(git commit-tree "$tree" "${parents[@]}" -m "Preserve velaroute-android and velaroute-windows history and integrate both 0.19.0 clients")
+          git diff --exit-code "$base" "$result" -- . ':!mobile' ':!windows/awg'
+          git fsck --full --no-dangling
+          ref=refs/heads/integration/history-20261222
+          gh auth setup-git
+          git push origin "$result:$ref"
+          test "$(git ls-remote origin "$ref" | cut -f1)" = "$result"
