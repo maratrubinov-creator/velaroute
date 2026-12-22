@@ -53,7 +53,7 @@ pub unsafe fn layout(h:HWND){unsafe {
  let extra=(height-600).min(124);
  let half=(side-52)/2;
  for (id,left,top,width,ht) in [
-  (19,w-452,20,164,38),(21,w-278,20,122,38),(16,w-146,20,122,38),(7,x-155,94,118,36),
+  (19,w-452,20,164,38),(21,w-278,20,122,38),(16,w-146,20,122,38),(7,x-155,94,118,36),(23,x+side-148,85,128,32),
   (9,34,168,x-60,height-312),(15,56,222,x-104,40),
   (22,44,height-116,(x-116)/2,40),(6,56+(x-116)/2,height-116,(x-116)/2,40),(12,26,height-46,w-52,38),
   (11,x+20,119+extra,side-40,29),(13,x+20,151+extra,side-40,40),
@@ -74,7 +74,7 @@ pub unsafe fn paint(h:HWND){unsafe {
  DrawIconEx(dc,24,18,icon,42,42,0,null_mut(),DI_NORMAL);
  txt(dc,area(78,15,320,46),"VelaRoute",1,ink_color(),0);
  let version=env!("CARGO_PKG_VERSION");
- let caption=if w>=1040{format!("AmneziaWG   ·   Hysteria 2   ·   {version}")}else{version.to_owned()};
+ let caption=if w>=1040{format!("AmneziaWG  ·  Hysteria 2  ·  VLESS  ·  {version}")}else{version.to_owned()};
  txt(dc,area(215,18,w-685,42),&caption,3,muted_color(),DT_RIGHT);
  for r in [area(24,80,x-40,height-136),area(x,80,side,172+extra),area(x,266+extra,side,278)]{rect(dc,r,white_color(),line_color(),22)}
  txt(dc,area(44,94,152,36),"Профили",2,ink_color(),0);
@@ -84,20 +84,20 @@ pub unsafe fn paint(h:HWND){unsafe {
   let title=["Название","Домен",if list.right<540{"Тип"}else{"Протокол"},"Пинг"][index];
   txt(dc,area(34+left,136,width,24),title,3,muted_color(),if index==3{DT_RIGHT}else{0});
  }
- txt(dc,area(x+20,94,side-40,24),"Состояние туннеля",3,muted_color(),0);
+ txt(dc,area(x+20,90,side-172,24),"Состояние туннеля",3,muted_color(),0);
  if extra>=78{
   ROWS.with(|rows|{
    let rows=rows.borrow();let current=rows.first().map(|r|r.title.as_str()).unwrap_or("Нет профиля");
    txt(dc,area(x+20,126,side-40,40),current,1,ink_color(),0);
    if extra>=100&&!rows.is_empty(){
-    txt(dc,area(x+20,172,side-40,26),if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
+    txt(dc,area(x+20,172,side-40,26),if rows[0].xr{"VLESS   /   REALITY"}else if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
    }
   });
  }
  txt(dc,area(x+20,279+extra,side-40,32),"Добавить профиль",2,ink_color(),0);
  txt(dc,area(x+20,321+extra,side-40,24),"Ключ, конфигурация или ссылка",3,muted_color(),0);
  rect(dc,area(x+20,351+extra,side-149,40),white_color(),line_color(),10);
- txt(dc,area(x+20,405+extra,side-40,24),"vpn://   ·   amneziawg://   ·   hy2://   ·   https://",3,muted_color(),0);
+ txt(dc,area(x+20,405+extra,side-40,24),"vless://  ·  vpn://  ·  hy2://  ·  https://",3,muted_color(),0);
  EndPaint(h,&ps);
 }}
 pub unsafe fn color(dc:HDC,child:HWND)->isize{unsafe {
@@ -123,8 +123,8 @@ pub unsafe fn draw(i:&Item){unsafe {
     let width=r.right-r.left;
     let cols=profile_columns(width);
     let cell=|i:usize|area(r.left+cols[i].0,r.top,cols[i].1,r.bottom-r.top-4);
-    let protocol=match (width<540,row.hy){
-     (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"
+    let protocol=if row.xr{"VLESS"}else{match (width<540,row.hy){
+     (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"}
     };
     txt(dc,cell(0),&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
     txt(dc,cell(1),if row.host.is_empty(){"—"}else{&row.host},if width<540{3}else{0},ink_color(),0);
@@ -160,6 +160,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  (21,"BUTTON","Настройки",460,20,122,38,btn,0),
  (19,"BUTTON","Тема",400,20,164,38,btn,0),
  (16,"BUTTON","Обновления",588,20,180,38,btn,0),
+ (23,"BUTTON","Внешний IP",420,85,128,32,btn,3),
  (7,"BUTTON","Пинг всех",245,94,118,36,btn,0),
  (22,"BUTTON","Переименовать",44,484,150,40,btn,0),
  (6,"BUTTON","Удалить",44,484,320,40,btn,0),
@@ -171,7 +172,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  (1,"BUTTON","Файл",590,484,158,40,btn,0)]{
  let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_CHILD|style|if id==9{0}else{WS_VISIBLE},x,y,width,height,h,id as usize as _,instance,null());
  SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);
- if (id<10&&id!=2)||id==16||id==22{EnableWindow(c,0);}
+ if (id<10&&id!=2)||id==16||id==22||id==23{EnableWindow(c,0);}
  }
  SendMessageW(GetDlgItem(h,9),LB_SETITEMHEIGHT,0,48);
  SendMessageW(GetDlgItem(h,2),0x00C5,1048576,0);
@@ -297,8 +298,8 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{uns
    SetDCBrushColor(dc,bg_color());FillRect(dc,&ps.rcPaint,GetStockObject(DC_BRUSH));
    rect(dc,area(16,16,528,184),white_color(),line_color(),16);
    rect(dc,area(16,214,528,196),white_color(),line_color(),16);
-   DETAILS.with(|v|txt(dc,area(34,26,480,32),&v.borrow().3,2,ink_color(),0));
-   txt(dc,area(34,57,490,24),"Авто выбирает первый ответивший сервис при подключении.",3,muted_color(),0);
+   DETAILS.with(|v|txt(dc,area(34,26,306,32),&v.borrow().3,2,ink_color(),0));
+   txt(dc,area(34,57,306,24),"Авто выбирает доступный DNS.",3,muted_color(),0);
    txt(dc,area(34,224,480,30),"Сетевые движки",2,ink_color(),0);
    txt(dc,area(34,254,490,24),"Из совместимого выпуска VelaRoute. Нужен доступ к GitHub.",3,muted_color(),0);
    DETAILS.with(|v|{
@@ -316,6 +317,17 @@ unsafe extern "system" fn settings_proc(h:HWND,m:u32,w:usize,l:isize)->isize{uns
   WM_COMMAND if w>>16==0=>{
    let id=w&65535;
    if id==2||id==59{close_settings(h);return 0}
+   if id==64&&matches!(STATE.get(),0|1)&&!BUSY.get(){
+    if confirm(h,"Проверить example.com через Cloudflare, Quad9 и Google без VPN? Сервисы увидят ваш IP."){
+     let owner=GetWindow(h,GW_OWNER);close_settings(h);request(owner,"dns-check",vec![]);
+    }
+    return 0
+   }
+   if matches!(id,62|63)&&STATE.get()<2&&!BUSY.get(){
+    if id==63&&!confirm(h,"Отключить подписку и оставить все профили на устройстве?"){return 0}
+    let owner=GetWindow(h,GW_OWNER);close_settings(h);
+    request(owner,if id==62{"feed-refresh"}else{"feed-off"},vec![]);return 0
+   }
    if matches!(id,60|61)&&STATE.get()<2&&!BUSY.get(){
     let paths=DIRECT.with(|v|v.borrow().clone());
     let (cmd,data)=if id==60{
@@ -365,15 +377,15 @@ pub unsafe fn settings(owner:HWND){unsafe {
  wc.hCursor=LoadCursorW(null_mut(),IDC_ARROW);wc.hIcon=LoadIconW(instance,1usize as _);
  RegisterClassW(&wc);
  let style=WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN;
- let mut r=area(0,0,560,592);AdjustWindowRectEx(&mut r,style,0,WS_EX_DLGMODALFRAME);
+ let mut r=area(0,0,560,640);AdjustWindowRectEx(&mut r,style,0,WS_EX_DLGMODALFRAME);
  let (width,height)=(r.right-r.left,r.bottom-r.top);
  let mut parent:RECT=zeroed();GetWindowRect(owner,&mut parent);
  let h=CreateWindowExW(WS_EX_DLGMODALFRAME,class.as_ptr(),wide("VelaRoute · Настройки").as_ptr(),style,
   (parent.left+parent.right-width)/2,(parent.top+parent.bottom-height)/2,width,height,owner,null_mut(),instance,null());
  if h.is_null(){return}
  theme::title(h);
- for (id,x,y,width,title) in [(50,34,90,240,"Авто"),(51,286,90,240,"Cloudflare  ·  1.1.1.1"),(52,34,140,240,"Quad9  ·  9.9.9.9"),(53,286,140,240,"Google  ·  8.8.8.8"),
- (54,266,286,120,"Обновить"),(55,266,340,120,"Обновить"),(56,396,286,130,"Вернуть"),(57,396,340,130,"Вернуть"),(60,34,474,232,"Добавить / убрать EXE"),(61,276,474,250,list.as_str()),(58,34,538,348,if values[4]=="true"{"Kill Switch  ·  Включён"}else{"Kill Switch  ·  Выключен"}),(59,404,538,138,"Закрыть")]{
+ for (id,x,y,width,title) in [(64,350,34,176,"Проверить DNS"),(50,34,90,240,"Авто"),(51,286,90,240,"Cloudflare  ·  1.1.1.1"),(52,34,140,240,"Quad9  ·  9.9.9.9"),(53,286,140,240,"Google  ·  8.8.8.8"),
+ (54,266,286,120,"Обновить"),(55,266,340,120,"Обновить"),(56,396,286,130,"Вернуть"),(57,396,340,130,"Вернуть"),(60,34,474,232,"Добавить / убрать EXE"),(61,276,474,250,list.as_str()),(58,34,538,348,if values[4]=="true"{"Kill Switch  ·  Включён"}else{"Kill Switch  ·  Выключен"}),(59,404,538,138,"Закрыть"),(62,34,586,232,"Обновить подписку"),(63,276,586,250,"Отключить подписку")]{
   let text=if id==50+mode{format!("✓  {title}")}else{title.to_owned()};
   let b=CreateWindowExW(0,wide("BUTTON").as_ptr(),wide(&text).as_ptr(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|11,x,y,width,40,h,id as _,instance,null());
   if b.is_null(){DestroyWindow(h);return}

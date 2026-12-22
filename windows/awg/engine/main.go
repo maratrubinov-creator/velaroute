@@ -25,7 +25,7 @@ import (
 )
 //go:embed wintun.dll
 var driver []byte
-var root,profile,exe,hyDigest string
+var root,profile,exe,hyDigest,xrDigest string
 
 func main(){
  if len(os.Args)!=2{os.Exit(10)}
@@ -53,13 +53,16 @@ func atomic(path string,b []byte)error{
  return os.Rename(f.Name(),path)
 }
 func save(s string)error{
+ b,e:=protect(s);if e!=nil{return e};return atomic(profile,b)
+}
+func protect(s string)([]byte,error){
  b:=[]byte(s);defer clear(b)
  in:=windows.DataBlob{Size:uint32(len(b)),Data:&b[0]};var out windows.DataBlob
  label,_:=windows.UTF16PtrFromString(name)
  e:=windows.CryptProtectData(&in,label,nil,0,nil,windows.CRYPTPROTECT_LOCAL_MACHINE|windows.CRYPTPROTECT_UI_FORBIDDEN,&out)
- if e!=nil{return e}
+ if e!=nil{return nil,e}
  defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
- return atomic(profile,unsafe.Slice(out.Data,out.Size))
+ return append([]byte(nil),unsafe.Slice(out.Data,out.Size)...),nil
 }
 func run(cmd string)int{
  if !windows.GetCurrentProcessToken().IsElevated(){return 12}
@@ -113,11 +116,15 @@ func run(cmd string)int{
    return 16
   }
   if q.State!=svc.Stopped{
-   if cmd!="status"{return 17}
+   if cmd!="status"&&cmd!="exit-info"{return 17}
    if q.State==svc.Running{
     hy:=currentHy()
+    if cmd=="exit-info"{
+     windows.CloseHandle(h);h=0
+     return printExit(hy,q.ProcessId)
+    }
     printStats(q.ProcessId,hy)
-    if hy{return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
+    if hy||currentXR(){return hyStatus(q.ProcessId)};c,e:=conf.LoadFromPath(profile);if e!=nil||!ready(c){return 3};if recent(){return 4};return 2};return 3
   }
  }
  switch cmd{
@@ -160,6 +167,12 @@ func run(cmd string)int{
    if err!=nil||readErr!=nil||string(id)!=identity(data){return 24}
   }
   if s!=nil&&s.Delete()!=nil{return 16};return choose(true)}
+ if cmd=="dns-check"{fmt.Print(dnsReport());return 210}
+ if cmd=="feed-add"||cmd=="feed-refresh"||cmd=="feed-off"||cmd=="feed-auto"{
+  var url string
+  if cmd=="feed-add"{b,e:=io.ReadAll(io.LimitReader(os.Stdin,16385));if e!=nil||len(b)>16384{return 26};url=strings.TrimSpace(string(b));clear(b)}
+  return syncFeed(cmd,url)
+ }
  if cmd=="rename"{return renameSelected()}
  if cmd=="select"{return choose(false)}
  if cmd=="import"||cmd=="add"||cmd=="link"{
@@ -169,7 +182,13 @@ func run(cmd string)int{
    title,raw,_=strings.Cut(raw,"\n");title=strings.Join(strings.Fields(title)," ")
    if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
   }
-  if raw=strings.TrimSpace(raw);isHy(raw){
+  raw=strings.TrimSpace(raw)
+  if strings.HasPrefix(raw,"vless://"){
+   if _,e:=parseRealityLink(raw);e!=nil{return 211}
+   if prepare()!=nil||preserve()!=nil||save(xrMarker+raw)!=nil{return 18}
+   return 1
+  }
+  if isHy(raw){
    _,e:=parseHy(raw);if e!=nil{return 71}
    if prepare()!=nil||preserve()!=nil||save(hyMarker+raw)!=nil{return 18}
    return 1
@@ -190,14 +209,16 @@ func run(cmd string)int{
  hy:=currentHy()
  var c *conf.Config
  var err error
- if !hy{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
- if guard&&!hy&&!guardAllowed(c){return 97}
+ xr:=currentXR()
+ if !hy&&!xr{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
+ if guard&&!hy&&!xr&&!guardAllowed(c){return 97}
  path,err:=os.Executable();if err!=nil{return 18}
+ if xr{path=filepath.Join(filepath.Dir(path),"VelaXray.exe")}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
  mCore:=cached(hy)
- if mCore.valid(){path=binaryPath(mCore)}
+ if !xr&&mCore.valid(){path=binaryPath(mCore)}
  data,err:=os.ReadFile(path);if err!=nil{return 18}
- if mCore.valid(){if !mCore.matches(data){return 93}}else if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
+ if xr{if fmt.Sprintf("%x",sha256.Sum256(data))!=xrDigest{return 72}}else if mCore.valid(){if !mCore.matches(data){return 93}}else if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
  for dst,blob:=range map[string][]byte{exe:data,filepath.Join(root,"wintun.dll"):driver}{
   old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
  }
@@ -217,7 +238,7 @@ func run(cmd string)int{
 func adapterGone()bool{
  adapters,err:=net.Interfaces()
  if err!=nil{return false}
- for _,a:=range adapters{if a.Name==name||a.Name=="VelaRouteHY2"{return false}}
+ for _,a:=range adapters{if a.Name==name||a.Name=="VelaRouteHY2"||a.Name=="VelaRouteXR"{return false}}
  return true
 }
 func launch(s *mgr.Service,c *conf.Config)int{

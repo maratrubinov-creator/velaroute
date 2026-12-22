@@ -7,7 +7,7 @@ wait_log(){
     if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then break; fi
     sleep 1
   done
-  adb logcat -d -s VelaTest:I AndroidRuntime:E Go:E Vpn:E libc:F DEBUG:F | tail -65
+  adb logcat -d -s VelaTest:I AndroidRuntime:E Go:E Vpn:E libc:F DEBUG:F | grep -E 'VelaTest|FATAL|Fatal|AndroidRuntime|panic:|fatal error:|SIG[A-Z]+|Caused by' | tail -100
   exit 1
 }
 capture(){
@@ -35,6 +35,10 @@ PY
       adb shell input tap "$x" "$y"
       sleep 1
       return
+    fi
+    if [[ "$1" == Тема ]]; then
+      read -r width height < <(adb shell wm size | tr -d '\r' | tail -1 | awk -F'[: x]+' '{print $(NF-1),$NF}')
+      adb shell input swipe "$((width/2))" "$((height*3/4))" "$((width/2))" "$((height/3))" 400
     fi
     sleep 1
   done

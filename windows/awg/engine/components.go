@@ -77,14 +77,13 @@ func componentUpdate(hy,reset bool)int{
   return 96
  }
  ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel()
- private:=true
- raw,e:=fetchUpdate(ctx,"latest",false,private)
+ raw,e:=fetchUpdate(ctx,"latest",false)
  var r release
  if e!=nil||json.Unmarshal(raw,&r)!=nil||r.Draft||r.Prerelease||!tagPattern.MatchString(r.Tag){return 92}
  if !later(r.Tag,cached(hy).Tag){return 90}
  for _,a:=range r.Assets{
   if a.Name!=portableName||a.ID<=0||a.Size<=0||a.Size>maxSetup{continue}
-  b,e:=fetchUpdate(ctx,fmt.Sprintf("assets/%d",a.ID),true,private);if e!=nil{return 92}
+  b,e:=fetchUpdate(ctx,fmt.Sprintf("assets/%d",a.ID),true);if e!=nil{return 92}
   if a.Size!=int64(len(b))||a.Digest!=fmt.Sprintf("sha256:%x",sha256.Sum256(b)){return 93}
   m,data,e:=readComponent(b,r.Tag,hy);if e!=nil{return 94}
   if switchComponent(hy,m,data)!=nil{return 18}

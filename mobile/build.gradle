@@ -10,16 +10,18 @@ android {
         applicationId 'app.velaroute.android'
         minSdk 26
         targetSdk 36
-        versionCode 15116
-        versionName '0.15.1-android.16'
+        versionCode 19020
+        versionName '0.19.0-android.20'
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
         java.srcDirs = ['java']
         res.srcDirs = ['res']
+        aidl.srcDirs = ['aidl']
+        assets.srcDirs = ['assets']
         jniLibs.srcDirs = ['nativeLibs']
     }
-    buildFeatures { compose true }
+    buildFeatures { compose true; aidl true }
     packaging { jniLibs { useLegacyPackaging true; keepDebugSymbols += ['**/libvela.so'] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
