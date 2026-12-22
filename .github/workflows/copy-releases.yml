@@ -31,6 +31,9 @@ jobs:
             jq -r '.assets[] | (.digest|ltrimstr("sha256:"))+"  "+.name' source.json > hashes
             (cd "$os"; sha256sum -c ../hashes; sha256sum -c SHA256SUMS)
             jq -r '.body' source.json | sed "s|github.com/$GH_REPO-$os/|github.com/$GH_REPO/|g" > notes
+            printf '\n\nИсходная сборка и контрольные суммы: https://github.com/%s-%s/releases/tag/%s (коммит %s). Файлы перенесены без пересборки.\n' "$GH_REPO" "$os" "$tag" "$sha" >> notes
+            sha=2c2d43fd125f3650343c69031c2e6f72cb2ad931
+            test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$sha"
             if ! gh release view "$tag" -R "$GH_REPO" >/dev/null 2>&1; then
               test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.15.1-awg.1
               gh release create "$tag" -R "$GH_REPO" --target "$sha" --latest="$latest" --title "$(jq -r '.name' source.json)" --notes-file notes "$os"/*
