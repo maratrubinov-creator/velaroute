@@ -238,3 +238,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VELA_TAG: ${{ needs.windows.outputs.tag }}
         run: python windows/awg/publish.py
+      - name: Mirror verified installer for existing Windows clients
+        env:
+          GH_TOKEN: ${{ secrets.WINDOWS_PUBLISH_TOKEN }}
+          TAG: ${{ needs.windows.outputs.tag }}
+          LEGACY: maratrubinov-creator/velaroute-windows
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "::error::Missing WINDOWS_PUBLISH_TOKEN for the legacy channel"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > current.json
+          test "$(jq -r .tag_name current.json)" = "$TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
+          old=$(gh api "repos/$LEGACY/releases/latest" --jq .tag_name)
+          test "$(printf '%s\n' "$old" "$TAG" | sort -V | tail -1)" = "$TAG"
+          mkdir mirror
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D mirror
+          (cd mirror && sha256sum -c SHA256SUMS)
+          if [ "$old" != "$TAG" ]; then
+            gh release create "$TAG" -R "$LEGACY" --latest --title "VelaRoute $TAG · Windows x64" --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" mirror/*
+          fi
+          gh api "repos/$LEGACY/releases/latest" > legacy.json
+          for channel in current legacy; do
+            jq -e --arg tag "$TAG" '.tag_name==$tag and (.assets | length>0 and all(.digest | startswith("sha256:")))' "$channel.json"
+            jq -S '.assets | map({key:.name,value:.digest}) | from_entries' "$channel.json" > "$channel.hashes"
+          done
+          cmp current.hashes legacy.hashes

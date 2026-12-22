@@ -4,14 +4,14 @@
 
 | Платформа | Установка и настройка | Действующий канал обновлений |
 |---|---|---|
-| Windows | [Руководство](windows/awg/PLATFORM-README.md) | [Установщик и контрольные суммы](https://github.com/maratrubinov-creator/velaroute-windows/releases/latest) |
-| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute-android/releases/latest) |
+| Windows | [Руководство](windows/awg/PLATFORM-README.md) | [Установщик и контрольные суммы](https://github.com/maratrubinov-creator/velaroute/releases/latest) |
+| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.0-android.20) |
 
 ## Разработка
 
 Код Android находится в `mobile`, код Windows в `windows/awg`. Сборка Android также использует Go-файлы из `windows/awg` через `mobile/stage.py`. При их изменении проверяйте обе платформы.
 
-При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Подпись и выдача обновлений остаются в платформенных репозиториях. Не используйте инструкции по выпуску 0.15.0 для публикации версии 0.19.0.
+При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Новые клиенты читают выпуски из `velaroute`. Windows использует Latest. Android выбирает максимальную стабильную версию с APK и update.json среди 30 последних выпусков. Для установленных версий 0.19.0 сохраняются прежние каналы `velaroute-windows` и `velaroute-android`. Для зеркала Windows требуется `WINDOWS_PUBLISH_TOKEN` с правом записи Contents только в `velaroute-windows`. Для Android нужны `ANDROID_PUBLISH_TOKEN` и прежний `ANDROID_SIGNING`. Не используйте инструкции по выпуску 0.15.0 для публикации версии 0.19.0.
 
 ## Архив инструкций до объединения
 
