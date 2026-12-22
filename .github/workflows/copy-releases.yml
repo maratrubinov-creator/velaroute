@@ -1,0 +1,41 @@
+name: Import verified platform releases
+on:
+  push:
+    branches: [maintenance/copy-releases-20261222]
+    paths: [.github/workflows/copy-releases.yml]
+permissions:
+  contents: write
+concurrency: import-platform-releases
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify originals, import unchanged assets and compare digests
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: maratrubinov-creator/velaroute
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$GH_REPO"
+          for os in android windows; do
+            case "$os" in
+              android) tag=v0.19.0-android.20; sha=6d360df19584f86a0cfce2ae84a6c5c39f87e82f; latest=false; expected='{"SHA256SUMS":"sha256:b198231310d88738a30a7428e529833536932a41b67deb1126fe810ebec4f21c","update.json":"sha256:ea0346c59df958518670591cd390211a0999be90b6cb9f69050f24a78a88053a","VelaRoute-Android-arm64-v8a.apk":"sha256:bae9188a49c37dec5874795d57dc5e8579c550caa16db89eb367f01f5c55d055"}' ;;
+              windows) tag=v0.19.0-awg.1; sha=4697baeeeff3bb5df0d7e27227fa6b99405c515a; latest=true; expected='{"dark.png":"sha256:53da607bb2dedabe1a6c6805d0e883760c0d974b4c3be496d2397433dc7d1460","preview.png":"sha256:ca4fcb3cd109e41f51cbc05145abfacde1d15be266b1accb8a0c8f83d64dbc39","settings.png":"sha256:cb1221a9d62f1a837ef639feaad65749f3172c6e26148518da2fa9e6b3c8a3ca","SHA256SUMS":"sha256:9545690c8ed6f4ab280ce6a677b7b50572a38ee53fe812f261621b4f467f95c7","VelaRoute-AWG-Setup-x64.exe":"sha256:9ba3cd2e3bdd2274cd0588357ac28dcb99982a444ddcddc8b41fdfced6c0d1bc","VelaRoute-AWG-Windows-x64.zip":"sha256:8b8cae14aa0d425f1fcea31adefe271d47abde2cf542629bb8eecdc852ef13aa"}' ;;
+            esac
+            mkdir "$os"
+            gh api "repos/$GH_REPO-$os/releases/latest" > source.json
+            jq -e --arg t "$tag" --argjson e "$expected" '(.tag_name==$t) and (.draft==false) and (.prerelease==false) and ((.assets|map({key:.name,value:.digest})|from_entries)==$e)' source.json
+            test "$(gh api "repos/$GH_REPO-$os/git/ref/tags/$tag" --jq .object.sha)" = "$sha"
+            gh release download "$tag" -R "$GH_REPO-$os" -D "$os"
+            jq -r '.assets[] | (.digest|ltrimstr("sha256:"))+"  "+.name' source.json > hashes
+            (cd "$os"; sha256sum -c ../hashes; sha256sum -c SHA256SUMS)
+            jq -r '.body' source.json | sed "s|github.com/$GH_REPO-$os/|github.com/$GH_REPO/|g" > notes
+            if ! gh release view "$tag" -R "$GH_REPO" >/dev/null 2>&1; then
+              test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.15.1-awg.1
+              gh release create "$tag" -R "$GH_REPO" --target "$sha" --latest="$latest" --title "$(jq -r '.name' source.json)" --notes-file notes "$os"/*
+            fi
+            gh api "repos/$GH_REPO/releases/tags/$tag" | jq -e --argjson e "$expected" '(.assets|map({key:.name,value:.digest})|from_entries)==$e'
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$sha"
+          done
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.19.0-awg.1
