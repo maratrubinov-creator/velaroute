@@ -17,6 +17,8 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/checkout@v6
         with:
           repository: amnezia-vpn/amneziawg-windows
@@ -28,6 +30,12 @@ jobs:
           repository: HyNetworks/hysteria
           ref: 9e099131c474a699d2c310bab676d0d717c497f0
           path: official-hy
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: XTLS/Xray-core
+          ref: 676eaf66f8f05d4d558ee7a74b4736623d3feeb9
+          path: xray
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
@@ -70,6 +78,16 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           Copy-Item windows/awg/engine upstream/velaroute -Recurse
           New-Item dist -ItemType Directory
+          Copy-Item windows/awg/xray xray/vela -Recurse
+          Copy-Item hysteria/app/internal/velafw xray/vela/velafw -Recurse
+          foreach ($src in 'dns.go','dns_check.go','reality.go','dns_direct_windows.go','dns_direct_windows_test.go') { Copy-Item windows/awg/engine/$src xray/vela/ }
+          Copy-Item xray/LICENSE dist/XRAY-LICENSE.txt
+          Push-Location xray
+          go test -mod=readonly ./vela
+          if ($LASTEXITCODE) {exit 1}
+          go build -mod=readonly -trimpath -ldflags="-s -w" -o ../dist/VelaXray.exe ./vela
+          if ($LASTEXITCODE) {exit 1}
+          Pop-Location
           Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile driver.zip
           if ((Get-FileHash driver.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') {throw 'Wintun checksum mismatch'}
           Expand-Archive driver.zip driver
@@ -91,6 +109,7 @@ jobs:
         shell: pwsh
         run: |
           go version
+          $xrDigest=(Get-FileHash dist/VelaXray.exe).Hash.ToLowerInvariant()
           $hyDigest=(Get-FileHash dist/VelaHy.exe).Hash.ToLowerInvariant()
           Push-Location upstream
           go mod download
@@ -105,7 +124,7 @@ jobs:
           Pop-Location
           go test -trimpath -mod=readonly -v ./velaroute
           if ($LASTEXITCODE) {exit 1}
-          go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest" -o ../dist/VelaEngine.exe ./velaroute
+          go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest -X main.xrDigest=$xrDigest" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
           $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun
           $i = 0
@@ -120,7 +139,9 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           Pop-Location
           python windows/awg/smoke.py
-          $networkResult = $LASTEXITCODE
+          if ($LASTEXITCODE) {throw "Network smoke failed"}
+          cargo test --locked --manifest-path windows/awg/Cargo.toml
+          if ($LASTEXITCODE) {exit 1}
           cargo build --locked --release --manifest-path windows/awg/Cargo.toml
           if ($LASTEXITCODE) {exit 1}
           Copy-Item windows/awg/target/release/velaroute-awg.exe dist/VelaRoute.exe
@@ -135,9 +156,8 @@ jobs:
             $p.CloseMainWindow()
             if (!$p.WaitForExit(8000)) {throw 'Close failed'}
           } finally { if (!$p.HasExited) { $p.Kill() } }
-          if ($networkResult) {throw "Network smoke failed"}
           $tag = $env:VELA_TAG
-          foreach ($binary in 'dist/VelaEngine.exe','dist/VelaHy.exe') {
+          foreach ($binary in 'dist/VelaEngine.exe','dist/VelaHy.exe','dist/VelaXray.exe') {
             $info = go version -m $binary
             if ($LASTEXITCODE -or !$info[0].EndsWith($env:VELA_GO)) {throw "Wrong Go version for $binary"}
             Write-Host $info[0]
@@ -197,7 +217,7 @@ jobs:
             settings.png
             preview.png
             delete.png
-
+            reality.png
   publish:
     needs: windows
     if: github.ref == 'refs/heads/release/windows' && github.event_name == 'push'

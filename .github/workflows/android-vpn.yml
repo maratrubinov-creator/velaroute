@@ -32,13 +32,26 @@ jobs:
           ref: 9e099131c474a699d2c310bab676d0d717c497f0
           path: hy
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: XTLS/Xray-core
+          ref: 676eaf66f8f05d4d558ee7a74b4736623d3feeb9
+          path: xray
+          persist-credentials: false
       - uses: actions/setup-go@v6
         with:
           go-version-file: windows/awg/.go-version
           cache-dependency-path: hy/app/go.sum
       - name: Test and cross-compile VPN engines
         run: |
-          ls "$ANDROID_HOME"/{platforms,build-tools,ndk}
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.1.0' 'ndk;28.2.13676358'
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          javac -d classes mobile/java/{AppRouting,LinkChange}.java mobile/tests/{AppRouting,LinkChange}Test.java
+          java -ea -cp classes app.velaroute.mobile.AppRoutingTest
+          java -ea -cp classes app.velaroute.mobile.LinkChangeTest
+          cp -r windows/awg/xray xray/vela
+          cp windows/awg/engine/{dns.go,dns_check.go,exit.go,reality.go} xray/vela/
+          (cd xray && go test -mod=readonly ./vela)
           python3 mobile/stage.py
           if [ "${{ matrix.arch }}" = amd64 ]; then
             cp mobile/tests/fixture.go hy/app/mobile/
@@ -53,6 +66,12 @@ jobs:
           export GOOS=android GOARCH=${{ matrix.arch }} CGO_ENABLED=1
           export CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}-linux-android26-clang
           go build -tags with_gvisor -mod=mod -trimpath -buildmode=c-shared -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../../libvela.so ./mobile
+          cd ../../xray
+          go build -mod=readonly -trimpath -buildmode=c-shared -ldflags="-checklinkname=0 -s -w -extldflags=-Wl,-z,max-page-size=16384" -o ../libreality.so ./vela
+          mkdir -p ../mobile/nativeLibs/${{ matrix.abi }}
+          cp ../libreality.so ../mobile/nativeLibs/${{ matrix.abi }}/
+          mkdir -p ../mobile/assets
+          cp LICENSE ../mobile/assets/XRAY-LICENSE.txt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -60,19 +79,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - uses: actions/checkout@v6
-        if: matrix.arch == 'amd64'
-        with:
-          path: previous
-          ref: d1236483d9c6b96defd11629bd16cad912d418ce
-          persist-credentials: false
       - name: Add emulator-only fixture
         if: matrix.arch == 'amd64'
         run: |
-          cp libvela.so previous/
+          mkdir previous
+          cp -r mobile libvela.so previous/
+          sed -i -E 's/versionCode [0-9]+/versionCode 1/' previous/mobile/build.gradle
+          mkdir previous/build
+          keytool -genkeypair -keystore previous/build/debug.jks -storepass android -keypass android -alias test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=VelaRoute test only"
           cp mobile/tests/Seed.java previous/mobile/java/
           sed -i '/^        tick.run();/a\        Seed.run(this);' previous/mobile/java/Main.java
-          (cd previous && bash mobile/build.sh x86_64)
+          (cd previous && bash mobile/build.sh seed)
+          mv previous/build/upgrade.apk previous/build/VelaRoute-Android-x86_64.apk
           bash mobile/tests/probe.sh
           sed -i '/super.onActivityResult(request,result,data);/a\        if(request==88){if(result!=RESULT_OK)throw new AssertionError("probe failed");Smoke.afterProbe.run();return;}' mobile/java/Main.java
           cp mobile/tests/Smoke.java mobile/java/
