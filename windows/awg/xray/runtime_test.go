@@ -37,3 +37,16 @@ func TestNativeTunConfig(t *testing.T) {
 	s.stop()
 	s.stop()
 }
+
+func TestRealityPresetCompatibility(t *testing.T) {
+	base := "vless://12345678-1234-1234-1234-123456789abc@[::ffff:192.0.2.9]:443?security=reality&sni=example.com&pbk=" + base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
+	for _, fp := range []string{"chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq", "random", "randomized", "randomizednoalpn", "hellorandomized", "hellorandomizedalpn", "hellorandomizednoalpn"} {
+		b, e := configFor(base+"&fp="+fp, netip.MustParseAddr("192.0.2.9"), resolvers[0], false)
+		if e != nil {
+			t.Fatal(fp, e)
+		}
+		if _, e = core.LoadConfig("json", bytes.NewReader(b)); e != nil {
+			t.Fatal(fp, e)
+		}
+	}
+}

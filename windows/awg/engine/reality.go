@@ -60,6 +60,8 @@ func parseRealityLink(raw string) (realityProfile, error) {
 		}
 	} else if ip.Zone() != "" {
 		return zero, errRealityLink
+	} else {
+		host = ip.Unmap().String()
 	}
 	q, e := url.ParseQuery(u.RawQuery)
 	clean := func(s string) bool { return utf8.ValidString(s) && strings.IndexFunc(s, unicode.IsControl) < 0 }
@@ -77,8 +79,10 @@ func parseRealityLink(raw string) (realityProfile, error) {
 		}
 	}
 	p := realityProfile{Name: u.Fragment, Address: host, Port: int(n), ID: u.User.Username(), ServerName: q.Get("sni"), PublicKey: q.Get("pbk"), ShortID: q.Get("sid"), Fingerprint: q.Get("fp"), Flow: q.Get("flow"), SpiderX: q.Get("spx")}
-	if len(p.Name)>240||strings.Contains(p.Name,"://")||strings.IndexFunc(p.Name,func(r rune)bool{return unicode.In(r,unicode.Cf)})>=0{return zero,errRealityLink}
- if p.Name == "" {
+	if len(p.Name) > 240 || strings.Contains(p.Name, "://") || strings.IndexFunc(p.Name, func(r rune) bool { return unicode.In(r, unicode.Cf) }) >= 0 {
+		return zero, errRealityLink
+	}
+	if p.Name == "" {
 		p.Name = host
 	}
 	if q.Get("security") != "reality" || !realityDomain(p.ServerName) {
@@ -100,7 +104,13 @@ func parseRealityLink(raw string) (realityProfile, error) {
 	if p.Fingerprint == "" {
 		p.Fingerprint = "chrome"
 	}
-	if !realityLabel.MatchString(p.Fingerprint) {
+	// Match the supported presets before saving or replacing a profile.
+	p.Fingerprint = strings.ToLower(p.Fingerprint)
+	switch p.Fingerprint {
+	case "chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq",
+		"random", "randomized", "randomizednoalpn", "hellorandomized",
+		"hellorandomizedalpn", "hellorandomizednoalpn":
+	default:
 		return zero, errRealityLink
 	}
 	key, e := base64.RawURLEncoding.Strict().DecodeString(p.PublicKey)
