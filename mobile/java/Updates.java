@@ -13,7 +13,7 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
 final class Updates {
-    static final String ROOT="https://github.com/maratrubinov-creator/velaroute-android/releases/";
+    static final String ROOT="https://github.com/maratrubinov-creator/velaroute/releases/";
     static final String APK="VelaRoute-Android-arm64-v8a.apk";
     static final AtomicBoolean busy=new AtomicBoolean();
     final Main a;
@@ -24,7 +24,7 @@ final class Updates {
         for(int hops=0;hops<5;hops++){
             URL dest=new URL(url);
             if(!"https".equals(dest.getProtocol())||dest.getUserInfo()!=null||
-               !(dest.getHost().equals("github.com")||dest.getHost().equals("release-assets.githubusercontent.com")||
+               !(dest.getHost().equals("github.com")||dest.getHost().equals("api.github.com")||dest.getHost().equals("release-assets.githubusercontent.com")||
                  dest.getHost().equals("objects.githubusercontent.com")))throw new IOException();
             HttpsURLConnection c=(HttpsURLConnection)dest.openConnection();
             try{
@@ -109,14 +109,47 @@ final class Updates {
             });
         }).start();
     }
+    // Windows owns GitHub Latest. Only consider complete, stable Android releases.
+    static String androidTag(org.json.JSONArray releases)throws Exception{
+        String selected=null;
+        int[] best={-1,0,0,0};
+        for(int i=0;i<releases.length();i++){
+            JSONObject item=releases.getJSONObject(i);
+            String tag=item.optString("tag_name");
+            if(item.optBoolean("draft",true)||item.optBoolean("prerelease",true)||
+               !tag.matches("v[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}-android[.][0-9]{1,9}"))continue;
+            org.json.JSONArray assets=item.getJSONArray("assets");
+            boolean apk=false,meta=false;
+            for(int j=0;j<assets.length();j++){
+                String name=assets.getJSONObject(j).optString("name");
+                apk|=APK.equals(name);
+                meta|="update.json".equals(name);
+            }
+            if(!apk||!meta)continue;
+            String[] parts=tag.substring(1).replace("-android.",".").split("[.]");
+            int[] candidate=new int[4];
+            for(int k=0;k<4;k++)candidate[k]=Integer.parseInt(parts[k]);
+            for(int k=0;k<4;k++){
+                if(candidate[k]==best[k])continue;
+                if(candidate[k]>best[k]){selected=tag;best=candidate;}
+                break;
+            }
+        }
+        if(selected==null)throw new IOException();
+        return selected;
+    }
+
     void check(){
         run("Проверяем обновления…",()->{
             ByteArrayOutputStream data=new ByteArrayOutputStream();
-            download(ROOT+"latest/download/update.json?check="+java.util.UUID.randomUUID(),data,16384);
+            download("https://api.github.com/repos/maratrubinov-creator/velaroute/releases?per_page=30",data,2L*1024*1024);
+            String tag=androidTag(new org.json.JSONArray(data.toString("UTF-8")));
+            data.reset();
+            download(ROOT+"download/"+tag+"/update.json",data,16384);
             JSONObject meta=new JSONObject(data.toString("UTF-8"));
             int code=meta.getInt("code");
             String version=meta.getString("version"),sum=meta.getString("sha256");
-            if(!version.matches("[0-9]+[.][0-9]+[.][0-9]+-android[.][0-9]+")||!sum.matches("[a-f0-9]{64}"))throw new SecurityException();
+            if(!tag.equals("v"+version)||!version.matches("[0-9]+[.][0-9]+[.][0-9]+-android[.][0-9]+")||!sum.matches("[a-f0-9]{64}"))throw new SecurityException();
             if(code<=installed().versionCode)return u->u.a.toast("Установлена актуальная версия");
             return u->u.a.ui.confirm("Доступна версия "+version,"Профили и настройки сохранятся. Перед установкой отключите VPN.","Скачать",()->u.fetch(code,version,sum));
         });

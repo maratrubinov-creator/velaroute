@@ -13,6 +13,14 @@ final class Smoke {
         if(once)return;
         once=true;
         try{
+            org.json.JSONArray releases=new org.json.JSONArray();
+            for(String tag:new String[]{"v0.19.0-awg.1","v0.9.0-android.3","v0.19.0-android.20","v0.19.0-android.9","v1.0.0-android.1","v2.0.0-android.1"}){
+                releases.put(new org.json.JSONObject().put("tag_name",tag).put("draft",false)
+                    .put("prerelease",tag.startsWith("v1.")).put("assets",new org.json.JSONArray()
+                    .put(new org.json.JSONObject().put("name",Updates.APK))
+                    .put(new org.json.JSONObject().put("name",tag.startsWith("v2.")?"other":"update.json"))));
+            }
+            if(!"v0.19.0-android.20".equals(Updates.androidTag(releases)))throw new AssertionError("Android channel");
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
             if(current.versionCode<=1||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)

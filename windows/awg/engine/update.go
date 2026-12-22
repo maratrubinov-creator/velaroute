@@ -16,7 +16,7 @@ import (
 
 )
 
-const apiRoot="repos/maratrubinov-creator/velaroute-windows/releases/"
+const apiRoot="repos/maratrubinov-creator/velaroute/releases/"
 const installer="VelaRoute-AWG-Setup-x64.exe"
 const maxSetup=64<<20
 var current="v0.19.0-awg.1"
