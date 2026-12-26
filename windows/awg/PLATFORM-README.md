@@ -2,9 +2,9 @@
 
 VPN-клиент для Windows 10 и 11 (x64) с поддержкой **AmneziaWG**, **Hysteria 2** и **VLESS REALITY**. Для подключения понадобится профиль вашего сервера или провайдера VPN.
 
-[**Скачать установщик для Windows x64**](https://github.com/maratrubinov-creator/velaroute-windows/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) · [Все версии](https://github.com/maratrubinov-creator/velaroute-windows/releases) · [Версия для Android](https://github.com/maratrubinov-creator/velaroute-android)
+[**Скачать установщик для Windows x64**](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) · [Все версии](https://github.com/maratrubinov-creator/velaroute/releases) · [Версия для Android](https://github.com/maratrubinov-creator/velaroute)
 
-[![Сборка и тесты](https://github.com/maratrubinov-creator/velaroute-windows/actions/workflows/windows-awg.yml/badge.svg?branch=main)](https://github.com/maratrubinov-creator/velaroute-windows/actions/workflows/windows-awg.yml)
+[![Сборка и тесты](https://github.com/maratrubinov-creator/velaroute/actions/workflows/windows-awg.yml/badge.svg?branch=main)](https://github.com/maratrubinov-creator/velaroute/actions/workflows/windows-awg.yml)
 
 ## VLESS REALITY
 
@@ -55,10 +55,10 @@ VPN-клиент для Windows 10 и 11 (x64) с поддержкой **Amnezia
 
 ## Сборка и тестирование
 
-Интерфейс написан на Rust, сетевые компоненты — на Go. В [windows/awg](https://github.com/maratrubinov-creator/velaroute-windows/tree/main/windows/awg) находятся исходники, тесты и сценарий Inno Setup.
+Интерфейс написан на Rust, сетевые компоненты — на Go. В [windows/awg](https://github.com/maratrubinov-creator/velaroute/tree/main/windows/awg) находятся исходники, тесты и сценарий Inno Setup.
 
-Точные версии инструментов и команды приведены в [сценарии GitHub Actions](https://github.com/maratrubinov-creator/velaroute-windows/blob/main/.github/workflows/windows-awg.yml). Проверки охватывают работу туннеля, импорт профилей, интерфейс и установку поверх предыдущей версии.
+Точные версии инструментов и команды приведены в [сценарии GitHub Actions](https://github.com/maratrubinov-creator/velaroute/blob/main/.github/workflows/windows-awg.yml). Проверки охватывают работу туннеля, импорт профилей, интерфейс и установку поверх предыдущей версии.
 
 При сообщении об ошибке укажите версию приложения, версию ОС, протокол и шаги воспроизведения. Не публикуйте ключи, ссылки подключения и полные конфигурации.
 
-[Лицензия GNU GPL v3](https://github.com/maratrubinov-creator/velaroute-windows/blob/main/LICENSE)
+[Лицензия GNU GPL v3](https://github.com/maratrubinov-creator/velaroute/blob/main/LICENSE)

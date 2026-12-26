@@ -1,17 +1,17 @@
 # VelaRoute
 
-Исходники Windows x64 и Android ARM64 версии 0.19.0 объединены в одном дереве. Клиенты поддерживают AmneziaWG, Hysteria 2 и VLESS REALITY. Версия исходников не гарантирует, что соответствующая сборка уже опубликована.
+Исходники Windows x64 и Android ARM64 версии 0.19.1 объединены в одном дереве. Клиенты поддерживают AmneziaWG, Hysteria 2 и VLESS REALITY. Версия исходников не гарантирует, что соответствующая сборка уже опубликована.
 
 | Платформа | Установка и настройка | Действующий канал обновлений |
 |---|---|---|
 | Windows | [Руководство](windows/awg/PLATFORM-README.md) | [Установщик и контрольные суммы](https://github.com/maratrubinov-creator/velaroute/releases/latest) |
-| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.0-android.20) |
+| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.1-android.21) |
 
 ## Разработка
 
 Код Android находится в `mobile`, код Windows в `windows/awg`. Сборка Android также использует Go-файлы из `windows/awg` через `mobile/stage.py`. При их изменении проверяйте обе платформы.
 
-При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Новые клиенты читают выпуски из `velaroute`. Windows использует Latest. Android выбирает максимальную стабильную версию с APK и update.json среди 30 последних выпусков. Для установленных версий 0.19.0 сохраняются прежние каналы `velaroute-windows` и `velaroute-android`. Для перехода с Windows 0.19.0 вручную установите первый более новый выпуск из `velaroute`. В старый канал Windows новые файлы автоматически не копируются. Для Android нужны `ANDROID_PUBLISH_TOKEN` и прежний `ANDROID_SIGNING`. Не используйте инструкции по выпуску 0.15.0 для публикации версии 0.19.0.
+При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Новые клиенты читают выпуски из `velaroute`. Windows использует Latest. Android выбирает максимальную стабильную версию с APK и update.json среди 30 последних выпусков. Для перехода с 0.19.0 скачайте установщик Windows или APK из таблицы и установите поверх предыдущей версии без удаления данных. Для подписи Android используется прежний `ANDROID_SIGNING`.
 
 ## Архив инструкций до объединения
 

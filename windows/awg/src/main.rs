@@ -178,7 +178,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
    60=>{MessageBoxW(h,wide("Более новой версии AWG нет.").as_ptr(),wide("VelaRoute AWG").as_ptr(),MB_OK|MB_ICONINFORMATION);}
    61=>if confirm(h,"Доступна новая версия. Загрузить установщик, проверить SHA-256 и закрыть VelaRoute для обновления?"){request(h,"apply-update",vec![]);return},
    62=>if confirm(h,"Не удалось проверить обновления. Проверьте сеть. Открыть последний выпуск в браузере?"){
-    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute-windows/releases/latest").as_ptr(),null(),null(),SW_SHOW);
+    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute/releases/latest").as_ptr(),null(),null(),SW_SHOW);
     if ret as usize<=32{label(h,12,"Не удалось открыть браузер.")}
    },
    63=>label(h,12,"Контрольная сумма неверна. Установка отменена."),
