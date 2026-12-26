@@ -1,23 +1,24 @@
 # VelaRoute
 
-## Рабочее состояние на 21 декабря 2026 года
+Исходники Windows x64 и Android ARM64 версии 0.19.1 объединены в одном дереве. Клиенты поддерживают AmneziaWG, Hysteria 2 и VLESS REALITY. Версия исходников не гарантирует, что соответствующая сборка уже опубликована.
 
-Приватный velaroute хранит ТЗ, решения, инструкции и внутренние отчёты. Код клиентов здесь сохранён для истории. Для разработки используйте main соответствующего публичного репозитория.
-
-| Клиент | Стабильный выпуск | Исходники |
+| Платформа | Установка и настройка | Действующий канал обновлений |
 |---|---|---|
-| Windows x64 | [0.18.0-awg.1](https://github.com/maratrubinov-creator/velaroute-windows/releases/tag/v0.18.0-awg.1) | [windows/awg](https://github.com/maratrubinov-creator/velaroute-windows/tree/main/windows/awg) |
-| Android ARM64 | [0.18.0-android.19](https://github.com/maratrubinov-creator/velaroute-android/releases/tag/v0.18.0-android.19) · 18019 | [mobile](https://github.com/maratrubinov-creator/velaroute-android/tree/main/mobile) |
+| Windows | [Руководство](windows/awg/PLATFORM-README.md) | [Установщик и контрольные суммы](https://github.com/maratrubinov-creator/velaroute/releases/latest) |
+| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.1-android.21) |
 
-Штатные сборки, тесты и выпуск выполняют GitHub Actions публичных проектов. Локальная автосборка выведена из эксплуатации. Не запускайте Auto.cmd и не двигайте release/approved.
+## Разработка
 
-План 0.19.0 — интеграция Xray и VLESS REALITY на обеих платформах. План 1.0.0 — комплексный аудит, стабилизация и выпуск.
+[Старт для агента](START_HERE.md) · [Правила](AGENTS.md) · [Передача разработки](HANDOFF.md)
 
-[Начало работы](START_HERE.md) · [История](CHANGELOG.md) · [Передача проекта](HANDOFF.md)
+Код Android находится в `mobile`, код Windows в `windows/awg`. Сборка Android также использует Go-файлы из `windows/awg` через `mobile/stage.py`. При их изменении проверяйте обе платформы.
 
----
+При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Новые клиенты читают выпуски из `velaroute`. Windows использует Latest. Android выбирает максимальную стабильную версию с APK и update.json среди 30 последних выпусков. Для перехода с 0.19.0 скачайте установщик Windows или APK из таблицы и установите поверх предыдущей версии без удаления данных. Для подписи Android используется прежний `ANDROID_SIGNING`.
 
-# Архив описания и локальной сборки до переноса
+## Архив инструкций до объединения
+
+<details>
+<summary>Версия 0.15.0 и ранние прототипы</summary>
 
 Клиент AmneziaWG 3.1 и Hysteria 2 для Windows x64 и Android ARM64. Обе платформы используют оригинальные ядра протоколов. Прототипы VLESS находятся в архивном разделе.
 
@@ -25,7 +26,7 @@
 
 ## Android ARM64 · 0.15.0 (15015)
 
-[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/SHA256SUMS) · [Проверки выпуска](HANDOFF.md) · [Инструкция](mobile/README.md)
+[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/SHA256SUMS) · [Проверки выпуска](HANDOFF.md) · [Инструкция](mobile/PLATFORM-README.md)
 
 Android 8 и новее. Для обновления поверх 0.11.0 используйте ту же подпись. Перед установкой сохраните исходные конфигурации. Постоянная версия устанавливается рядом со старой (6). Отключите прежний VPN и один раз импортируйте исходные конфигурации в новый клиент. Дальше используйте «Настройки → Проверить обновления».
 
@@ -104,3 +105,5 @@ APK прототипа 2 не подписан и **не устанавлива�
 ## English
 
 Windows x64 and Android ARM64 clients support AmneziaWG and Hysteria 2. All builds are experimental. Back up profiles before replacing the Android test APK.
+
+</details>

@@ -116,7 +116,7 @@ func originalNIC() (net.Interface, error) {
 		return net.Interface{}, e
 	}
 	for _, nic := range list {
-		if nic.Flags&net.FlagUp == 0 || nic.Flags&net.FlagLoopback != 0 || nic.Name == "VelaRouteAWG" || nic.Name == "VelaRouteHY2" {
+		if nic.Flags&net.FlagUp == 0 || nic.Flags&net.FlagLoopback != 0 || nic.Name == "VelaRouteAWG" || nic.Name == "VelaRouteHY2" || nic.Name == "VelaRouteXR" {
 			continue
 		}
 		addrs, _ := nic.Addrs()

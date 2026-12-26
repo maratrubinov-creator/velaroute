@@ -1,16 +1,11 @@
-# Продолжение разработки VelaRoute
+# VelaRoute · начало работы
 
-## Рабочее состояние на 21 декабря 2026 года
+[Публичный репозиторий](https://github.com/maratrubinov-creator/velaroute) объединяет Windows и Android. Рабочая ветка — `main`.
 
-Приватный velaroute хранит ТЗ, решения, инструкции и внутренние отчёты. Код клиентов здесь сохранён для истории. Для разработки используйте main соответствующего публичного репозитория.
+1. Прочитайте [правила](AGENTS.md) и [состояние проекта](HANDOFF.md). Сверьте текущий коммит, [открытые PR](https://github.com/maratrubinov-creator/velaroute/pulls), [проверки](https://github.com/maratrubinov-creator/velaroute/actions) и [выпуски](https://github.com/maratrubinov-creator/velaroute/releases). У двух платформ разные теги.
+2. Для Windows откройте [руководство](windows/awg/PLATFORM-README.md), для Android — [руководство](mobile/PLATFORM-README.md). Для общего кода проверьте [подготовку Android](mobile/stage.py) и оба сценария сборки.
+3. Сверьте [README](README.md) и [историю](CHANGELOG.md) с исходниками. В архивных разделах остались старые ссылки и инструкции локальной публикации. При восстановлении контекста не запускайте выпуск и не перемещайте ветки.
 
-| Клиент | Стабильный выпуск | Исходники |
-|---|---|---|
-| Windows x64 | [0.18.0-awg.1](https://github.com/maratrubinov-creator/velaroute-windows/releases/tag/v0.18.0-awg.1) | [windows/awg](https://github.com/maratrubinov-creator/velaroute-windows/tree/main/windows/awg) |
-| Android ARM64 | [0.18.0-android.19](https://github.com/maratrubinov-creator/velaroute-android/releases/tag/v0.18.0-android.19) · 18019 | [mobile](https://github.com/maratrubinov-creator/velaroute-android/tree/main/mobile) |
+## Запрос для вставки в новый чат
 
-Штатные сборки, тесты и выпуск выполняют GitHub Actions публичных проектов. Локальная автосборка выведена из эксплуатации. Не запускайте Auto.cmd и не двигайте release/approved.
-
-План 0.19.0 — интеграция Xray и VLESS REALITY на обеих платформах. План 1.0.0 — комплексный аудит, стабилизация и выпуск.
-
-Прочитайте [правила](AGENTS.md), [передачу проекта](HANDOFF.md) и [историю](CHANGELOG.md). Сверьте main, PR, теги, файлы и результаты Actions в обоих публичных проектах. Для задачи изучите актуальные README, сценарии сборки и код. При передаче контекста без поручения ограничьтесь отчётом. Не запрашивайте секреты.
+> ПРОДОЛЖИТЬ VelaRoute. Открой https://github.com/maratrubinov-creator/velaroute на main. Прочитай AGENTS.md, START_HERE.md и HANDOFF.md. Сверь изменения после контрольной точки, открытые PR, проверки и оба выпуска. Кратко сообщи по-русски текущее состояние, ограничения и ближайший шаг. Если отдельного поручения нет, ограничься проверкой. Не запрашивай секреты.

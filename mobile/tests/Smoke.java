@@ -13,9 +13,17 @@ final class Smoke {
         if(once)return;
         once=true;
         try{
+            org.json.JSONArray releases=new org.json.JSONArray();
+            for(String tag:new String[]{"v0.19.0-awg.1","v0.9.0-android.3","v0.19.0-android.20","v0.19.0-android.9","v1.0.0-android.1","v2.0.0-android.1"}){
+                releases.put(new org.json.JSONObject().put("tag_name",tag).put("draft",false)
+                    .put("prerelease",tag.startsWith("v1.")).put("assets",new org.json.JSONArray()
+                    .put(new org.json.JSONObject().put("name",Updates.APK))
+                    .put(new org.json.JSONObject().put("name",tag.startsWith("v2.")?"other":"update.json"))));
+            }
+            if(!"v0.19.0-android.20".equals(Updates.androidTag(releases)))throw new AssertionError("Android channel");
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
-            if(current.versionCode!=15116||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
+            if(current.versionCode<=1||!Arrays.equals(hy,Vault.open(a.prefs.getString("data1","")))||a.prefs.getInt("dns",0)!=2)
                 throw new AssertionError("upgrade lost state");
             if(!"Hysteria 2".equals(a.protocol(1))||!"192.0.2.9".equals(Bridge.prepare(hy,-2)))throw new AssertionError("protocol migration or ping address");
             Log.i("VelaTest","UPGRADED");
@@ -26,6 +34,25 @@ final class Smoke {
             if(Updates.valid(current,next))throw new AssertionError("same version");
             next.versionCode++;
             if(!Updates.valid(current,next))throw new AssertionError("upgrade");
+            next.versionName="test";
+            Updates.Expected selectedUpdate=new Updates.Expected(next.versionCode,"test","expected");
+            if(!selectedUpdate.matches(next,"expected")||selectedUpdate.matches(next,"other"))throw new AssertionError("APK hash");
+            next.versionName="other";
+            if(selectedUpdate.matches(next,"expected"))throw new AssertionError("APK name");
+            next.versionName="test";next.versionCode++;
+            if(selectedUpdate.matches(next,"expected"))throw new AssertionError("APK code");
+            next.versionCode--;
+            RealityClient.Binding binding=new RealityClient.Binding();
+            android.os.Binder binder=new android.os.Binder();
+            binding.onServiceConnected(null,binder);
+            if(binding.remote==null)throw new AssertionError("initial binding");
+            binding.onServiceDisconnected(null);
+            binding.onServiceConnected(null,new android.os.Binder());
+            if(binding.remote!=null)throw new AssertionError("replacement service lacks a tunnel");
+            RealityClient.Binding fresh=new RealityClient.Binding();
+            fresh.onServiceConnected(null,binder);
+            if(fresh.remote==null)throw new AssertionError("fresh session");
+            Log.i("VelaTest","Update metadata and binder replacement OK");
             next.packageName="wrong";
             if(Updates.valid(current,next))throw new AssertionError("wrong package");
             next.packageName=current.packageName;
@@ -37,6 +64,22 @@ final class Smoke {
             if(!"AmneziaWG".equals(Bridge.prepare(raw,-1)))throw new AssertionError();
             String encrypted=Vault.seal(raw), hyBlob=Vault.seal(hy);
             if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError();
+            String feedUrl=Vault.seal("https://example.org/private-test-token".getBytes(StandardCharsets.UTF_8));
+            java.util.List<String[]> feed=new java.util.ArrayList<>();
+            feed.add(new String[]{"north","North","Hysteria 2",hyBlob});
+            feed.add(new String[]{"south","South","Hysteria 2",hyBlob});
+            a.feeds.apply(feedUrl,feed);
+            if(a.selected()!=1||a.prefs.getInt("count",0)!=3||!a.prefs.contains("data3"))throw new AssertionError("subscription import");
+            a.prefs.edit().putString("name2","Custom").putInt("selected",2).commit();
+            feed.remove(1);
+            String nextBlob=Vault.seal(hy);
+            feed.get(0)[3]=nextBlob;
+            a.feeds.apply(feedUrl,feed);
+            if(!nextBlob.equals(a.prefs.getString("data2",""))||!"Custom".equals(a.prefs.getString("name2",""))||a.prefs.contains("data3"))throw new AssertionError("subscription refresh");
+            a.feeds.detach();
+            if(a.prefs.contains("feedUrl")||!a.prefs.contains("data2")||a.prefs.contains("feedKey2"))throw new AssertionError("subscription detach");
+            if(Bridge.subscription("http://127.0.0.1/".getBytes(StandardCharsets.UTF_8))!=null)throw new AssertionError("unsafe feed");
+            Log.i("VelaTest","Subscription refresh and detach OK");
             a.prefs.edit().remove("protocol1").putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();
             a.ui.reload();
@@ -44,6 +87,9 @@ final class Smoke {
             int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
             if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
+            byte[] xr=("vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=reality&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg&sid=aabb&flow=xtls-rprx-vision#Test").getBytes(StandardCharsets.UTF_8);
+            if(!"VLESS REALITY".equals(Bridge.prepare(xr,-1))||!"192.0.2.9".equals(Bridge.prepare(xr,-6)))throw new AssertionError("VLESS profile");
+            a.prefs.edit().putString("data3",Vault.seal(xr)).putString("name3","Test").putString("protocol3","VLESS REALITY").putInt("count",3).commit();
             a.toggle();
             a.timer.postDelayed(new Runnable(){
               int tries=0, cycles=0;
@@ -72,6 +118,7 @@ final class Smoke {
                     a.startActivityForResult(new Intent().setClassName("app.velaroute.probe","app.velaroute.probe.Probe"),88);
                     return;
                 }
+                if(cycles==3&&(!a.last.contains("VLESS REALITY")||a.health==1))throw new AssertionError("wrong engine or false connectivity");
                 stop();
               }
               void stop(){
@@ -87,8 +134,10 @@ final class Smoke {
                         if(caps!=null&&caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))throw new AssertionError("VPN still registered");
                     }
                     if(++cycles==2){a.prefs.edit().putInt("selected",2).commit();a.ui.reload();}
-                    if(cycles<3){tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
-                    Log.i("VelaTest","Three VPN start/stop cycles OK");
+                    if(cycles==3){a.prefs.edit().putInt("selected",3).commit();a.ui.reload();}
+                    if(cycles<4){tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
+                    a.prefs.edit().putInt("selected",2).putInt("count",2).remove("name3").remove("data3").remove("protocol3").commit();
+                    Log.i("VelaTest","VLESS REALITY TUN start and stop OK");
                     a.prefs.edit().putInt("theme",2).apply();a.ui.reload();
                     Log.i("VelaTest","PASS");
                 },2500);

@@ -1,6 +1,7 @@
 #![windows_subsystem="windows"]
 #![deny(unsafe_op_in_unsafe_fn)]
 mod fluent;
+mod metrics;
 mod theme;
 mod tray;
 mod recovery;
@@ -22,7 +23,7 @@ const DONE:u32=WM_APP+1;
 fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
 unsafe fn label(h:HWND,id:i32,s:&str){unsafe {SetWindowTextW(GetDlgItem(h,id),wide(s).as_ptr());}}
 unsafe fn confirm(h:HWND,s:&str)->bool{unsafe {MessageBoxW(h,wide(s).as_ptr(),wide("VelaRoute").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES}}
-struct Row{id:String,title:String,ping:String,hy:bool,host:String}
+struct Row{id:String,title:String,ping:String,hy:bool,xr:bool,host:String}
 const LIST:u32=WM_APP+2;
 unsafe fn refresh(h:HWND,ping:bool){unsafe {
  if ping{
@@ -41,7 +42,8 @@ unsafe fn refresh(h:HWND,ping:bool){unsafe {
     if !out.status.success(){return None}
     return String::from_utf8(out.stdout).ok()?.lines().map(|line|{
      let mut cols=line.split('\t');
-     Some(Row{id:cols.next()?.into(),title:cols.next()?.into(),ping:cols.next()?.into(),hy:cols.next()==Some("true"),host:cols.next().unwrap_or("").into()})
+     let id=cols.next()?.into();let title=cols.next()?.into();let ping=cols.next()?.into();let kind=cols.next()?;
+     Some(Row{id,title,ping,hy:kind=="true",xr:kind=="xr",host:cols.next().unwrap_or("").into()})
     }).collect();
    }
    None
@@ -80,11 +82,11 @@ unsafe fn update_list(h:HWND,ping:bool,data:Option<Vec<Row>>){unsafe {
 }}
 fn engine(cmd:&str,data:&[u8],stats:&mut String)->std::io::Result<i32>{
  let exe=std::env::current_exe()?.with_file_name("VelaEngine.exe");
- let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(if cmd=="status"{Stdio::piped()}else{Stdio::null()}).stderr(Stdio::null()).spawn()?;
+ let mut child=Command::new(&exe).current_dir(exe.parent().unwrap()).arg(cmd).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(if matches!(cmd,"status"|"exit-info"|"dns-check"){Stdio::piped()}else{Stdio::null()}).stderr(Stdio::null()).spawn()?;
  if let Some(mut pipe)=child.stdin.take(){let _=pipe.write_all(data);}
  for _ in 0..400{
   if let Some(s)=child.try_wait()?{
-   if let Some(out)=child.stdout.take(){let _=out.take(160).read_to_string(stats);}
+   if let Some(out)=child.stdout.take(){let _=out.take(1024).read_to_string(stats);}
    return Ok(s.code().unwrap_or(10))
   }
   std::thread::sleep(std::time::Duration::from_millis(100));
@@ -92,13 +94,13 @@ fn engine(cmd:&str,data:&[u8],stats:&mut String)->std::io::Result<i32>{
  let _=child.kill();let _=child.wait();Ok(23)
 }
 unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
- if cmd=="stop"{tray::cancel()}
+ if cmd=="stop"{tray::cancel();metrics::refresh(h,"")}
  if BUSY.replace(true){return}
  POLL.set(cmd=="status");
  if cmd!="status"{
   for id in [1,3,4,6,9,16,22]{EnableWindow(GetDlgItem(h,id),0);}
   if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","direct-toggle"|"direct-clear"=>"Сохранение списка…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  label(h,11,match cmd{"dns-check"=>"Проверка DNS…","feed-add"|"feed-refresh"|"feed-auto"=>"Проверка подписки…","feed-off"=>"Отключение подписки…","update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","direct-toggle"|"direct-clear"=>"Сохранение списка…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -142,6 +144,17 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   else if code<2||id==7{PostMessageW(h,WM_COMMAND,cmd as usize,GetDlgItem(h,id) as isize);}
  }
  if poll&&pending==121{PostMessageW(h,WM_COMMAND,21,0);}
+ if !poll&&(203..=209).contains(&code){
+  if code!=209{
+   label(h,12,match code{
+    203=>"Подписка обновлена.",204=>"Подписка не обновлена. Проверьте ссылку и формат списка.",
+    205=>"Подписка отключена. Профили сохранены.",206=>"Сначала отключите прежнюю подписку в настройках.",
+    _=>"Нет подписки. Добавьте HTTPS-ссылку."
+   });
+   STATE.set(-1);
+  }
+  request(h,"status",vec![]);return
+ }
  if !poll&&matches!(code,90..=99|201|202){
   label(h,12,match code{
    90=>"В последнем выпуске нет более новой сборки движка.",
@@ -165,7 +178,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
    60=>{MessageBoxW(h,wide("Более новой версии AWG нет.").as_ptr(),wide("VelaRoute AWG").as_ptr(),MB_OK|MB_ICONINFORMATION);}
    61=>if confirm(h,"Доступна новая версия. Загрузить установщик, проверить SHA-256 и закрыть VelaRoute для обновления?"){request(h,"apply-update",vec![]);return},
    62=>if confirm(h,"Не удалось проверить обновления. Проверьте сеть. Открыть последний выпуск в браузере?"){
-    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute-windows/releases/latest").as_ptr(),null(),null(),SW_SHOW);
+    let ret=windows_sys::Win32::UI::Shell::ShellExecuteW(h,wide("open").as_ptr(),wide("https://github.com/maratrubinov-creator/velaroute/releases/latest").as_ptr(),null(),null(),SW_SHOW);
     if ret as usize<=32{label(h,12,"Не удалось открыть браузер.")}
    },
    63=>label(h,12,"Контрольная сумма неверна. Установка отменена."),
@@ -179,7 +192,13 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   request(h,if pending==1{"start"}else{"stop"},vec![]);return
  }
  if EXIT.replace(false)&&code==1{DestroyWindow(h);return}
+ let xr=ROWS.with(|r|r.borrow().first().is_some_and(|p|p.xr));
  let msg=match code{
+  5 if xr=>"VLESS REALITY · Проверка связи…",
+  6 if xr=>"Подключено · VLESS REALITY",
+  7 if xr=>"VLESS REALITY · Нет подтверждения",
+  211=>"Проверьте ссылку VLESS REALITY (TCP или RAW).",
+  81|83|84 if xr=>"Не удалось запустить Xray. Проверьте профиль и Wintun.",
   5=>"Hysteria 2   ·   Проверка связи…",
   6=>"Подключено   ·   Hysteria 2",
   7=>"Hysteria 2   ·   Нет подтверждения",
@@ -191,10 +210,11 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   21=>"Нужен экспорт AmneziaWG для одного сервера без скриптов.",
   22=>"Ошибка запуска. Проверьте профиль и драйвер Wintun.",23=>"Служба не ответила за 40 секунд.",
   24=>"Профиль изменился. Проверьте выбор.",25=>"Проверьте имя файла.",
-  26=>"Вставьте https://, vpn://, amneziawg://, hy2:// или hysteria2://.",
+  26=>"Вставьте vless://, https://, vpn://, amneziawg://, hy2:// или hysteria2://.",
   27=>"Проверьте доступность ссылки и сертификат HTTPS.",
   28=>"Нужна прямая ссылка без перенаправления.",
   71=>"Проверьте ссылку Hysteria 2. Требуется TLS, один порт и поддерживаемые параметры.",
+  72 if xr=>"Проверьте установку VelaXray.exe.",
   72=>"Проверьте установку VelaHy.exe.",
   81=>"Не удалось открыть профиль Hysteria 2 или каталог программы.",
   82=>"Не удалось определить адрес сервера. Проверьте сеть и настройки DNS.",
@@ -272,6 +292,11 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
   if w==18||w==7{SetTimer(h,2,2500,None);}
   return 1
  },
+ WM_TIMER if w==3=>{
+  if !BUSY.get()&&matches!(STATE.get(),0|1)&&windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{
+   SetTimer(h,3,900000,None);request(h,"feed-auto",vec![])
+  }
+ },
  WM_TIMER if w==2=>{
   if !BUSY.get(){KillTimer(h,2);request(h,"status",vec![])}
  },
@@ -294,17 +319,23 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
    if let Some(id)=id{request(h,"select",id)}
   }
  },
+ metrics::READY=>metrics::show(h),
  DONE=>{
   let Some((code,poll,stats))=COMPLETION.lock().unwrap().take() else{return 0};
+  if code==210&&!poll&&!stats.is_empty(){
+   let message=format!("{stats}\n\nЗапрос example.com без VPN. Меньшее время означает более быстрый ответ DNS. Настройки не изменены.");
+   MessageBoxW(h,wide(&message).as_ptr(),wide("Проверка DNS · HTTPS").as_ptr(),MB_OK|MB_ICONINFORMATION);
+   BUSY.set(false);request(h,"status",vec![]);return 0
+  }
   result(h,code,poll);
   if poll{
-   let title=if stats.is_empty(){"VelaRoute".to_string()}else{format!("VelaRoute  ·  {stats}")};
-   SetWindowTextW(h,wide(&title).as_ptr());
+   metrics::refresh(h,&stats);
   }
  },
  WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
+  if id==23{metrics::lookup(h);return 0}
   if id==21{if BUSY.get(){if POLL.get(){QUEUED.set(121)}}else{fluent::settings(h)}return 0}
   if id==19{theme::cycle(h);return 0}
   if id==17{paste_profile(h);return 0}
@@ -330,6 +361,14 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
      for x in &mut b{if *x==0x2028{*x=10}}
      let v=String::from_utf16_lossy(&b[..n as usize]).into_bytes();b.fill(0);(String::new(),v)
     };
+    if id==3&&String::from_utf8_lossy(&data).trim().starts_with("https://"){
+     let answer=MessageBoxW(h,wide("Добавить подписку с ежедневным обновлением вне VPN? Провайдер увидит ваш IP.\n\nДа — подписка. Нет — разовый импорт.").as_ptr(),wide("Импорт HTTPS").as_ptr(),MB_YESNOCANCEL|MB_ICONQUESTION|MB_DEFBUTTON3);
+     if answer==IDYES{
+      label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
+      request(h,"feed-add",data);return 0
+     }
+     if answer!=IDNO{return 0}
+    }
     let mut payload=name.into_bytes();
     payload.push(10);payload.extend(data);
     label(h,2,"");SendMessageW(GetDlgItem(h,2),0x00CD,0,0);
@@ -364,7 +403,7 @@ fn main(){unsafe{
  let h=CreateWindowExW(0,class.as_ptr(),wide("VelaRoute").as_ptr(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,808,640,null_mut(),null_mut(),instance,null());
  if h.is_null(){return}
  fluent::controls(h,instance);theme::init(h);
- fluent::layout(h);tray::init(h);if !tray::login(){ShowWindow(h,SW_SHOWMAXIMIZED);}request(h,"status",vec![]);SetTimer(h,1,4000,None);
+ fluent::layout(h);tray::init(h);if !tray::login(){ShowWindow(h,SW_SHOWMAXIMIZED);}request(h,"status",vec![]);SetTimer(h,1,4000,None);SetTimer(h,3,15000,None);
  let mut msg:MSG=zeroed();while GetMessageW(&mut msg,null_mut(),0,0)>0{let modal=fluent::dialog();
   let prefs=fluent::settings_window();
   if !prefs.is_null(){

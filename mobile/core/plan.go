@@ -16,6 +16,7 @@ import (
 func validateNative(s string)(string,error){return s,nil}
 
 type plan struct {
+ Source netip.Addr
  Host string
  AutoDNS bool
  HY hyProfile
@@ -24,6 +25,7 @@ type plan struct {
  UAPI string
 }
 type network struct {
+ Endpoint string
  Addresses, Routes, Servers []string
  MTU int
  Full bool
@@ -61,7 +63,12 @@ func prepareWith(parent context.Context,raw string,mode byte,validate bool)(*pla
  n:=network{MTU:1400,Protocol:"Hysteria 2"}
  var host,port string
  var allowed []netip.Prefix
- if isHy(raw){
+ if strings.HasPrefix(raw,"vless://"){
+  v,e:=parseRealityLink(raw);if e!=nil{return nil,"",invalid}
+  host=v.Address;n.Protocol="VLESS REALITY"
+  n.Addresses=[]string{"172.29.231.1/30","fd8a:67b3:1::1/126"}
+  allowed=[]netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"),netip.MustParsePrefix("::/0")}
+ }else if isHy(raw){
   h,e:=parseHy(raw);if e!=nil{return nil,"",e}
   p.HY=h;host=h.Host
   n.Addresses=[]string{"172.29.231.1/30","fd8a:67b3:1::1/126"}
@@ -129,9 +136,9 @@ func prepareWith(parent context.Context,raw string,mode byte,validate bool)(*pla
  p.Host=host
  if validate{return p,n.Protocol,nil}
  ctx,cancel:=context.WithTimeout(parent,9*time.Second);defer cancel()
- r,ip,e:=resolveMobile(ctx,host,mode,p.HY.Host!="",func(ctx context.Context,r resolver,host string)(netip.Addr,error){return r.lookup(ctx,host)})
+ r,ip,e:=resolveEndpoint(ctx,host,mode,p.HY.Host!="",func(ctx context.Context,r resolver,host string)(netip.Addr,error){return r.lookup(ctx,host)})
  if e!=nil||ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil,"",invalid}
- p.IP=ip;p.DNS=r;p.AutoDNS=mode==0
+ n.Endpoint=ip.String();p.IP=ip;p.DNS=r;p.AutoDNS=mode==0
  if port!=""{p.UAPI+="endpoint="+net.JoinHostPort(ip.String(),port)+"\n"}
  for _,prefix:=range allowed{
   if prefix.Bits()==0&&prefix.Addr().Is4(){n.Full=true}
@@ -145,44 +152,6 @@ func prepareWith(parent context.Context,raw string,mode byte,validate bool)(*pla
   for _,prefix:=range allowed{if reachable&&prefix.Contains(a)&&ip!=a{n.Servers=append(n.Servers,s);break}}
  }
  if len(n.Servers)==0||len(n.Routes)==0{return nil,"",invalid}
+ if n.Full{for _,a:=range n.Addresses{ip:=netip.MustParsePrefix(a).Addr();if ip.Is4(){p.Source=ip;break}}}
  data,e:=json.Marshal(n);return p,string(data),e
-}
-
-type lookupFunc func(context.Context,resolver,string)(netip.Addr,error)
-
-// Race only when the preferred provider is slow. For a HY2 literal the
-// tunnel itself can select a working DNS without a preflight network trip.
-func resolveMobile(ctx context.Context,host string,mode byte,hy bool,lookup lookupFunc)(resolver,netip.Addr,error){
- if int(mode)>len(resolvers){return resolver{},netip.Addr{},dnsError}
- if ctx.Err()!=nil{return resolver{},netip.Addr{},ctx.Err()}
- ip,parseErr:=netip.ParseAddr(host)
- if mode!=0{
-  r:=resolvers[mode-1]
-  if parseErr==nil{return r,ip.Unmap(),nil}
-  addr,err:=lookup(ctx,r,host);return r,addr,err
- }
- if parseErr==nil&&hy{return resolvers[0],ip.Unmap(),nil}
- target:=host
- if parseErr==nil{target="example.com"}
- type answer struct{r resolver;ip netip.Addr;err error}
- ctx,cancel:=context.WithCancel(ctx);defer cancel()
- ch:=make(chan answer,len(resolvers))
- start:=func(r resolver){go func(){addr,e:=lookup(ctx,r,target);ch<-answer{r,addr,e}}()}
- start(resolvers[0]);next:=1
- timer:=time.NewTimer(250*time.Millisecond);defer timer.Stop()
- for finished:=0;finished<len(resolvers);{
-  select{
-  case <-ctx.Done():return resolver{},netip.Addr{},ctx.Err()
-  case a:=<-ch:
-   if ctx.Err()!=nil{return resolver{},netip.Addr{},ctx.Err()}
-   finished++
-   if a.err==nil&&a.ip.IsGlobalUnicast(){
-    if parseErr==nil{return a.r,ip.Unmap(),nil}
-    return a.r,a.ip,nil
-   }
-  case <-timer.C:
-  }
-  if next<len(resolvers){start(resolvers[next]);next++;timer.Reset(250*time.Millisecond)}
- }
- return resolver{},netip.Addr{},dnsError
 }

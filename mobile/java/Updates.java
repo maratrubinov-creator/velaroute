@@ -13,7 +13,7 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
 final class Updates {
-    static final String ROOT="https://github.com/maratrubinov-creator/velaroute-android/releases/";
+    static final String ROOT="https://github.com/maratrubinov-creator/velaroute/releases/";
     static final String APK="VelaRoute-Android-arm64-v8a.apk";
     static final AtomicBoolean busy=new AtomicBoolean();
     final Main a;
@@ -24,7 +24,7 @@ final class Updates {
         for(int hops=0;hops<5;hops++){
             URL dest=new URL(url);
             if(!"https".equals(dest.getProtocol())||dest.getUserInfo()!=null||
-               !(dest.getHost().equals("github.com")||dest.getHost().equals("release-assets.githubusercontent.com")||
+               !(dest.getHost().equals("github.com")||dest.getHost().equals("api.github.com")||dest.getHost().equals("release-assets.githubusercontent.com")||
                  dest.getHost().equals("objects.githubusercontent.com")))throw new IOException();
             HttpsURLConnection c=(HttpsURLConnection)dest.openConnection();
             try{
@@ -109,24 +109,77 @@ final class Updates {
             });
         }).start();
     }
+    // Windows owns GitHub Latest. Only consider complete, stable Android releases.
+    static String androidTag(org.json.JSONArray releases)throws Exception{
+        String selected=null;
+        int[] best={-1,0,0,0};
+        for(int i=0;i<releases.length();i++){
+            JSONObject item=releases.getJSONObject(i);
+            String tag=item.optString("tag_name");
+            if(item.optBoolean("draft",true)||item.optBoolean("prerelease",true)||
+               !tag.matches("v[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}-android[.][0-9]{1,9}"))continue;
+            org.json.JSONArray assets=item.getJSONArray("assets");
+            boolean apk=false,meta=false;
+            for(int j=0;j<assets.length();j++){
+                String name=assets.getJSONObject(j).optString("name");
+                apk|=APK.equals(name);
+                meta|="update.json".equals(name);
+            }
+            if(!apk||!meta)continue;
+            String[] parts=tag.substring(1).replace("-android.",".").split("[.]");
+            int[] candidate=new int[4];
+            for(int k=0;k<4;k++)candidate[k]=Integer.parseInt(parts[k]);
+            for(int k=0;k<4;k++){
+                if(candidate[k]==best[k])continue;
+                if(candidate[k]>best[k]){selected=tag;best=candidate;}
+                break;
+            }
+        }
+        if(selected==null)throw new IOException();
+        return selected;
+    }
+
     void check(){
         run("Проверяем обновления…",()->{
             ByteArrayOutputStream data=new ByteArrayOutputStream();
-            download(ROOT+"latest/download/update.json?check="+java.util.UUID.randomUUID(),data,16384);
+            download("https://api.github.com/repos/maratrubinov-creator/velaroute/releases?per_page=30",data,2L*1024*1024);
+            String tag=androidTag(new org.json.JSONArray(data.toString("UTF-8")));
+            data.reset();
+            download(ROOT+"download/"+tag+"/update.json",data,16384);
             JSONObject meta=new JSONObject(data.toString("UTF-8"));
             int code=meta.getInt("code");
             String version=meta.getString("version"),sum=meta.getString("sha256");
-            if(!version.matches("[0-9]+[.][0-9]+[.][0-9]+-android[.][0-9]+")||!sum.matches("[a-f0-9]{64}"))throw new SecurityException();
+            if(!tag.equals("v"+version)||!version.matches("[0-9]+[.][0-9]+[.][0-9]+-android[.][0-9]+")||!sum.matches("[a-f0-9]{64}"))throw new SecurityException();
             if(code<=installed().versionCode)return u->u.a.toast("Установлена актуальная версия");
             return u->u.a.ui.confirm("Доступна версия "+version,"Профили и настройки сохранятся. Перед установкой отключите VPN.","Скачать",()->u.fetch(code,version,sum));
         });
     }
+    static final class Expected {
+        final int code;
+        final String version,sum;
+        Expected(int code,String version,String sum){this.code=code;this.version=version;this.sum=sum;}
+        boolean matches(PackageInfo apk,String digest){
+            return apk!=null&&code==apk.versionCode&&version.equals(apk.versionName)&&sum.equals(digest);
+        }
+    }
+    // Never install a cached APK after losing the user's original selection.
+    private static Expected awaitingPermission;
+    void afterPermission(){
+        Expected selected=awaitingPermission;
+        awaitingPermission=null;
+        if(selected==null){a.toast("Повторите проверку обновлений");return;}
+        install(false,selected);
+    }
     void fetch(int code,String version,String sum){
         a.refresh();
         if(a.active){a.toast("Перед загрузкой отключите VPN");return;}
+        Expected expected=new Expected(code,version,sum);
         run("Загружаем и проверяем APK…",()->{
             File cached=ApkProvider.file(a);
-            if(cached.isFile()&&sum.equals(hash(cached))&&verify(cached).versionCode==code)return u->u.install(true);
+            if(cached.isFile()&&sum.equals(hash(cached))){
+                if(!expected.matches(verify(cached),sum))throw new SecurityException();
+                return u->u.install(true,expected);
+            }
             File tmp=File.createTempFile("vela-",".apk",a.getCacheDir());
             try{
                 try(OutputStream out=new FileOutputStream(tmp)){
@@ -134,24 +187,26 @@ final class Updates {
                 }
                 if(!sum.equals(hash(tmp)))throw new SecurityException();
                 PackageInfo next=verify(tmp);
-                if(next.versionCode!=code||!version.equals(next.versionName))throw new SecurityException();
+                if(!expected.matches(next,sum))throw new SecurityException();
                 if(!tmp.renameTo(ApkProvider.file(a)))throw new IOException();
             }finally{tmp.delete();}
-            return u->u.install(true);
+            return u->u.install(true,expected);
         });
     }
-    void install(boolean ask){
+    private void install(boolean ask,Expected expected){
         a.refresh();
         if(a.active){a.toast("Отключите VPN и повторите проверку обновлений");return;}
         if(!a.getPackageManager().canRequestPackageInstalls()){
             if(!ask){a.toast("Установка не разрешена");return;}
             a.ui.confirm("Разрешение на установку","Разрешите VelaRoute устанавливать обновления в настройках Android.","Настройки",()->{
-                    try{a.startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())),37);}
-                    catch(ActivityNotFoundException e){a.toast("Разрешите установку вручную в настройках Android");}
+                    awaitingPermission=expected;
+                try{a.startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())),37);}
+                    catch(ActivityNotFoundException e){awaitingPermission=null;a.toast("Разрешите установку вручную в настройках Android");}
                 });return;
         }
         run("Проверяем подпись…",()->{
-            verify(ApkProvider.file(a));
+            File file=ApkProvider.file(a);
+            if(!expected.matches(verify(file),hash(file)))throw new SecurityException();
             return u->{
                 u.a.refresh();if(u.a.active){u.a.toast("Отключите VPN перед установкой");return;}
                 try{u.a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(ApkProvider.URI,ApkProvider.TYPE)

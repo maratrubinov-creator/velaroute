@@ -9,6 +9,11 @@ function Invoke-SetupTest($path) {
   if ($p.ExitCode -ne 0) {throw "Setup failed $($p.ExitCode)"}
 }
 function Test-InstallState($version) {
+  if ($version -eq '0.19.1') {
+    $installed = Join-Path $app 'VelaXray.exe'
+    if ((Get-FileHash $installed).Hash -ne (Get-FileHash '.\dist\VelaXray.exe').Hash) {throw 'Xray payload mismatch'}
+    if (!(Test-Path "$app\XRAY-LICENSE.txt")) {throw 'Missing Xray license'}
+  }
   if ((Get-ItemProperty $reg).DisplayVersion -ne $version) {throw 'Unexpected registration'}
   if (!(Test-Path "$app\VelaRoute.exe") -or !(Test-Path $exe)) {throw 'Missing client'}
   if (!(Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\VelaRoute AWG.lnk")) {throw 'Missing shortcut'}
@@ -20,14 +25,14 @@ Test-InstallState '0.3.0'
 $before = @(& $exe list)
 if ($before.Count -ne 3) {throw 'Missing synthetic profiles'}
 Invoke-SetupTest $setup
-Test-InstallState '0.15.1'
+Test-InstallState '0.19.1'
 if (Compare-Object $before @(& $exe list)) {throw 'Upgrade lost profiles'}
 & $exe start
 if ($LASTEXITCODE -ne 2) {throw 'Installed engine failed'}
 Invoke-SetupTest "$app\unins000.exe"
 if ((Test-Path $reg) -or (Test-Path $exe) -or (Test-Path "$data\VelaService.exe") -or (Get-Service 'AmneziaWGTunnel$VelaRouteAWG' -ErrorAction SilentlyContinue)) {throw 'Uninstall incomplete'}
 Invoke-SetupTest $setup
-Test-InstallState '0.15.1'
+Test-InstallState '0.19.1'
 if (Compare-Object $before @(& $exe list)) {throw 'Reinstall lost profiles'}
 Invoke-SetupTest "$app\unins000.exe"
 Write-Host 'Install, upgrade, active service removal and reinstall OK'
