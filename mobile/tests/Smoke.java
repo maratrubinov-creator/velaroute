@@ -9,39 +9,16 @@ import android.util.Log;
 final class Smoke {
     static boolean once;
     static Runnable afterProbe;
-    // Only the emulator fixture reads counters for processes of its own UID.
-    static long[] counters(int pid)throws Exception{
-        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.FileReader("/proc/"+pid+"/stat"))){
-            String line=in.readLine();
-            String[] fields=line.substring(line.lastIndexOf(')')+2).split(" +");
-            // First field here is state (#3). utime, stime, starttime, rss.
-            return new long[]{Long.parseLong(fields[11])+Long.parseLong(fields[12]),
-                Long.parseLong(fields[19]),Long.parseLong(fields[21])};
-        }
-    }
-    static void sample(Main a,int cycle,Runnable done){
+    static void sample(String role){
         new Thread(()->{
-            try{
-                android.app.ActivityManager am=a.getSystemService(android.app.ActivityManager.class);
-                java.util.Map<Integer,long[]> initial=new java.util.HashMap<>();
-                long hz=android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK);
-                long page=android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE);
-                java.util.List<android.app.ActivityManager.RunningAppProcessInfo> processes=am.getRunningAppProcesses();
-                for(android.app.ActivityManager.RunningAppProcessInfo p:processes)if(p.uid==android.os.Process.myUid())initial.put(p.pid,counters(p.pid));
-                long begin=android.os.SystemClock.elapsedRealtime();
-                Thread.sleep(1500);
-                long span=android.os.SystemClock.elapsedRealtime()-begin;
-                for(android.app.ActivityManager.RunningAppProcessInfo p:processes){
-                    long[] before=initial.get(p.pid);
-                    if(before==null)continue;
-                    long[] after=counters(p.pid);
-                    if(before[1]!=after[1])continue;
-                    Log.i("VelaTest","Resource cycle="+cycle+" process="+p.processName+" window_ms="+span
-                        +" cpu_ms="+((after[0]-before[0])*1000/hz)+" rss_kib="+after[2]*page/1024);
-                }
-            }catch(Exception e){throw new AssertionError(e);}
-            a.runOnUiThread(done);
-        }).start();
+            long start=android.os.SystemClock.elapsedRealtime();
+            long cpu=android.os.Process.getElapsedCpuTime();
+            android.os.SystemClock.sleep(1500);
+            long used=android.os.Process.getElapsedCpuTime()-cpu;
+            long elapsed=android.os.SystemClock.elapsedRealtime()-start;
+            Log.i("VelaTest","Resource role="+role+" window_ms="+elapsed+
+                " cpu_ms="+used+" pss_kib="+android.os.Debug.getPss());
+        },"ResourceSample").start();
     }
     static void run(Main a) {
         if(once)return;
@@ -191,7 +168,8 @@ final class Smoke {
                 stop();
               }
               void stop(){
-                sample(a,cycles,this::finishStop);
+                sample("UI-"+cycles);
+                a.timer.postDelayed(this::finishStop,1700);
               }
               void finishStop(){
                 a.toggle();

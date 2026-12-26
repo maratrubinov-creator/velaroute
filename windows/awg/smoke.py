@@ -71,7 +71,6 @@ try:
                 if word in raw: print(word)
         raise
     time.sleep(2)
-    sample_service('AWG')
     run('status',2)
     run('dns-1',17)
     run('update-hy',17)
@@ -97,6 +96,7 @@ try:
         else: raise AssertionError('No encrypted roundtrip')
         run('status',4)
         print('Encrypted AmneziaWG roundtrip OK')
+        sample_service('AWG')
 finally:
     if (path.parent/'log.bin').exists():
         data=(path.parent/'log.bin').read_bytes()
