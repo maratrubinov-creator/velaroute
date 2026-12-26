@@ -16,11 +16,13 @@ func configureDNS(c *conf.Config)error{
  for _,a:=range c.Interface.Addresses{
   dns:=net.ParseIP(r.V4).To4()
   if a.Bits()==128{dns=net.ParseIP(r.V6).To16()}
+  if dns.Equal(net.IP(ip.AsSlice())){continue}
   c.Interface.DNS=append(c.Interface.DNS,dns)
   covered:=false
   for _,p:=range peer.AllowedIPs{n:=p.IPNet();if n.Contains(dns){covered=true;break}}
   if !covered{peer.AllowedIPs=append(peer.AllowedIPs,conf.IPCidr{IP:dns,Cidr:a.Bits()})}
  }
+ if len(c.Interface.DNS)==0{return dnsError}
  return nil
 }
 

@@ -33,3 +33,13 @@ func TestGuardRequiresFullIPv4(t *testing.T) {
  c.Peers = append(c.Peers,conf.Peer{})
  if guardAllowed(c) { t.Fatal("multiple peers") }
 }
+
+func TestAWGEndpointExcludedFromDNS(t *testing.T){
+ old:=root;defer func(){root=old}();root=t.TempDir()
+ if err:=os.WriteFile(filepath.Join(root,"dns.mode"),[]byte{2},0600);err!=nil{t.Fatal(err)}
+ c:=&conf.Config{Peers:[]conf.Peer{{Endpoint:conf.Endpoint{Host:"9.9.9.9",Port:443}}}}
+ c.Interface.Addresses=[]conf.IPCidr{{IP:net.ParseIP("192.0.2.17").To4(),Cidr:32}}
+ if configureDNS(c)==nil{t.Fatal("endpoint used for direct DNS")}
+ c.Interface.Addresses=append(c.Interface.Addresses,conf.IPCidr{IP:net.ParseIP("2001:db8::2"),Cidr:128})
+ if err:=configureDNS(c);err!=nil||len(c.Interface.DNS)!=1||c.Interface.DNS[0].String()!="2620:fe::fe"{t.Fatal("safe IPv6 DNS lost",err)}
+}
