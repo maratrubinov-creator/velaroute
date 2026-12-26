@@ -34,13 +34,17 @@ func later(tag,current string)bool{
 }
 type asset struct{
  ID int64
- Digest,Name string
+ Digest,Name,State string
  Size int64
 }
 type release struct{
  Tag string `json:"tag_name"`
  Draft,Prerelease bool
  Assets []asset
+}
+func (a asset)ready()bool{
+ return a.Name==installer&&a.State=="uploaded"&&a.ID>0&&a.Size>0&&a.Size<=maxSetup&&
+  len(a.Digest)==71&&strings.HasPrefix(a.Digest,"sha256:")&&strings.Trim(a.Digest[7:],"0123456789abcdef")==""
 }
 func (a asset)valid(b []byte)bool{
  return a.Name==installer&&a.Size>0&&a.Size<=maxSetup&&a.Size==int64(len(b))&&a.Digest==fmt.Sprintf("sha256:%x",sha256.Sum256(b))
@@ -70,7 +74,7 @@ func update(install bool)int{
  if e!=nil||json.Unmarshal(raw,&r)!=nil||r.Draft||r.Prerelease||!tagPattern.MatchString(r.Tag){return 62}
  if !newer(r.Tag){return 60}
  for _,a:=range r.Assets{
-  if a.Name!=installer||a.ID<=0||a.Size<=0||a.Size>maxSetup||len(a.Digest)!=71{continue}
+  if !a.ready(){continue}
   if !install{return 61}
   data,e:=fetchUpdate(ctx,fmt.Sprintf("assets/%d",a.ID),true)
   if e!=nil{return 62}

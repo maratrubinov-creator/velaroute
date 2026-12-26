@@ -9,7 +9,6 @@ import (
  "net"
  "net/netip"
  "net/url"
- "unicode"
  "os"
  "path/filepath"
  "strings"
@@ -167,7 +166,7 @@ func renameSelected()int{
 func renameProfile(request string)int{
  id,title,ok:=strings.Cut(request,"\n")
  title=strings.TrimSpace(title)
- if !ok||len(id)!=64||len(title)==0||len(title)>240||strings.Contains(title,"://")||strings.IndexFunc(title,func(r rune)bool{return unicode.IsControl(r)||unicode.In(r,unicode.Cf)})>=0{return 25}
+ if !ok||len(id)!=64||safeTitle(title)==""{return 25}
  data,e:=os.ReadFile(profile);if e!=nil||identity(data)!=id{return 24}
  raw,e:=dpapi.Decrypt(data,name);if e!=nil{return 18};defer clear(raw)
  text,err:=withTitle(string(raw),title);if err!=nil{return 25}

@@ -8,7 +8,7 @@ import java.util.Arrays;
 
 final class Vault {
     static final String alias="VelaRoute.profiles";
-    static Cipher cipher(int mode,byte[] data) throws Exception {
+    static synchronized Cipher cipher(int mode,byte[] data) throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
         if(!store.containsAlias(alias) && mode==Cipher.ENCRYPT_MODE){
@@ -30,6 +30,7 @@ final class Vault {
     }
     static byte[] open(String value)throws Exception {
         byte[] data=Base64.decode(value,Base64.NO_WRAP);
+        if(data.length<12+16)throw new java.security.GeneralSecurityException("Invalid profile length");
         return cipher(Cipher.DECRYPT_MODE,data).doFinal(data,12,data.length-12);
     }
 }

@@ -27,7 +27,7 @@ type userFields struct {
 func safeTitle(values ...string)string{
  for _,v:=range values{
   v=strings.TrimSpace(v)
-  if v==""||len(v)>240||strings.Contains(v,"://")||strings.IndexFunc(v,func(r rune)bool{return unicode.IsControl(r)||unicode.In(r,unicode.Cf)})>=0{continue}
+  if v==""||len(v)>240||strings.Contains(v,"://")||strings.IndexFunc(v,func(r rune)bool{return unicode.IsControl(r)||unicode.In(r,unicode.Cf,unicode.Zl,unicode.Zp)})>=0{continue}
   return v
  }
  return ""

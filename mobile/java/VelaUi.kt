@@ -355,7 +355,7 @@ class VelaUi(private val a:Main) {
         }
         rename?.let{p->
             var value by remember(p.id){mutableStateOf(p.label)}
-            val ok=value.isNotBlank()&&value.trim().length<=64&&!value.contains("://")&&!value.any{it.isISOControl()}
+            val ok=value.isNotBlank()&&Main.validTitle(value)
             AlertDialog(onDismissRequest={rename=null},title={Text("Название профиля")},
                 text={OutlinedTextField(value,{value=it},label={Text("Название")},singleLine=true,isError=!ok)},
                 confirmButton={TextButton(enabled=ok&&!active,onClick={

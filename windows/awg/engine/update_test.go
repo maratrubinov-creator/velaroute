@@ -6,6 +6,11 @@ func TestUpdate(t *testing.T){
   if newer(tag)!=ok{t.Fatal(tag)}
  }
  data:=[]byte("fixture")
- a:=asset{Name:installer,Size:7,Digest:fmt.Sprintf("sha256:%x",sha256.Sum256(data))}
+ a:=asset{ID:1,State:"uploaded",Name:installer,Size:7,Digest:fmt.Sprintf("sha256:%x",sha256.Sum256(data))}
+ if !a.ready(){t.Fatal("valid release rejected")}
+ bad:=a;bad.State="starter"
+ if bad.ready(){t.Fatal("unfinished upload")}
+ bad=a;bad.Digest="sha256:z"+a.Digest[8:]
+ if bad.ready(){t.Fatal("malformed digest")}
  if !a.valid(data)||a.valid([]byte("changed"))||a.valid(nil){t.Fatal("installer integrity")}
 }

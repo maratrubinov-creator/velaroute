@@ -179,8 +179,9 @@ func run(cmd string)int{
   input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+257));if err!=nil{return 20};defer clear(input)
   raw:=string(input);title:=""
   if cmd=="add"||cmd=="link"{
-   title,raw,_=strings.Cut(raw,"\n");title=strings.Join(strings.Fields(title)," ")
-   if len(title)>240||strings.ContainsAny(title,"\x00")||strings.Contains(title,"://"){return 25}
+   title,raw,_=strings.Cut(raw,"\n");title=strings.TrimSpace(title)
+   if title!=""&&safeTitle(title)==""{return 25}
+   title=strings.Join(strings.Fields(title)," ")
   }
   raw=strings.TrimSpace(raw)
   if strings.HasPrefix(raw,"vless://"){
