@@ -226,7 +226,7 @@ final class Smoke {
                     Log.i("VelaTest","VLESS REALITY TUN start and stop OK");
                     a.prefs.edit().putInt("theme",2).apply();a.ui.reload();
                     Log.i("VelaTest","PASS");
-                },2500);
+                },cycles==2?32000:2500);
               }
             },2000);
         }catch(Exception e){throw new AssertionError(e);}
