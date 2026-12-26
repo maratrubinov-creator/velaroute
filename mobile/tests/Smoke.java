@@ -49,6 +49,27 @@ final class Smoke {
             next.versionName="test";next.versionCode++;
             if(selectedUpdate.matches(next,"expected"))throw new AssertionError("APK code");
             next.versionCode--;
+            class DelayedContext extends android.content.ContextWrapper {
+                boolean released;
+                DelayedContext(){super(a);}
+                RealityClient client;
+                @Override public boolean bindService(Intent i,android.content.ServiceConnection c,int flags){
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(client::cancelPending,50);
+                    return true;
+                }
+                @Override public void unbindService(android.content.ServiceConnection c){released=true;}
+            }
+            DelayedContext delayed=new DelayedContext();
+            delayed.client=new RealityClient(delayed);
+            new Thread(()->{
+                long before=android.os.SystemClock.elapsedRealtime();
+                try{
+                    if(delayed.client.open(hy,null,"","")||!delayed.released)throw new AssertionError("binding cleanup");
+                    long elapsed=android.os.SystemClock.elapsedRealtime()-before;
+                    if(elapsed>=6000)throw new AssertionError("cancel waited for timeout");
+                    Log.i("VelaTest","Binding cancel ms="+elapsed);
+                }catch(InterruptedException e){throw new AssertionError(e);}
+            }).start();
             RealityClient.Binding binding=new RealityClient.Binding();
             android.os.Binder binder=new android.os.Binder();
             binding.onServiceConnected(null,binder);
@@ -141,6 +162,10 @@ final class Smoke {
                     a.refresh();
                     if(a.active)return;
                     String times=a.timings();
+                    java.util.regex.Matcher metrics=java.util.regex.Pattern.compile("(Запуск TUN|Отключение|Подтверждение связи) · ([0-9]+) мс").matcher(times);
+                    java.util.Set<String> stages=new java.util.HashSet<>();
+                    while(metrics.find()&&stages.add(metrics.group(1)))
+                        Log.i("VelaTest","Timing cycle="+cycles+" "+metrics.group());
                     if(!times.contains("Запуск TUN")||!times.contains("Отключение"))throw new AssertionError("Missing connection timing");
                     android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);
                     for(android.net.Network n:cm.getAllNetworks()){
@@ -149,7 +174,7 @@ final class Smoke {
                     }
                     if(++cycles==2){a.prefs.edit().putInt("selected",2).commit();a.ui.reload();}
                     if(cycles==3){a.prefs.edit().putInt("selected",3).commit();a.ui.reload();}
-                    if(cycles<4){tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
+                    if(cycles<4){a.prefs.edit().remove("timings").apply();tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
                     a.prefs.edit().putInt("selected",2).putInt("count",2).remove("name3").remove("data3").remove("protocol3").commit();
                     Log.i("VelaTest","VLESS REALITY TUN start and stop OK");
                     a.prefs.edit().putInt("theme",2).apply();a.ui.reload();

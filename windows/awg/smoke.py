@@ -1,6 +1,8 @@
 import subprocess, os, base64, time, pathlib
 def run(action, expected, data=b''):
+    before=time.perf_counter()
     p=subprocess.run(['dist/VelaEngine.exe',action],input=data,timeout=35)
+    if action in ('start','stop'): print("Engine timing", action, round((time.perf_counter()-before)*1000), "ms", flush=True)
     if p.returncode!=expected: raise AssertionError((action,p.returncode,expected))
 import socket
 peer=subprocess.Popen([os.path.abspath('peer.exe')],stdout=subprocess.PIPE)

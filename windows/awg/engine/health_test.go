@@ -10,3 +10,11 @@ func TestHealthBoundToProcess(t *testing.T){
  past:=time.Now().Add(-2*time.Minute)
  if os.Chtimes(file,past,past)!=nil||hyStatus(1)!=7{t.Fatal("stale")}
 }
+
+func TestServicePoll(t *testing.T){
+ for count,want:=range map[int]time.Duration{56:5*time.Second,156:15*time.Second}{
+  var total time.Duration
+  for i:=range count{total+=servicePoll(i)}
+  if total!=want||servicePoll(0)!=25*time.Millisecond||servicePoll(8)!=100*time.Millisecond{t.Fatal("poll schedule",total)}
+ }
+}

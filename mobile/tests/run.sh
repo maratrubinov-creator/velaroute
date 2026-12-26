@@ -55,7 +55,8 @@ adb shell appops set "$app" ACTIVATE_VPN allow
 adb shell am start -W -n "$app/app.velaroute.mobile.Main"
 wait_log UPGRADED
 wait_log PASS
-adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP"
+wait_log "Binding cancel ms="
+adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP|Timing cycle="
 capture home
 tap Настройки
 capture settings

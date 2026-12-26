@@ -103,16 +103,16 @@ func run(cmd string)int{
    var process windows.Handle
    if q.ProcessId!=0{process,_=windows.OpenProcess(windows.SYNCHRONIZE,false,q.ProcessId);if process!=0{defer windows.CloseHandle(process)}}
    if q.State!=svc.Stopped&&q.State!=svc.StopPending{if _,e=s.Control(svc.Stop);e!=nil{return 16}}
-   for range 150 {q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if process!=0{if result,err:=windows.WaitForSingleObject(process,5000);err!=nil||result!=0{return 16}}
+   for i:=range 156 {q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if process!=0{if result,err:=windows.WaitForSingleObject(process,5000);err!=nil||result!=0{return 16}}
     if s.Delete()!=nil{return 16}
     s.Close();s=nil
-    for range 50 {
+    for j:=range 56 {
      old,err:=m.OpenService(n)
      if err==nil{old.Close()}
      if errors.Is(err,windows.ERROR_SERVICE_DOES_NOT_EXIST)&&adapterGone(){return 0}
-     time.Sleep(100*time.Millisecond)
+     time.Sleep(servicePoll(j))
     }
-    return 16};time.Sleep(100*time.Millisecond)}
+    return 16};time.Sleep(servicePoll(i))}
    return 16
   }
   if q.State!=svc.Stopped{
@@ -242,10 +242,15 @@ func adapterGone()bool{
  for _,a:=range adapters{if a.Name==name||a.Name=="VelaRouteHY2"||a.Name=="VelaRouteXR"{return false}}
  return true
 }
+// Eight early checks replace two 100 ms intervals. Keep the same total wait.
+func servicePoll(i int)time.Duration{
+ if i<8{return 25*time.Millisecond}
+ return 100*time.Millisecond
+}
 func launch(s *mgr.Service,c *conf.Config)int{
  if c==nil{_ = os.Remove(filepath.Join(root,"hy.health"))}
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
- for range 150 {time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode==55{return 98};if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
+ for i:=range 156 {time.Sleep(servicePoll(i));q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode==55{return 98};if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
 }
 // Read only the handshake timestamp; never pass UAPI data to the UI or logs.
