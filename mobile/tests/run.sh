@@ -2,7 +2,7 @@
 set -euo pipefail
 app=app.velaroute.android
 wait_log(){
-  for i in {1..70}; do
+  for ((i=0;i<${2:-70};i++)); do
     if adb logcat -d -s VelaTest:I | grep "$1"; then return; fi
     if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then break; fi
     sleep 1
@@ -54,12 +54,13 @@ adb install -r build/upgrade.apk
 adb shell appops set "$app" ACTIVATE_VPN allow
 adb shell am start -W -n "$app/app.velaroute.mobile.Main"
 wait_log UPGRADED
-wait_log PASS
+wait_log PASS 180
+wait_log "Resource role=HY2-long"
 wait_log "Binding cancel ms="
 wait_log "Resource role=VPN-"
 wait_log "Resource role=Xray"
 wait_log "Resource role=UI-"
-adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP|Resource role=|Timing cycle="
+adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP|Sustained stream=|Resource role=|Timing cycle="
 capture home
 tap Настройки
 capture settings
@@ -73,3 +74,13 @@ tap paste_profile 'Вставить ссылку'
 adb shell dumpsys window windows > windows.txt
 grep -i -w SECURE windows.txt || { grep -E "Window #|mAttrs|fl=" windows.txt | head -80; exit 1; }
 adb shell input keyevent BACK
+
+# Force-stop only the disposable emulator fixture, with no reset of its data.
+for id in 1 2 3; do
+  adb shell am force-stop "$app"
+  adb logcat -c
+  adb shell am start -W -n "$app/app.velaroute.mobile.Main" --ei cold "$id"
+  wait_log "Cold done $id"
+  wait_log "Resource role=VPN-"
+  adb logcat -d -s VelaTest:I | grep "Resource role="
+done

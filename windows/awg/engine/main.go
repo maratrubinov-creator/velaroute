@@ -275,7 +275,16 @@ func launch(s *mgr.Service,c *conf.Config,phase func(string))int{
  if c==nil{_ = os.Remove(filepath.Join(root,"hy.health"))}
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
  phase("start-request")
- for i:=range 156 {time.Sleep(servicePoll(i));q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode==55{return 98};if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
+ running:=false
+ for i:=range 156 {
+  time.Sleep(servicePoll(i))
+  q,err:=s.Query();if err!=nil{return 14}
+  if q.State==svc.Running{
+   if !running{phase("scm-running");running=true}
+   if c==nil{return 5}
+   if ready(c){return 2}
+  }
+  if q.State==svc.Stopped{if q.ServiceSpecificExitCode==55{return 98};if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
 }
 // Read only the handshake timestamp; never pass UAPI data to the UI or logs.

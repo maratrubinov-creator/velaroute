@@ -1,5 +1,5 @@
-import subprocess, os, base64, time, pathlib
-def sample_service(label):
+import re, subprocess, os, base64, time, pathlib
+def sample_service(label, duration=1500):
     # Process CPU time over one quiet interval. One full logical core is 100%.
     script = r"""
     $ErrorActionPreference='Stop'
@@ -7,12 +7,13 @@ def sample_service(label):
     if (@($p).Count -ne 1) {throw 'Expected one VPN service'}
     $start = $p.TotalProcessorTime.TotalMilliseconds
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    Start-Sleep -Milliseconds 1500
+    Start-Sleep -Milliseconds SAMPLE_DURATION
     $p.Refresh()
     $cpu = $p.TotalProcessorTime.TotalMilliseconds - $start
     $ms = $clock.ElapsedMilliseconds
     Write-Output "window_ms=$ms cpu_ms=$cpu rss_kib=$([int]($p.WorkingSet64/1024)) private_kib=$([int]($p.PrivateMemorySize64/1024))"
     """
+    script=script.replace('SAMPLE_DURATION',str(duration))
     print("Service sample",label,subprocess.check_output(['pwsh','-NoProfile','-Command',script],text=True).strip(),flush=True)
 
 def run(action, expected, data=b''):
@@ -97,9 +98,25 @@ try:
         run('status',4)
         print('Encrypted AmneziaWG roundtrip OK')
         sample_service('AWG')
+        # Keep a bounded, low-rate encrypted round trip active during sampling.
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            measurement=pool.submit(sample_service,'AWG-load',60000)
+            begin=time.monotonic()
+            count=0
+            while time.monotonic()-begin<65:
+                sock.sendto(b'VelaRoute-echo',('192.0.2.4',45001))
+                if sock.recvfrom(1024)!=(b'VelaRoute-echo',('192.0.2.4',45001)):
+                    raise AssertionError('bad encrypted reply')
+                count+=1
+                time.sleep(.01)
+            measurement.result()
+            print('AWG sustained replies', count, 'elapsed_s', round(time.monotonic()-begin,1))
+        run('status',4)
 finally:
     if (path.parent/'log.bin').exists():
         data=(path.parent/'log.bin').read_bytes()
+        print('Wintun timings ms', [int(v) for v in re.findall(rb'Wintun creation ms=(\d+)',data)])
         for word in [b'Setting device v4 addresses',b'Startup complete',b'Shutting down',b'handshake initiation',b'handshake response',b'Invalid handshake',b'Failed to send',b'No route']:
             if word in data: print('Milestone',word)
     peer.kill()
@@ -116,6 +133,7 @@ for _ in range(3):
     run('start',2)
     run('stop',0)
 print("Three rapid start-stop cycles OK")
+print('Wintun timings ms', [int(v) for v in re.findall(rb'Wintun creation ms=(\d+)',(path.parent/'log.bin').read_bytes())])
 run('link',26,b'\nhttp://example.com/blocked')
 assert rows('list')[0][0]==first
 run('add',1,'Тест 2\n'.encode()+local)

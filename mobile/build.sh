@@ -13,8 +13,10 @@ if [[ "$1" == x86_64 && -f mobile/java/Smoke.java ]]; then
   backup=$(mktemp -d)
   cp mobile/java/{Tunnel,RealityService}.java "$backup/"
   trap 'cp "$backup"/*.java mobile/java/; rm -rf "$backup"' EXIT
-  sed -i '/protocol=label;replacing=false;/a\                    Smoke.sample("VPN-"+label);' mobile/java/Tunnel.java
+  sed -i '/protocol=label;replacing=false;/a\                    Smoke.sample("VPN-"+label); if(label.equals("Hysteria 2"))Smoke.sample("HY2-long",60000);' mobile/java/Tunnel.java
+  sed -i '/finally{retain(null);}/a\            Smoke.sample("Stopped-VPN",1000);' mobile/java/Tunnel.java
   sed -i '/return Reality.start(/i\                Smoke.sample("Xray");' mobile/java/RealityService.java
+  sed -i 's/Reality.stop();/Reality.stop();Smoke.sample("Stopped-Xray",1000);/' mobile/java/RealityService.java
 fi
 gradle -p mobile --no-daemon assembleRelease
 cp mobile/build/outputs/apk/release/*-unsigned.apk build/aligned.apk

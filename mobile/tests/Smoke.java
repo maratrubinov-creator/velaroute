@@ -9,20 +9,52 @@ import android.util.Log;
 final class Smoke {
     static boolean once;
     static Runnable afterProbe;
-    static void sample(String role){
+    static void sample(String role){sample(role,1500);}
+    static void sample(String role,int duration){
         new Thread(()->{
             long start=android.os.SystemClock.elapsedRealtime();
             long cpu=android.os.Process.getElapsedCpuTime();
-            android.os.SystemClock.sleep(1500);
+            android.os.SystemClock.sleep(duration);
             long used=android.os.Process.getElapsedCpuTime()-cpu;
             long elapsed=android.os.SystemClock.elapsedRealtime()-start;
             Log.i("VelaTest","Resource role="+role+" window_ms="+elapsed+
-                " cpu_ms="+used+" pss_kib="+android.os.Debug.getPss());
+                " pid="+android.os.Process.myPid()+" cpu_ms="+used+" pss_kib="+android.os.Debug.getPss());
         },"ResourceSample").start();
+    }
+    // Each cold run follows a force-stop. Use only profiles prepared by this fixture.
+    static void cold(Main a,int id){
+        if(id<1||id>3)throw new AssertionError("cold profile");
+        if(id==3)a.prefs.edit().putString("data3",a.prefs.getString("coldXr",null))
+            .putString("protocol3","VLESS REALITY").putString("name3","Test").putInt("count",3).commit();
+        a.prefs.edit().putInt("selected",id).remove("timings").commit();
+        a.ui.reload();
+        a.toggle();
+        a.timer.postDelayed(new Runnable(){
+            int retries;
+            public void run(){
+                a.refresh();
+                if(!a.active||!a.last.contains("VPN активен")||(id==2&&a.health!=1)){
+                    if(++retries>=30)throw new AssertionError("cold startup");
+                    a.timer.postDelayed(this,500);
+                    return;
+                }
+                if(!a.last.contains(a.protocol(id)))throw new AssertionError("unexpected engine");
+                a.timer.postDelayed(()->{
+                    a.toggle();
+                    a.timer.postDelayed(()->{
+                        a.refresh();
+                        if(a.active||!a.timings().contains("Отключение"))throw new AssertionError("cold stop");
+                        Log.i("VelaTest","Cold done "+id+" "+a.timings().replace('\n',' '));
+                    },3000);
+                },3000);
+            }
+        },1000);
     }
     static void run(Main a) {
         if(once)return;
         once=true;
+        int coldId=a.getIntent().getIntExtra("cold",0);
+        if(coldId!=0){cold(a,coldId);return;}
         try{
             org.json.JSONArray releases=new org.json.JSONArray();
             for(String tag:new String[]{"v0.19.0-awg.1","v0.9.0-android.3","v0.19.0-android.20","v0.19.0-android.9","v1.0.0-android.1","v2.0.0-android.1"}){
@@ -135,7 +167,7 @@ final class Smoke {
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
             byte[] xr=("vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=reality&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg&sid=aabb&flow=xtls-rprx-vision#Test").getBytes(StandardCharsets.UTF_8);
             if(!"VLESS REALITY".equals(Bridge.prepare(xr,-1))||!"192.0.2.9".equals(Bridge.prepare(xr,-6)))throw new AssertionError("VLESS profile");
-            a.prefs.edit().putString("data3",Vault.seal(xr)).putString("name3","Test").putString("protocol3","VLESS REALITY").putInt("count",3).commit();
+            a.prefs.edit().putString("coldXr",Vault.seal(xr)).putString("data3",Vault.seal(xr)).putString("name3","Test").putString("protocol3","VLESS REALITY").putInt("count",3).commit();
             a.toggle();
             a.timer.postDelayed(new Runnable(){
               int tries=0, cycles=0;

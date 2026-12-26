@@ -30,7 +30,7 @@ func main(){
  if dev.IpcSet(cfg)!=nil{fmt.Fprintln(os.Stderr,"peer config rejected");os.Exit(1)};if dev.Up()!=nil{fmt.Fprintln(os.Stderr,"peer bind failed");os.Exit(1)}
  state,_:=dev.IpcGet();_,rest,_:=strings.Cut(state,"listen_port=");port,_,_:=strings.Cut(rest,"\n");if port==""||port=="0"{fmt.Fprintln(os.Stderr,"no peer port");os.Exit(1)}
  fmt.Println(port,base64.StdEncoding.EncodeToString(a.Bytes()),base64.StdEncoding.EncodeToString(b.PublicKey().Bytes()),base64.StdEncoding.EncodeToString(protection))
- deadline:=time.After(75*time.Second)
+ deadline:=time.After(210*time.Second)
  for{
   select{
   case p:=<-adapter.Inbound:
