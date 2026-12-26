@@ -91,3 +91,17 @@ func TestAutoDNSRespectsRoutes(t *testing.T){
  }
  if _,_,err:=resolveRoutedEndpoint(context.Background(),"9.9.9.9",0,false,lookup,usable);err==nil{t.Fatal("endpoint used as DNS")}
 }
+
+func TestIdleHeap(t *testing.T){
+ var h idleHeap
+ releases:=0
+ release:=func(){releases++}
+ pending:=h.pending()
+ pending(8<<20,release)
+ if releases!=0{t.Fatal("small heap")}
+ h.generation.Add(1)
+ pending(96<<20,release)
+ if releases!=0{t.Fatal("stale trim after reconnect")}
+ h.pending()(96<<20,release)
+ if releases!=1{t.Fatal("idle heap not released")}
+}

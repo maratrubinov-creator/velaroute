@@ -9,6 +9,8 @@ import (
  "strings"
  "strconv"
  "sync/atomic"
+ "runtime"
+ "runtime/debug"
  "github.com/apernet/hysteria/app/v2/internal/tun"
  "github.com/apernet/hysteria/core/v2/client"
  "github.com/amnezia-vpn/amneziawg-go/v3/conn"
@@ -34,8 +36,28 @@ var health atomic.Pointer[atomic.Int32]
 type attempt struct{ctx context.Context;cancel context.CancelFunc}
 var preparing atomic.Pointer[attempt]
 
+// A stopped VPN process can remain cached by Android after heavy QUIC traffic.
+// Invalidate deferred work on every new attempt, including rapid restarts.
+type idleHeap struct{generation atomic.Uint64}
+var heapTrim idleHeap
+func(h *idleHeap) pending()func(uint64,func()){
+ generation:=h.generation.Load()
+ return func(resident uint64,release func()){
+  if resident>=32<<20&&h.generation.Load()==generation{release()}
+ }
+}
+func(h *idleHeap) schedule(){
+ trim:=h.pending()
+ time.AfterFunc(500*time.Millisecond,func(){
+  var m runtime.MemStats
+  runtime.ReadMemStats(&m)
+  trim(m.HeapSys-m.HeapReleased,debug.FreeOSMemory)
+ })
+}
+
 //export BeginAttempt
 func BeginAttempt(){
+ heapTrim.generation.Add(1)
  ctx,cancel:=context.WithCancel(context.Background())
  if old:=preparing.Swap(&attempt{ctx,cancel});old!=nil{old.cancel()}
 }
@@ -134,9 +156,11 @@ func Connect(fd C.int)C.int{
 
 //export Disconnect
 func Disconnect(){
+ trim:=shutdown!=nil&&current!=nil&&current.HY.Host!=""
  if a:=preparing.Swap(nil);a!=nil{a.cancel()}
  if shutdown!=nil{shutdown();shutdown=nil}
  health.Store(nil);current=nil
+ if trim{heapTrim.schedule()}
 }
 
 //export Health
