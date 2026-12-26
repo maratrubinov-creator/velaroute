@@ -146,9 +146,10 @@ func Health()C.int{
 }
 
 //export Subscription
-func Subscription(data *C.char,size C.int)*C.char{
+func Subscription(data *C.char,size,mode C.int)*C.char{
+ if mode<0||int(mode)>len(resolvers){return nil}
  if size<1||size>16384{return nil}
- items,e:=downloadFeed(C.GoStringN(data,size));if e!=nil{return nil}
+ items,e:=downloadFeed(C.GoStringN(data,size),byte(mode));if e!=nil{return nil}
  b,e:=json.Marshal(items);if e!=nil{return nil}
  return C.CString(string(b))
 }

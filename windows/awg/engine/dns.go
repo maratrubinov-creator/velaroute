@@ -59,22 +59,29 @@ func (r resolver) lookup(ctx context.Context,host string)(netip.Addr,error){
  return r.lookupVia(ctx,host,c)
 }
 func (r resolver) lookupVia(ctx context.Context,host string,c *http.Client)(netip.Addr,error){
- name,e:=dnsmessage.NewName(strings.TrimSuffix(host,".")+".");if e!=nil{return netip.Addr{},e}
  for _,typ:=range []dnsmessage.Type{dnsmessage.TypeA,dnsmessage.TypeAAAA}{
-  msg:=dnsmessage.Message{Header:dnsmessage.Header{RecursionDesired:true},Questions:[]dnsmessage.Question{{Name:name,Type:typ,Class:dnsmessage.ClassINET}}}
-  q,e:=msg.Pack();if e!=nil{break}
-  raw,e:=r.exchange(ctx,c,q);if e!=nil{break}
-  var reply dnsmessage.Message
-  if reply.Unpack(raw)!=nil||reply.RCode!=dnsmessage.RCodeSuccess{break}
-  if len(reply.Questions)!=1||reply.Questions[0]!=msg.Questions[0]{return netip.Addr{},dnsError}
-  for _,answer:=range reply.Answers{
-   switch ip:=answer.Body.(type){
-   case *dnsmessage.AResource:if typ!=dnsmessage.TypeA{continue};return netip.AddrFrom4(ip.A),nil
-   case *dnsmessage.AAAAResource:if typ!=dnsmessage.TypeAAAA{continue};return netip.AddrFrom16(ip.AAAA).Unmap(),nil
-   }
-  }
+  ips,e:=r.lookupRecords(ctx,host,c,typ)
+  if e!=nil{return netip.Addr{},e}
+  if len(ips)>0{return ips[0],nil}
  }
  return netip.Addr{},dnsError
+}
+
+func (r resolver) lookupRecords(ctx context.Context,host string,c *http.Client,typ dnsmessage.Type)([]netip.Addr,error){
+ name,e:=dnsmessage.NewName(strings.TrimSuffix(host,".")+".");if e!=nil{return nil,e}
+ msg:=dnsmessage.Message{Header:dnsmessage.Header{RecursionDesired:true},Questions:[]dnsmessage.Question{{Name:name,Type:typ,Class:dnsmessage.ClassINET}}}
+ q,e:=msg.Pack();if e!=nil{return nil,e}
+ raw,e:=r.exchange(ctx,c,q);if e!=nil{return nil,e}
+ var reply dnsmessage.Message
+ if reply.Unpack(raw)!=nil||reply.RCode!=dnsmessage.RCodeSuccess||len(reply.Questions)!=1||reply.Questions[0]!=msg.Questions[0]{return nil,dnsError}
+ var ips []netip.Addr
+ for _,answer:=range reply.Answers{
+  switch ip:=answer.Body.(type){
+  case *dnsmessage.AResource:if typ==dnsmessage.TypeA{ips=append(ips,netip.AddrFrom4(ip.A))}
+  case *dnsmessage.AAAAResource:if typ==dnsmessage.TypeAAAA{ips=append(ips,netip.AddrFrom16(ip.AAAA).Unmap())}
+  }
+ }
+ return ips,nil
 }
 func selectDNS(ctx context.Context,mode byte,probe func(context.Context,resolver)bool)(resolver,error){
  if mode>=1&&int(mode)<=len(resolvers){return resolvers[mode-1],nil}

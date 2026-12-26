@@ -123,7 +123,7 @@ public final class Tunnel extends VpnService {
             if(h==2){
                 if(failedSince==0)failedSince=now;
                 long wait=(reality||protocol.equals("Hysteria 2"))?20000:60000;
-                if(now-failedSince>=wait&&now-attemptAt>=Math.min(180000L,wait<<retry)&&physical!=null){
+                if(now-failedSince>=wait&&now-attemptAt>=Math.min(180000L,wait<<retry)&&(!watching||physical!=null)){
                     retry=Math.min(3,retry+1);failedSince=0;
                     reconnectNow();return;
                 }
@@ -137,7 +137,11 @@ public final class Tunnel extends VpnService {
     };
     private final Runnable reconnect=this::reconnectNow;
     private void reconnectNow(){
-        if(stopping||unsupportedGuard||physical==null||replacing)return;
+        if(stopping||unsupportedGuard||replacing)return;
+        if(link.waitForNetwork(watching,physical!=null)){
+            changed=true;
+            return;
+        }
         if(changed)handovers++;
         changed=false;replacing=true;quality=0;
         main.removeCallbacks(observe);

@@ -78,7 +78,7 @@ final class Smoke {
             if(!nextBlob.equals(a.prefs.getString("data2",""))||!"Custom".equals(a.prefs.getString("name2",""))||a.prefs.contains("data3"))throw new AssertionError("subscription refresh");
             a.feeds.detach();
             if(a.prefs.contains("feedUrl")||!a.prefs.contains("data2")||a.prefs.contains("feedKey2"))throw new AssertionError("subscription detach");
-            if(Bridge.subscription("http://127.0.0.1/".getBytes(StandardCharsets.UTF_8))!=null)throw new AssertionError("unsafe feed");
+            if(Bridge.subscription("http://127.0.0.1/".getBytes(StandardCharsets.UTF_8),0)!=null)throw new AssertionError("unsafe feed");
             Log.i("VelaTest","Subscription refresh and detach OK");
             a.prefs.edit().remove("protocol1").putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();

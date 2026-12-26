@@ -22,6 +22,11 @@ final class LinkChange {
     }
     void end(){preparing=false;}
     long delay(long now){return Math.max(0,SETTLE_MS-(now-changedAt));}
+    // A retry can expire before the first network callback. Keep it
+    // pending for onCapabilitiesChanged, unless registration failed.
+    boolean waitForNetwork(boolean watching,boolean online){
+        return watching&&!online;
+    }
     static int checkInterval(int health,long elapsed){
         if(health!=0)return 1500;
         return elapsed<2000?100:elapsed<5000?200:1500;
