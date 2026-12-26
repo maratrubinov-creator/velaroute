@@ -1,7 +1,23 @@
 import subprocess, os, base64, time, pathlib
+def sample_service(label):
+    # Process CPU time over one quiet interval. One full logical core is 100%.
+    script = r"""
+    $ErrorActionPreference='Stop'
+    $p = Get-Process -Name VelaService -ErrorAction Stop
+    if (@($p).Count -ne 1) {throw 'Expected one VPN service'}
+    $start = $p.TotalProcessorTime.TotalMilliseconds
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Start-Sleep -Milliseconds 1500
+    $p.Refresh()
+    $cpu = $p.TotalProcessorTime.TotalMilliseconds - $start
+    $ms = $clock.ElapsedMilliseconds
+    Write-Output "window_ms=$ms cpu_ms=$cpu rss_kib=$([int]($p.WorkingSet64/1024)) private_kib=$([int]($p.PrivateMemorySize64/1024))"
+    """
+    print("Service sample",label,subprocess.check_output(['pwsh','-NoProfile','-Command',script],text=True).strip(),flush=True)
+
 def run(action, expected, data=b''):
     before=time.perf_counter()
-    p=subprocess.run(['dist/VelaEngine.exe',action],input=data,timeout=35)
+    p=subprocess.run(['dist/VelaEngine.exe',action],input=data,timeout=35,env=dict(os.environ,VELA_CI_TIMING="1"))
     if action in ('start','stop'): print("Engine timing", action, round((time.perf_counter()-before)*1000), "ms", flush=True)
     if p.returncode!=expected: raise AssertionError((action,p.returncode,expected))
 import socket
@@ -55,6 +71,7 @@ try:
                 if word in raw: print(word)
         raise
     time.sleep(2)
+    sample_service('AWG')
     run('status',2)
     run('dns-1',17)
     run('update-hy',17)
@@ -133,6 +150,7 @@ try:
         assert state==5, state
         time.sleep(.5)
     assert state==7, 'unreachable server was not detected'
+    sample_service('HY2-unreachable')
     print('HY2 negative connectivity check OK')
     run('dns-3',17)
     assert subprocess.check_output(['dist/VelaEngine.exe','settings']).split()[3]==b'2'

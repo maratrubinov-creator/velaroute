@@ -56,7 +56,7 @@ adb shell am start -W -n "$app/app.velaroute.mobile.Main"
 wait_log UPGRADED
 wait_log PASS
 wait_log "Binding cancel ms="
-adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP|Timing cycle="
+adb logcat -d -s VelaTest:I | grep -E "DoH through|UDP echo|parallel TCP|Resource cycle=|Timing cycle="
 capture home
 tap Настройки
 capture settings
