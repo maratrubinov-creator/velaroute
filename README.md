@@ -9,6 +9,8 @@
 
 ## Разработка
 
+[Старт для агента](START_HERE.md) · [Правила](AGENTS.md) · [Передача разработки](HANDOFF.md)
+
 Код Android находится в `mobile`, код Windows в `windows/awg`. Сборка Android также использует Go-файлы из `windows/awg` через `mobile/stage.py`. При их изменении проверяйте обе платформы.
 
 При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Новые клиенты читают выпуски из `velaroute`. Windows использует Latest. Android выбирает максимальную стабильную версию с APK и update.json среди 30 последних выпусков. Для перехода с 0.19.0 скачайте установщик Windows или APK из таблицы и установите поверх предыдущей версии без удаления данных. Для подписи Android используется прежний `ANDROID_SIGNING`.
@@ -24,7 +26,7 @@
 
 ## Android ARM64 · 0.15.0 (15015)
 
-[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/SHA256SUMS) · [Проверки выпуска](HANDOFF.md) · [Инструкция](mobile/README.md)
+[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/SHA256SUMS) · [Проверки выпуска](HANDOFF.md) · [Инструкция](mobile/PLATFORM-README.md)
 
 Android 8 и новее. Для обновления поверх 0.11.0 используйте ту же подпись. Перед установкой сохраните исходные конфигурации. Постоянная версия устанавливается рядом со старой (6). Отключите прежний VPN и один раз импортируйте исходные конфигурации в новый клиент. Дальше используйте «Настройки → Проверить обновления».
 
