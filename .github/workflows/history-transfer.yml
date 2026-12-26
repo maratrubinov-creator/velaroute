@@ -18,6 +18,10 @@ jobs:
           set -euo pipefail
           test "$GH_REPO" = "$GITHUB_REPOSITORY"
           latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          archive=archive-clients-0.16-0.18
+          mkdir bundles
+          echo 'Архив исходных установщиков, APK, контрольных сумм и сопутствующих файлов. Каждый ZIP содержит один выпуск без пересборки. В RELEASE.md сохранено исходное описание, в SOURCE.txt — тег и коммит. Это исторические версии. Для установки используйте актуальный выпуск.' > archive.md
+          echo >> archive.md
           while read -r os tag sha hashes; do
             source="$GH_REPO-$os"
             test "$(gh api "repos/$source/git/ref/tags/$tag" --jq .object.sha)" = "$sha"
@@ -25,14 +29,13 @@ jobs:
             gh release download "$tag" -R "$source" -D "$tag"
             jq -r 'to_entries[] | (.value|ltrimstr("sha256:"))+"  "+.key' <<< "$hashes" > verify
             (cd "$tag"; sha256sum --check ../verify; sha256sum --check SHA256SUMS)
-            jq -r '.body' source.json | sed "s|github.com/$source/|github.com/$GH_REPO/|g" > notes
-            printf '\n\nАрхив выпуска. Исходный коммит [%s](https://github.com/%s/commit/%s). Файлы перенесены без пересборки.\n' "$sha" "$GH_REPO" "$sha" >> notes
-            if ! gh release view "$tag" >/dev/null 2>&1; then
-              gh release create "$tag" --target "$sha" --latest=false --title "$(jq -r '.name' source.json)" --notes-file notes "$tag"/*
-            fi
-            test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$sha"
-            gh api "repos/$GH_REPO/releases/tags/$tag" | jq -e --argjson hashes "$hashes" '(.assets|map({key:.name,value:.digest})|from_entries)==$hashes'
-            test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$latest"
+            test "$(find "$tag" -type f | wc -l)" = "$(wc -l < verify)"
+            jq -r '.body' source.json > "$tag/RELEASE.md"
+            printf '%s\n%s\n%s\n' "$source" "$tag" "$sha" > "$tag/SOURCE.txt"
+            cp verify "$tag/ORIGINAL-SHA256SUMS"
+            printf -- '- %s · [%s](https://github.com/%s/commit/%s) · `%s`\n' "$os" "$tag" "$GH_REPO" "$sha" "$sha" >> archive.md
+            (cd "$tag"; zip -q -0 "../bundles/$tag.zip" ./*)
+            unzip -tq "bundles/$tag.zip"
           done <<'REFS'
           windows v0.18.0-awg.1 1544d287a6fa26451971e3efc8324335246e99f6 {"dark.png":"sha256:aead0ea53f024f62304a39217061e33697d9ea538812bdb46d4ab6bf696a45bb","preview.png":"sha256:e52605a912cee520b443937c61780a2ac62dbc15e04beb479faa1cd5bbd269b4","settings.png":"sha256:cb1221a9d62f1a837ef639feaad65749f3172c6e26148518da2fa9e6b3c8a3ca","SHA256SUMS":"sha256:cf25320f04b682f325bdda8d07d9a9136dcb3315ed3391b72ed269d767c2114f","VelaRoute-AWG-Setup-x64.exe":"sha256:d745714aee571b50713c352762462d66c2dc3463696bc777c93745b17c84a683","VelaRoute-AWG-Windows-x64.zip":"sha256:573864ff1ec4a4dfb33fdd7b97ffa07dafe8bddc33a727726edcd05fafe439fa"}
           windows v0.17.0-awg.1 9cd6893e0adb9b91bdf646010484137947eb2d7d {"dark.png":"sha256:cff2afed221f0a8dd992507e084d6a2445fca9ac6bf581d817399d1442e2d5ec","preview.png":"sha256:3bb993dfa5091b374c6e010cbe36d90e292799925f774e71ccf2d06bec041ef8","settings.png":"sha256:1206034c815a8ef8923de8c2ea30bec893d3ec827073d6e1beb82b5854cee781","SHA256SUMS":"sha256:abd7d03bde99def864febbc3194528c322574ba136877e012bfd071adcd886a8","VelaRoute-AWG-Setup-x64.exe":"sha256:f4bac02c04a75cf8c8a0dc3f9b3aac51bc34137edde1397690d22196f85c1ec8","VelaRoute-AWG-Windows-x64.zip":"sha256:a2800e1917fd3c8254f303e8a28847477942fed41ee36504d9565188080439eb"}
@@ -41,3 +44,15 @@ jobs:
           android v0.17.0-android.18 4b6a260100c79f9de3306b078ea6d67e57b7af79 {"SHA256SUMS":"sha256:160ab6da44c4e62d4b7dd793ae523158f3b0f7fa5f64924fe6ed59ce6245b9b1","update.json":"sha256:ff0ac765f1bf84cffdfbd08b050d46aa126b7eb2c2ed6e95001fe3dce2178bdc","VelaRoute-Android-arm64-v8a.apk":"sha256:454f0a989eb10e6738d1f3ae7b352fac4ae34930d919543a9c5d20a2a974384e"}
           android v0.16.0-android.17 2118c0247a730ae48ca7c81baf53db743962ea4b {"SHA256SUMS":"sha256:01a388645e2d157fd6308db073ee79816f0190e41fcd22766e898d74c2b567c9","update.json":"sha256:e063a822b895228867def7b185037ebe179bebc0b0c1c9e77fea5c1f583fe432","VelaRoute-Android-arm64-v8a.apk":"sha256:0d587967fd00a3523398f05c8cf2e145116c10a2cc4cbd36a3f43b356dc01d5e"}
           REFS
+          (cd bundles; test "$(ls *.zip | wc -l)" = 6; sha256sum *.zip > SHA256SUMS)
+          if ! gh release view "$archive" >/dev/null 2>&1; then
+            gh release create "$archive" --target e5811a9227699f22a5ecb87cd8d540496e185cfa --prerelease --latest=false --title 'VelaRoute · архив 0.16.0–0.18.0 · Windows и Android' --notes-file archive.md bundles/*
+          fi
+          gh release download "$archive" -D restored
+          cmp bundles/SHA256SUMS restored/SHA256SUMS
+          (cd restored; sha256sum -c SHA256SUMS)
+          for file in restored/*.zip; do
+            unzip -qo "$file" -d "$file.contents"
+            (cd "$file.contents"; sha256sum -c ORIGINAL-SHA256SUMS)
+          done
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$latest"
