@@ -164,29 +164,20 @@ jobs:
           pathlib.Path('update.json').write_text(json.dumps(dict(code=int(m[1]),version=version,sha256=pathlib.Path('SHA256SUMS').read_text().split()[0])))
           pathlib.Path('../tag').write_text('v'+version)
           PY
-      - name: Publish only signed APK and update metadata to public repository
-        env:
-          GH_TOKEN: ${{ secrets.ANDROID_PUBLISH_TOKEN }}
-          GH_REPO: maratrubinov-creator/velaroute-android
-        run: |
-          set -euo pipefail
-          test -n "$GH_TOKEN" || { echo "Missing ANDROID_PUBLISH_TOKEN"; exit 1; }
-          tag=$(cat tag)
-          cd dist
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --latest --title "VelaRoute $tag · Android ARM64" --notes "Android 8+. Установка обновлений через настройки VelaRoute." VelaRoute-Android-arm64-v8a.apk SHA256SUMS update.json
-          fi
-          gh release download "$tag" -D verify
-          cmp update.json verify/update.json
-          (cd verify && sha256sum -c ../SHA256SUMS)
-          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/latest/download/update.json" | cmp - update.json
-      - name: Mirror Android without replacing Windows Latest
+      - name: Publish verified Android assets without replacing Windows Latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag=$(cat tag)
-          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "VelaRoute $tag · Android ARM64" --notes-file mobile/README.md dist/VelaRoute-Android-arm64-v8a.apk dist/SHA256SUMS dist/update.json
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "VelaRoute $tag · Android ARM64" --notes-file mobile/RELEASE.md dist/VelaRoute-Android-arm64-v8a.apk dist/SHA256SUMS dist/update.json
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release download "$tag" -D verify
+          cmp dist/update.json verify/update.json
+          cmp dist/SHA256SUMS verify/SHA256SUMS
+          (cd verify && sha256sum -c ../dist/SHA256SUMS)
           test "$latest" = "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
