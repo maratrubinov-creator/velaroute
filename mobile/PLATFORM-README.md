@@ -2,7 +2,7 @@
 
 VPN-клиент для Android 8.0 и новее (ARM64) с поддержкой **AmneziaWG**, **Hysteria 2** и **VLESS REALITY**. Для подключения понадобится профиль вашего сервера или провайдера VPN.
 
-[**Скачать APK для Android ARM64**](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.19.1-android.21/VelaRoute-Android-arm64-v8a.apk) · [Все версии](https://github.com/maratrubinov-creator/velaroute/releases) · [Версия для Windows](https://github.com/maratrubinov-creator/velaroute)
+[**Скачать APK для Android ARM64**](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.19.2-android.22/VelaRoute-Android-arm64-v8a.apk) · [Все версии](https://github.com/maratrubinov-creator/velaroute/releases) · [Версия для Windows](https://github.com/maratrubinov-creator/velaroute)
 
 [![Сборка и тесты](https://github.com/maratrubinov-creator/velaroute/actions/workflows/android-vpn.yml/badge.svg?branch=main)](https://github.com/maratrubinov-creator/velaroute/actions/workflows/android-vpn.yml)
 

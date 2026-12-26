@@ -1,15 +1,15 @@
 # VelaRoute · передача разработки
 
-## Контрольная точка 0.19.1 · 26 декабря 2026
+## Контрольная точка 0.19.2 · 26 декабря 2026
 
-[Исходники после PR №25](https://github.com/maratrubinov-creator/velaroute/commit/a331d8e8743dc42960ebb022202a81d605da13ad) и оба канала обновлений находятся в публичном `velaroute`. Отдельные репозитории платформ удалены. Для перехода с 0.19.0 сохраните исходные профили и вручную установите 0.19.1 поверх текущей версии.
+[Изменения PR №26](https://github.com/maratrubinov-creator/velaroute/pull/26) и оба канала обновлений находятся в публичном `velaroute`. Отдельные репозитории платформ удалены. Для перехода с 0.19.0 сохраните исходные профили и вручную установите 0.19.2 поверх текущей версии.
 
 | Платформа | Выпуск | Что проверяет клиент |
 |---|---|---|
-| Windows x64 | [v0.19.1-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.1-awg.1) | Latest, установщик EXE и SHA256SUMS |
-| Android ARM64 | [v0.19.1-android.21](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.1-android.21) | Максимальная стабильная версия с APK и update.json среди 30 последних выпусков |
+| Windows x64 | [v0.19.2-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.2-awg.1) | Latest, размер EXE и SHA-256 из API GitHub |
+| Android ARM64 | [v0.19.2-android.22](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.2-android.22) | Максимальная стабильная версия с APK и update.json среди 30 последних выпусков |
 
-Windows сохраняет локальные имена при обновлении подписки. Android восстанавливает сеанс Xray и повторно проверяет APK после возврата из настроек. Уточнена проверка REALITY. В [архиве 0.16–0.18](https://github.com/maratrubinov-creator/velaroute/releases/tag/archive-clients-0.16-0.18) находятся шесть ZIP и SHA256SUMS.
+В 0.19.2 исправлены выбор DNS, повтор подключения Android и проверки обновлений. Подробности в [истории выпусков](CHANGELOG.md). В [архиве 0.16–0.18](https://github.com/maratrubinov-creator/velaroute/releases/tag/archive-clients-0.16-0.18) находятся шесть ZIP и SHA256SUMS.
 
 ## Решения владельца
 
@@ -41,7 +41,7 @@ Windows сохраняет локальные имена при обновлен
 ## Открытые проверки
 
 - Перед 1.0.0 провести аудит и стабилизацию. Проверить подключение и остановку всех трёх протоколов, смену сети, восстановление текущего профиля, подписки и работу Telegram, YouTube и Speedtest.
-- В [PR №21](https://github.com/maratrubinov-creator/velaroute/pull/21) зафиксировано предупреждение Play Protect примерно с 0.16.0. Причина и отправка апелляции не подтверждены. Отдельно проверить подписанный APK 0.19.1 на устройстве.
+- В [PR №21](https://github.com/maratrubinov-creator/velaroute/pull/21) зафиксировано предупреждение Play Protect примерно с 0.16.0. Причина и отправка апелляции не подтверждены. Отдельно проверить подписанный APK 0.19.2 на устройстве.
 
 ## Восстановление
 
