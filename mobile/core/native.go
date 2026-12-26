@@ -51,7 +51,12 @@ func(h *idleHeap) schedule(){
  time.AfterFunc(500*time.Millisecond,func(){
   var m runtime.MemStats
   runtime.ReadMemStats(&m)
-  trim(m.HeapSys-m.HeapReleased,debug.FreeOSMemory)
+  trim(m.HeapSys-m.HeapReleased,func(){
+   // First age out pooled packet buffers, then collect the previous
+   // generation and return idle spans if no new session has started.
+   runtime.GC()
+   trim(m.HeapSys-m.HeapReleased,debug.FreeOSMemory)
+  })
  })
 }
 
