@@ -136,7 +136,9 @@ func prepareWith(parent context.Context,raw string,mode byte,validate bool)(*pla
  p.Host=host
  if validate{return p,n.Protocol,nil}
  ctx,cancel:=context.WithTimeout(parent,9*time.Second);defer cancel()
- r,ip,e:=resolveEndpoint(ctx,host,mode,p.HY.Host!="",func(ctx context.Context,r resolver,host string)(netip.Addr,error){return r.lookup(ctx,host)})
+ r,ip,e:=resolveRoutedEndpoint(ctx,host,mode,p.HY.Host!="",resolverLookup,func(r resolver,ip netip.Addr)bool{
+  return len(tunnelServers(n.Addresses,allowed,r,ip))!=0
+ })
  if e!=nil||ip.Zone()!=""||!ip.IsGlobalUnicast(){return nil,"",invalid}
  n.Endpoint=ip.String();p.IP=ip;p.DNS=r;p.AutoDNS=mode==0
  if port!=""{p.UAPI+="endpoint="+net.JoinHostPort(ip.String(),port)+"\n"}
@@ -145,13 +147,19 @@ func prepareWith(parent context.Context,raw string,mode byte,validate bool)(*pla
   exclude(prefix,ip,&n.Routes)
   if len(n.Routes)>512{return nil,"",invalid}
  }
- for _,s:=range []string{r.V4,r.V6}{
-  a:=netip.MustParseAddr(s)
-  reachable:=false
-  for _,addr:=range n.Addresses{if netip.MustParsePrefix(addr).Addr().BitLen()==a.BitLen(){reachable=true}}
-  for _,prefix:=range allowed{if reachable&&prefix.Contains(a)&&ip!=a{n.Servers=append(n.Servers,s);break}}
- }
+ n.Servers=tunnelServers(n.Addresses,allowed,r,ip)
  if len(n.Servers)==0||len(n.Routes)==0{return nil,"",invalid}
  if n.Full{for _,a:=range n.Addresses{ip:=netip.MustParsePrefix(a).Addr();if ip.Is4(){p.Source=ip;break}}}
  data,e:=json.Marshal(n);return p,string(data),e
+}
+
+func tunnelServers(addresses []string,allowed []netip.Prefix,r resolver,ip netip.Addr) []string {
+ var servers []string
+ for _,s:=range []string{r.V4,r.V6}{
+  a:=netip.MustParseAddr(s)
+  reachable:=false
+  for _,addr:=range addresses{if netip.MustParsePrefix(addr).Addr().BitLen()==a.BitLen(){reachable=true}}
+  for _,prefix:=range allowed{if reachable&&prefix.Contains(a)&&ip!=a{servers=append(servers,s);break}}
+ }
+ return servers
 }

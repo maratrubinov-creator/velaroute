@@ -30,12 +30,13 @@ final class Subscriptions {
         if(input!=null&&prefs().contains("feedUrl")){a.toast("Сначала отключите прежнюю подписку в настройках");return;}
         final String old=prefs().getString("feedUrl",null);
         if(input==null&&old==null){a.toast("Сначала добавьте подписку");return;}
+        final int dns=prefs().getInt("dns",0);
         busy=true;
         if(!auto)a.toast("Загрузка подписки…");
         new Thread(()->{
             try{
                 byte[] url=input==null?Vault.open(old):input.trim().getBytes(StandardCharsets.UTF_8);
-                byte[] result=Bridge.subscription(url);
+                byte[] result=Bridge.subscription(url,dns);
                 if(result==null)throw new Exception();
                 JSONArray entries=new JSONArray(new String(result,StandardCharsets.UTF_8));
                 Arrays.fill(result,(byte)0);

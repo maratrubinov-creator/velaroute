@@ -62,7 +62,8 @@ func syncFeed(cmd,link string)int{
   if os.Remove(feedPath())!=nil{return 18}
   return 205
  }
- items,e:=downloadFeed(f.URL);if e!=nil{return 204}
+ mode,e:=dnsMode(root);if e!=nil{return 204}
+ items,e:=downloadFeed(f.URL,mode);if e!=nil{return 204}
  return applyFeed(cmd,f,current,items)
 }
 func applyFeed(cmd string,f feedState,current []byte,items []feedItem)int{

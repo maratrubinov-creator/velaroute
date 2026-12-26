@@ -121,9 +121,13 @@ final class Updates {
             org.json.JSONArray assets=item.getJSONArray("assets");
             boolean apk=false,meta=false;
             for(int j=0;j<assets.length();j++){
-                String name=assets.getJSONObject(j).optString("name");
-                apk|=APK.equals(name);
-                meta|="update.json".equals(name);
+                JSONObject asset=assets.getJSONObject(j);
+                if(!"uploaded".equals(asset.optString("state")))continue;
+                long size=asset.optLong("size",-1);
+                if(size<=0)continue;
+                String name=asset.optString("name");
+                apk|=APK.equals(name)&&size<=128L*1024*1024;
+                meta|="update.json".equals(name)&&size<=16384;
             }
             if(!apk||!meta)continue;
             String[] parts=tag.substring(1).replace("-android.",".").split("[.]");

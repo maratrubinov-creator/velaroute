@@ -311,7 +311,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.1 (21)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.2 (22)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Проверить DNS",if(testingDNS)"Проверка…" else if(active)"Сначала отключите VPN" else "Cloudflare, Quad9 и Google · HTTPS"){
                     if(active||locked)a.toast("Сначала отключите VPN")
                     else if(!testingDNS)confirm("Проверить DNS?","Запрос example.com без VPN. Три DNS-сервиса увидят ваш IP.","Проверить"){a.testDNS()}
@@ -355,7 +355,7 @@ class VelaUi(private val a:Main) {
         }
         rename?.let{p->
             var value by remember(p.id){mutableStateOf(p.label)}
-            val ok=value.isNotBlank()&&value.trim().length<=64&&!value.contains("://")&&!value.any{it.isISOControl()}
+            val ok=value.isNotBlank()&&Main.validTitle(value)
             AlertDialog(onDismissRequest={rename=null},title={Text("Название профиля")},
                 text={OutlinedTextField(value,{value=it},label={Text("Название")},singleLine=true,isError=!ok)},
                 confirmButton={TextButton(enabled=ok&&!active,onClick={

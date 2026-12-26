@@ -24,3 +24,10 @@ func TestNativeAndPremium(t *testing.T){
  if _,err:=parse("vpn://"+base64.RawURLEncoding.EncodeToString([]byte(s+"PostUp = bad")));err!=unsupported{t.Fatal("script")}
  if _,err:=parse(`{"api_endpoint":"https://example.invalid"}`);err!=subscription{t.Fatal("subscription")}
 }
+
+func TestProfileDisplayTitle(t *testing.T){
+ for _,s:=range []string{"a\u202eb","a\u2028b","a\u2029b","a\tb","a\nb"}{
+  if safeTitle(s)!=""{t.Fatal("unsafe profile title")}
+ }
+ if safeTitle("Север №1")!="Север №1"{t.Fatal("ordinary name rejected")}
+}

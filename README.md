@@ -1,11 +1,11 @@
 # VelaRoute
 
-Исходники Windows x64 и Android ARM64 версии 0.19.1 объединены в одном дереве. Клиенты поддерживают AmneziaWG, Hysteria 2 и VLESS REALITY. Версия исходников не гарантирует, что соответствующая сборка уже опубликована.
+Исходники Windows x64 и Android ARM64 версии 0.19.2 объединены в одном дереве. Клиенты поддерживают AmneziaWG, Hysteria 2 и VLESS REALITY. Версия исходников не гарантирует, что соответствующая сборка уже опубликована.
 
 | Платформа | Установка и настройка | Действующий канал обновлений |
 |---|---|---|
 | Windows | [Руководство](windows/awg/PLATFORM-README.md) | [Установщик и контрольные суммы](https://github.com/maratrubinov-creator/velaroute/releases/latest) |
-| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.1-android.21) |
+| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.2-android.22) |
 
 ## Разработка
 

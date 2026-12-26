@@ -17,9 +17,16 @@ final class Smoke {
             for(String tag:new String[]{"v0.19.0-awg.1","v0.9.0-android.3","v0.19.0-android.20","v0.19.0-android.9","v1.0.0-android.1","v2.0.0-android.1"}){
                 releases.put(new org.json.JSONObject().put("tag_name",tag).put("draft",false)
                     .put("prerelease",tag.startsWith("v1.")).put("assets",new org.json.JSONArray()
-                    .put(new org.json.JSONObject().put("name",Updates.APK))
-                    .put(new org.json.JSONObject().put("name",tag.startsWith("v2.")?"other":"update.json"))));
+                    .put(new org.json.JSONObject().put("name",Updates.APK).put("state","uploaded").put("size",1024))
+                    .put(new org.json.JSONObject().put("state","uploaded").put("size",125).put("name",tag.startsWith("v2.")?"other":"update.json"))));
             }
+            for(String state:new String[]{"starter","uploaded"}){
+                releases.put(new org.json.JSONObject().put("tag_name","v3.0.0-android.30")
+                    .put("draft",false).put("prerelease",false).put("assets",new org.json.JSONArray()
+                    .put(new org.json.JSONObject().put("name",Updates.APK).put("state",state).put("size","starter".equals(state)?1024:0))
+                    .put(new org.json.JSONObject().put("name","update.json").put("state","uploaded").put("size",125))));
+            }
+            if(Main.validTitle("Test\u202Etxt")||Main.validTitle("North\nSouth")||!Main.validTitle("Север №1"))throw new AssertionError("profile title");
             if(!"v0.19.0-android.20".equals(Updates.androidTag(releases)))throw new AssertionError("Android channel");
             byte[] hy="hy2://test@192.0.2.9:443?sni=example.org".getBytes(StandardCharsets.UTF_8);
             android.content.pm.PackageInfo current=new Updates(a).installed();
@@ -64,6 +71,13 @@ final class Smoke {
             if(!"AmneziaWG".equals(Bridge.prepare(raw,-1)))throw new AssertionError();
             String encrypted=Vault.seal(raw), hyBlob=Vault.seal(hy);
             if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError();
+            byte[] altered=android.util.Base64.decode(encrypted,android.util.Base64.NO_WRAP);
+            altered[altered.length-1]^=1;
+            for(String bad:new String[]{"AA==",android.util.Base64.encodeToString(altered,android.util.Base64.NO_WRAP)}){
+                try{Vault.open(bad);throw new AssertionError("damaged profile accepted");}
+                catch(java.security.GeneralSecurityException expected){}
+            }
+            if(!Arrays.equals(raw,Vault.open(encrypted)))throw new AssertionError("original profile lost");
             String feedUrl=Vault.seal("https://example.org/private-test-token".getBytes(StandardCharsets.UTF_8));
             java.util.List<String[]> feed=new java.util.ArrayList<>();
             feed.add(new String[]{"north","North","Hysteria 2",hyBlob});
@@ -78,7 +92,7 @@ final class Smoke {
             if(!nextBlob.equals(a.prefs.getString("data2",""))||!"Custom".equals(a.prefs.getString("name2",""))||a.prefs.contains("data3"))throw new AssertionError("subscription refresh");
             a.feeds.detach();
             if(a.prefs.contains("feedUrl")||!a.prefs.contains("data2")||a.prefs.contains("feedKey2"))throw new AssertionError("subscription detach");
-            if(Bridge.subscription("http://127.0.0.1/".getBytes(StandardCharsets.UTF_8))!=null)throw new AssertionError("unsafe feed");
+            if(Bridge.subscription("http://127.0.0.1/".getBytes(StandardCharsets.UTF_8),0)!=null)throw new AssertionError("unsafe feed");
             Log.i("VelaTest","Subscription refresh and detach OK");
             a.prefs.edit().remove("protocol1").putString("data1",encrypted).putString("name1","AmneziaWG").putString("data2",hyBlob).putString("name2","Hysteria 2").putInt("count",2)
                 .putInt("selected",1).putInt("theme",1).putInt("dns",2).commit();

@@ -79,3 +79,15 @@ func TestPlanGuardFamilies(t *testing.T) {
   if err!=nil||strings.Contains(plan,"\"Full\":true")!=strings.HasPrefix(routes,"0.0.0.0/0"){t.Fatal(routes,err)}
  }
 }
+
+func TestAutoDNSRespectsRoutes(t *testing.T){
+ addr:=[]string{"10.4.0.2/32"}
+ routes:=[]netip.Prefix{netip.MustParsePrefix("9.9.9.9/32")}
+ usable:=func(r resolver,ip netip.Addr)bool{return len(tunnelServers(addr,routes,r,ip))>0}
+ lookup:=func(context.Context,resolver,string)(netip.Addr,error){return netip.MustParseAddr("192.0.2.1"),nil}
+ for _,host:=range []string{"vpn.example.com","192.0.2.9"}{
+  r,_,err:=resolveRoutedEndpoint(context.Background(),host,0,false,lookup,usable)
+  if err!=nil||r!=resolvers[1]{t.Fatal("unrouted DNS selected",host)}
+ }
+ if _,_,err:=resolveRoutedEndpoint(context.Background(),"9.9.9.9",0,false,lookup,usable);err==nil{t.Fatal("endpoint used as DNS")}
+}

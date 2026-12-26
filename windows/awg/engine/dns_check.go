@@ -17,6 +17,12 @@ type lookupFunc func(context.Context,resolver,string)(netip.Addr,error)
 // Race only when the preferred provider is slow. For a HY2 literal the
 // tunnel itself can select a working DNS without a preflight network trip.
 func resolveEndpoint(ctx context.Context,host string,mode byte,hy bool,lookup lookupFunc)(resolver,netip.Addr,error){
+ return resolveRoutedEndpoint(ctx,host,mode,hy,lookup,nil)
+}
+
+// Only auto selection may retry another provider. For literal endpoints
+// the lookup result is a probe, not the address excluded from the TUN.
+func resolveRoutedEndpoint(ctx context.Context,host string,mode byte,hy bool,lookup lookupFunc,usable func(resolver,netip.Addr)bool)(resolver,netip.Addr,error){
  if int(mode)>len(resolvers){return resolver{},netip.Addr{},dnsError}
  if ctx.Err()!=nil{return resolver{},netip.Addr{},ctx.Err()}
  ip,parseErr:=netip.ParseAddr(host)
@@ -25,7 +31,10 @@ func resolveEndpoint(ctx context.Context,host string,mode byte,hy bool,lookup lo
   if parseErr==nil{return r,ip.Unmap(),nil}
   addr,err:=lookup(ctx,r,host);return r,addr,err
  }
- if parseErr==nil&&hy{return resolvers[0],ip.Unmap(),nil}
+ if parseErr==nil&&hy{
+  for _,r:=range resolvers{if usable==nil||usable(r,ip.Unmap()){return r,ip.Unmap(),nil}}
+  return resolver{},netip.Addr{},dnsError
+ }
  target:=host
  if parseErr==nil{target="example.com"}
  type answer struct{r resolver;ip netip.Addr;err error}
@@ -41,8 +50,9 @@ func resolveEndpoint(ctx context.Context,host string,mode byte,hy bool,lookup lo
    if ctx.Err()!=nil{return resolver{},netip.Addr{},ctx.Err()}
    finished++
    if a.err==nil&&a.ip.IsGlobalUnicast(){
-    if parseErr==nil{return a.r,ip.Unmap(),nil}
-    return a.r,a.ip,nil
+    addr:=a.ip.Unmap()
+    if parseErr==nil{addr=ip.Unmap()}
+    if usable==nil||usable(a.r,addr){return a.r,addr,nil}
    }
   case <-timer.C:
   }

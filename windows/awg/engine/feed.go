@@ -11,6 +11,7 @@ import (
  "strings"
  "time"
  "unicode/utf8"
+ "golang.org/x/net/dns/dnsmessage"
 )
 
 type feedItem struct{ Title, Raw string }
@@ -63,14 +64,47 @@ func feedPublic(ip netip.Addr)bool{
  }
  return true
 }
-func downloadFeed(s string)([]feedItem,error){
+func feedLookup(ctx context.Context,r resolver,host string)[]netip.Addr{
+ client:=r.transport(nil);defer client.CloseIdleConnections()
+ var ips []netip.Addr
+ for _,typ:=range []dnsmessage.Type{dnsmessage.TypeA,dnsmessage.TypeAAAA}{
+  rows,_:=r.lookupRecords(ctx,host,client,typ)
+  ips=append(ips,rows...)
+ }
+ return ips
+}
+
+// Only the hostname is sent to DoH. Dial a checked literal, keeping the
+// original URL for certificate verification. Never retry via system DNS.
+func feedAddresses(ctx context.Context,host string,mode byte,lookup func(context.Context,resolver,string)[]netip.Addr)([]netip.Addr,error){
+ if int(mode)>len(resolvers)||ctx.Err()!=nil{return nil,invalid}
+ if ip,e:=netip.ParseAddr(host);e==nil{
+  if !feedPublic(ip){return nil,invalid}
+  return []netip.Addr{ip.Unmap()},nil
+ }
+ if profileHost(host)==""{return nil,invalid}
+ providers:=resolvers[:]
+ if mode!=0{providers=providers[mode-1:mode]}
+ for _,r:=range providers{
+  timeout:=2500*time.Millisecond
+  if mode!=0{timeout=6*time.Second}
+  sub,cancel:=context.WithTimeout(ctx,timeout)
+  ips:=lookup(sub,r,host)
+  cancel()
+  if ctx.Err()!=nil{return nil,ctx.Err()}
+  var safe []netip.Addr
+  for _,ip:=range ips{if feedPublic(ip){safe=append(safe,ip.Unmap())}}
+  if len(safe)>0{return safe,nil}
+ }
+ return nil,invalid
+}
+func downloadFeed(s string,mode byte)([]feedItem,error){
  if !feedURL(s){return nil,invalid}
  ctx,cancel:=context.WithTimeout(context.Background(),12*time.Second);defer cancel()
  tr:=&http.Transport{DisableKeepAlives:true,MaxResponseHeaderBytes:32768,DialContext:func(ctx context.Context,network,addr string)(net.Conn,error){
   host,port,e:=net.SplitHostPort(addr);if e!=nil{return nil,invalid}
-  ips,e:=net.DefaultResolver.LookupNetIP(ctx,"ip",host);if e!=nil{return nil,invalid}
+  ips,e:=feedAddresses(ctx,host,mode,feedLookup);if e!=nil{return nil,invalid}
   for _,ip:=range ips{
-   if !feedPublic(ip){continue}
    d:=net.Dialer{Timeout:4*time.Second}
    if c,e:=d.DialContext(ctx,"tcp",net.JoinHostPort(ip.String(),port));e==nil{return c,nil}
   }

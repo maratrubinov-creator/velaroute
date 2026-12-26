@@ -175,6 +175,13 @@ public final class Main extends ComponentActivity {
         }
         edit.apply();ui.reload();
     }
+    static boolean validTitle(String name){
+        if(name.trim().length()>64||name.contains("://"))return false;
+        return name.codePoints().noneMatch(c->Character.isISOControl(c)
+            ||Character.getType(c)==Character.FORMAT
+            ||Character.getType(c)==Character.LINE_SEPARATOR
+            ||Character.getType(c)==Character.PARAGRAPH_SEPARATOR);
+    }
     String save(String name,String raw){
         byte[] data=raw.trim().getBytes(StandardCharsets.UTF_8);
         try{
@@ -183,7 +190,7 @@ public final class Main extends ComponentActivity {
             if(type==null)return "Проверьте формат профиля";
             int id=prefs.getInt("count",0)+1;
             String title=name.trim();
-            if(title.contains("://")||title.length()>64)return "Проверьте название";
+            if(!validTitle(name))return "Проверьте название";
             if(title.isEmpty())title=type+" №"+id;
             prefs.edit().putString("data"+id,Vault.seal(data)).putString("name"+id,title).putString("protocol"+id,type)
                 .putInt("count",id).putInt("selected",active?selected():id).apply();

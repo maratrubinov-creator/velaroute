@@ -4,6 +4,9 @@ public final class LinkChangeTest {
     private static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
         LinkChange link=new LinkChange();
+        check(link.waitForNetwork(true,false));
+        check(!link.waitForNetwork(true,true));
+        check(!link.waitForNetwork(false,false));
         long first=link.snapshot();
         check(link.begin(first));
         check(link.change(1000));
