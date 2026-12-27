@@ -61,4 +61,4 @@ VPN-клиент для Windows 10 и 11 (x64) с поддержкой **Amnezia
 
 При сообщении об ошибке укажите версию приложения, версию ОС, протокол и шаги воспроизведения. Не публикуйте ключи, ссылки подключения и полные конфигурации.
 
-[Лицензия GNU GPL v3](https://github.com/maratrubinov-creator/velaroute/blob/main/LICENSE)
+[Лицензия MIT](https://github.com/maratrubinov-creator/velaroute/blob/main/LICENSE)

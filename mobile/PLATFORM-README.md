@@ -63,4 +63,4 @@ VPN-клиент для Android 8.0 и новее (ARM64) с поддержко�
 
 При сообщении об ошибке укажите версию приложения, версию ОС, протокол и шаги воспроизведения. Не публикуйте ключи, ссылки подключения и полные конфигурации.
 
-[Лицензия GNU GPL v3](https://github.com/maratrubinov-creator/velaroute/blob/main/LICENSE)
+[Лицензия MIT](https://github.com/maratrubinov-creator/velaroute/blob/main/LICENSE)

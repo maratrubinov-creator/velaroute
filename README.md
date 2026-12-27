@@ -1,109 +1,129 @@
+<div align="center">
+
 # VelaRoute
 
-Исходники Windows x64 и Android ARM64 версии 0.19.3 объединены в одном дереве. Клиенты поддерживают AmneziaWG, Hysteria 2 и VLESS REALITY. Версия исходников не гарантирует, что соответствующая сборка уже опубликована.
+**Нативный VPN-клиент для Windows x64 и Android ARM64 с поддержкой AmneziaWG, Hysteria 2 и VLESS REALITY**
 
-| Платформа | Установка и настройка | Действующий канал обновлений |
-|---|---|---|
-| Windows | [Руководство](windows/awg/PLATFORM-README.md) | [Установщик и контрольные суммы](https://github.com/maratrubinov-creator/velaroute/releases/latest) |
-| Android | [Руководство](mobile/PLATFORM-README.md) | [APK и сведения о выпуске](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.3-android.23) |
+<p>
+  <strong>Русский</strong> · <a href="README.en.md">English</a>
+</p>
 
-## Разработка
+<p>
+  <a href="https://github.com/maratrubinov-creator/velaroute/releases/latest"><img src="https://img.shields.io/github/v/release/maratrubinov-creator/velaroute?style=flat-square&label=release&color=0078d4" alt="Release"></a>
+  <a href="https://github.com/maratrubinov-creator/velaroute/actions/workflows/windows-awg.yml"><img src="https://img.shields.io/github/actions/workflow/status/maratrubinov-creator/velaroute/windows-awg.yml?branch=main&style=flat-square&label=Windows%20CI" alt="Windows CI"></a>
+  <a href="https://github.com/maratrubinov-creator/velaroute/actions/workflows/android-vpn.yml"><img src="https://img.shields.io/github/actions/workflow/status/maratrubinov-creator/velaroute/android-vpn.yml?branch=main&style=flat-square&label=Android%20CI" alt="Android CI"></a>
+  <img src="https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20Android%20ARM64-555?style=flat-square" alt="Windows x64 | Android ARM64">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
+</p>
 
-[Старт для агента](START_HERE.md) · [Правила](AGENTS.md) · [Передача разработки](HANDOFF.md)
+<p>
+  <a href="#загрузки-и-руководства">Загрузки</a> ·
+  <a href="#возможности">Возможности</a> ·
+  <a href="#архитектура">Архитектура</a> ·
+  <a href="#быстрый-старт">Быстрый старт</a> ·
+  <a href="#разработка-и-структура">Разработка</a> ·
+  <a href="#архив-прототипов">Архив</a>
+</p>
 
-Код Android находится в `mobile`, код Windows в `windows/awg`. Сборка Android также использует Go-файлы из `windows/awg` через `mobile/stage.py`. При их изменении проверяйте обе платформы.
+<br>
 
-При проверке pull request сценарии `android-vpn.yml` и `windows-awg.yml` собирают и тестируют клиенты без публикации. Новые клиенты читают выпуски из `velaroute`. Windows использует Latest. Android выбирает максимальную стабильную версию с APK и update.json среди 30 последних выпусков. Для перехода с 0.19.0 скачайте установщик Windows или APK из таблицы и установите поверх предыдущей версии без удаления данных. Для подписи Android используется прежний `ANDROID_SIGNING`.
+<img src="docs/screens/awg-windows.png" alt="VelaRoute для Windows (тестовые профили)" width="90%">
 
-## Архив инструкций до объединения
+<sub>На снимке показаны тестовые данные.</sub>
 
-<details>
-<summary>Версия 0.15.0 и ранние прототипы</summary>
+</div>
 
-Клиент AmneziaWG 3.1 и Hysteria 2 для Windows x64 и Android ARM64. Обе платформы используют оригинальные ядра протоколов. Прототипы VLESS находятся в архивном разделе.
+---
 
-[Старт для нового чата](START_HERE.md) · [Состояние и передача проекта](HANDOFF.md) · [История версий](CHANGELOG.md)
+## Загрузки и руководства
 
-## Android ARM64 · 0.15.0 (15015)
+Исходники Windows x64 и Android ARM64 версии **0.19.3** объединены в одном репозитории. Версия исходников в `main` не гарантирует, что соответствующая сборка уже опубликована.
 
-[Скачать APK](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/VelaRoute-Android-arm64-v8a.apk) · [Контрольная сумма](https://github.com/maratrubinov-creator/velaroute-android/releases/download/v0.15.0-android.15/SHA256SUMS) · [Проверки выпуска](HANDOFF.md) · [Инструкция](mobile/PLATFORM-README.md)
-
-Android 8 и новее. Для обновления поверх 0.11.0 используйте ту же подпись. Перед установкой сохраните исходные конфигурации. Постоянная версия устанавливается рядом со старой (6). Отключите прежний VPN и один раз импортируйте исходные конфигурации в новый клиент. Дальше используйте «Настройки → Проверить обновления».
-
-Выберите «Добавить профиль», импортируйте конфигурацию, нажмите «Подключить» и подтвердите разрешение VPN. Для удаления отключите VPN и выберите «⋮ → Удалить» рядом с профилем. Скриншоты доступны за исключением окна ввода ключа.
-
-## VelaRoute AWG · Windows x64
-
-**[Скачать установщик Windows x64](https://github.com/maratrubinov-creator/velaroute-windows/releases/download/v0.15.0-awg.1/VelaRoute-AWG-Setup-x64.exe)** · [Портативная версия](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.15.0-awg.1/VelaRoute-AWG-Windows-x64.zip) · [SHA256SUMS](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.15.0-awg.1/SHA256SUMS) · [Описание v0.15.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.15.0-awg.1) · [Проверки выпуска](HANDOFF.md)
+| Платформа | Скачать | Подробная инструкция | Канал обновлений |
+| --- | --- | --- | --- |
+| **Windows 10 / 11 (x64)** | [VelaRoute-AWG-Setup-x64.exe](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) | [Руководство Windows](windows/awg/PLATFORM-README.md) | `Latest` среди [выпусков](https://github.com/maratrubinov-creator/velaroute/releases) |
+| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.3-android.23 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.3-android.23) | [Руководство Android](mobile/PLATFORM-README.md) | Максимальная стабильная версия с APK и `update.json` |
 
 > [!WARNING]
-> Тестовая сборка. Установщик без цифровой подписи. Требуются права администратора. Шифрованный обмен проверен между тестовыми узлами. Внешний сервер, полный маршрут и отсутствие утечек DNS и IPv6 требуют проверки.
+> Установщик Windows не имеет цифровой подписи Authenticode и требует прав администратора — система может показать предупреждение о неизвестном издателе. Для перехода с версии 0.19.0 установите новый установщик или APK поверх предыдущей версии без удаления данных.
 
-![Окно VelaRoute с тестовыми профилями](docs/screens/awg-windows.png)
+---
 
-Окно по умолчанию развёрнуто. Дважды щёлкните по заголовку, чтобы изменить размер. На снимке тестовые данные.
+## Возможности
 
-### Быстрый запуск
-
-1. Отключите другой VPN. Закройте предыдущий клиент и запустите установщик. Для портативной версии распакуйте ZIP в отдельную папку и запустите `VelaRoute.exe`. Устанавливать AmneziaVPN не требуется.
-2. Выберите файл `.conf` или готовый профиль JSON. Можно вставить многострочный текст конфигурации, `vpn://`, `amneziawg://` или прямую HTTPS-ссылку на профиль и нажать **Добавить**. Для текста используйте Ctrl+V или **Вставить**. Имя берётся из файла, данных ключа или комментария перед `[Peer]`. Загрузка однократная, до 1 МБ, без перенаправлений.
-3. Выберите профиль и нажмите **Подключить**. Для остановки нажмите ту же кнопку. Перед сменой профиля отключите туннель.
-
-**Обновление и удаление.** Отключите туннель и нажмите «Обновления». С версии 0.11.0 установщик доступен без входа. Для обновления отдельных компонентов из закрытого репозитория нужен GitHub CLI. Удаление через «Установленные приложения» сохраняет профили.
-
-**Hysteria 2 (экспериментально).** Вставьте ссылку `hy2://` или `hysteria2://` и нажмите «Добавить». Поддерживаются TLS с проверкой сертификата, SNI, `alpn=h3`, `security=tls`, Salamander и один порт. Для проверки Hysteria 2 клиент запрашивает example.com через DoH внутри туннеля. Положительный ответ подтверждает этот маршрут. Доступность остальных сайтов проверяется отдельно. [Оригинальное ядро Hysteria 2](https://github.com/HyNetworks/hysteria/tree/9e099131c474a699d2c310bab676d0d717c497f0).
-
-**Amnezia Premium.** Нажмите **Кабинет Amnezia Premium**, скачайте файл AmneziaWG для нужной локации и откройте его кнопкой **Файл**. [Инструкция Amnezia](https://docs.amnezia.org/ru/documentation/instructions/use-amneziawg-app/). Активация подписки и синхронизация стран в самом клиенте не поддерживаются.
-
-**Пинг всех** проверяет ICMP по текущим маршрутам Windows. Сервер может не отвечать на ICMP и при этом принимать VPN-соединения. У AmneziaWG статус «Подключено» означает успешный обмен ключами за последние три минуты.
-
-Профили зашифрованы средствами Windows и доступны администраторам компьютера. После аварийного закрытия окна служба может продолжить работу. Откройте приложение снова и отключите туннель.
-
-[Исходники этой сборки](https://github.com/maratrubinov-creator/velaroute/tree/v0.15.0-awg.1/windows/awg) · [История версий](CHANGELOG.md) · [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
-
-### DNS и маршруты
-
-Для обеих платформ доступны Cloudflare, Quad9, Google Public DNS и автоматический выбор по первому успешному ответу. География anycast-узлов зависит от сети. Без Kill Switch трафик к IP сервера может идти напрямую для доступа к панели. Сервисы на этом IP могут видеть внешний адрес устройства. На Android из VPN исключён сам клиент. Для полного туннеля доступен Kill Switch на время работы службы. После отключения восстанавливается обычный доступ в сеть. При восстановлении связи используется тот же профиль.
-
-## Архив · VLESS RAW/TCP + REALITY
-
-Эти сборки используют Xray и не поддерживают профили AmneziaWG.
-
-| Платформа | Файл | Что умеет |
-| --- | --- | --- |
-| Windows x64 | **[VelaRoute-Windows-x64.zip](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.2/VelaRoute-Windows-x64.zip)** · прототип 2 | Proxy и экспериментальный TUN |
-| Android 8+ | **[VelaRoute-Android-debug.apk](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/VelaRoute-Android-debug.apk)** · прототип 1 | Только Proxy, отладочная сборка |
-
-APK прототипа 2 не подписан и **не устанавливается**, поэтому для телефона указана прежняя сборка. [Все выпуски](https://github.com/maratrubinov-creator/velaroute/releases)
-
-### Возможности прототипа 2
-
-| | Состояние |
+| Возможность | Поддержка (Windows и Android) |
 | --- | --- |
-| VLESS RAW/TCP + REALITY, Vision | есть |
-| Proxy (SOCKS5 и HTTP) | есть |
-| TUN на встроенном Xray-core v26.11.9 | экспериментально |
-| XHTTP, подписки, Hysteria 2, AmneziaWG | нет |
-| Kill Switch, служба Windows | нет |
+| **AmneziaWG** | Оригинальное ядро (3.1 / 2.0), импорт `.conf`, `vpn://`, `amneziawg://` и готового JSON |
+| **Hysteria 2** | Оригинальное ядро, ссылки `hy2://` и `hysteria2://`, TLS с проверкой сертификата, SNI, `alpn=h3`, Salamander |
+| **VLESS REALITY** | Ссылки `vless://` поверх TCP (RAW), включая `xtls-rprx-vision` (нужны UUID, хост, порт, `sni` и `pbk`; gRPC и XHTTP пока не поддерживаются) |
+| **Подписки** | Прямой HTTPS-адрес (до 64 профилей / 1 МиБ), списки ссылок, Base64 или одиночный `.conf`; без перенаправлений; ежедневное автообновление при отключённом VPN |
+| **DNS и диагностика** | Автовыбор, Cloudflare, Quad9 или Google Public DNS; проверка DoH на `example.com`; пинг всех серверов; проверка внешнего IP через `ipwho.is` (по подтверждению) |
+| **Kill Switch и маршруты** | Kill Switch блокирует обход полного туннеля, пока работает служба VPN; на Android — раздельное туннелирование по приложениям; на Windows — исключения для EXE через локальный HTTP CONNECT `127.0.0.1:18081` |
+| **Статистика и обновления** | Длительность сеанса, объём данных и скорость; системная / светлая / тёмная темы; плитка быстрых настроек и автоподключение на Android; проверка SHA-256 и подписи при обновлении из приложения |
 
-### Запуск VLESS на Windows
+---
 
-1. Распакуйте ZIP в новую папку и не разделяйте файлы.
-2. Запустите `VelaRoute.exe` и вставьте ссылку `vless://`.
-3. **Proxy:** нажмите «Запустить Proxy». В нужной программе укажите `127.0.0.1`, порт `10808` (SOCKS5) или `10809` (HTTP), логин и пароль из окна.
-4. **TUN:** запустите от имени администратора и нажмите «TUN (тест)». Меняются маршруты и DNS системы.
+## Архитектура
 
-### Известные проблемы прототипов
+```mermaid
+flowchart LR
+  subgraph WIN["Windows x64"]
+    WU["UI (Rust / windows-sys)"] --> WE["Engine & TUN (Go)"]
+    WE --> WD["Wintun · AmneziaWG · Hysteria 2 · Xray"]
+  end
+  subgraph AND["Android ARM64"]
+    AU["UI (Kotlin / Java)"] --> AC["Общие Go-модули (mobile/stage.py)"]
+    AC --> AD["VpnService · AmneziaWG · Hysteria 2 · Xray"]
+  end
+```
 
-- **Android, TUN.** Кнопки «Отключить» и переход из TUN в Proxy, судя по коду, не закрывают VPN-интерфейс: интернет может пропасть. Отключайте VPN в настройках Android. На телефоне не проверено.
-- **Windows.** Ссылка не сохраняется, причина ошибки запуска не показывается.
+Сборка Android использует общие Go-файлы из `windows/awg` через `mobile/stage.py`. При изменении общего кода проверяйте обе платформы.
 
-## Документы
+---
 
-[История изменений](CHANGELOG.md) · [Техническое задание](docs/TZ.md) · [Сторонние компоненты](THIRD_PARTY.md) · [Лицензия GPL-3.0](LICENSE)
+## Быстрый старт
 
-## English
+**Windows:**
+1. Запустите `VelaRoute-AWG-Setup-x64.exe` и подтвердите запрос UAC.
+2. В разделе **Добавить профиль** выберите `.conf` / JSON или вставьте `vpn://`, `amneziawg://`, `hy2://`, `hysteria2://`, `vless://` либо HTTPS-подписку.
+3. Выберите профиль и нажмите **Подключить** — подробности в [руководстве Windows](windows/awg/PLATFORM-README.md).
 
-Windows x64 and Android ARM64 clients support AmneziaWG and Hysteria 2. All builds are experimental. Back up profiles before replacing the Android test APK.
+**Android:**
+1. Установите APK ARM64 (Android 8.0+).
+2. Нажмите **Добавить профиль** и импортируйте файл (до 256 КиБ), ссылку или подписку.
+3. Выберите профиль, нажмите **Подключить** и подтвердите системное разрешение VPN — подробности в [руководстве Android](mobile/PLATFORM-README.md).
+
+---
+
+## Разработка и структура
+
+| Путь | Назначение |
+| --- | --- |
+| `windows/awg/` | Клиент Windows: интерфейс на Rust, Go-движок, TUN, интеграция Xray и сценарий Inno Setup |
+| `mobile/` | Клиент Android: Kotlin/Java, JNI/Go-связка, `stage.py` и тесты |
+| `core/` | Общие ранние Rust/UniFFI-компоненты и бинарник прототипа |
+| `.github/workflows/` | `windows-awg.yml`, `android-vpn.yml` (сборка и тесты на PR), `check.yml` |
+| `START_HERE.md`, `HANDOFF.md`, `AGENTS.md` | Маршрут по проекту, передача разработки и правила работы |
+
+Дополнительно: [раздельное туннелирование](docs/split-tunneling.md) · [сторонние компоненты и их лицензии](THIRD_PARTY.md).
+
+---
+
+<details>
+<summary><strong>Архив прототипов (v0.15.0 и VLESS RAW/TCP)</strong></summary>
+
+<br>
+
+- Прежние выпуски Windows и Android (v0.15.0 и ранее) доступны на [странице релизов](https://github.com/maratrubinov-creator/velaroute/releases).
+- Ранние прототипы VLESS RAW/TCP + REALITY (на встроенном Xray-core v26.11.9, без поддержки AmneziaWG / Hysteria 2 / Kill Switch):
+  - Windows x64: [`VelaRoute-Windows-x64.zip` (v0.1.0-prototype.2)](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.2/VelaRoute-Windows-x64.zip) — Proxy (SOCKS5 `127.0.0.1:10808`, HTTP `127.0.0.1:10809`) и экспериментальный TUN.
+  - Android 8+: [`VelaRoute-Android-debug.apk` (v0.1.0-prototype.1)](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.1.0-prototype.1/VelaRoute-Android-debug.apk) — только Proxy, отладочная сборка (APK прототипа 2 не подписан).
+- Известные проблемы архивных прототипов: на Android TUN-интерфейс может не закрываться кнопкой «Отключить» (отключайте в настройках Android); на Windows ссылка не сохраняется и причина ошибки запуска не показывается.
 
 </details>
+
+---
+
+<div align="center">
+  <sub><a href="CHANGELOG.md">История изменений</a> · <a href="THIRD_PARTY.md">Сторонние компоненты</a> · <a href="AGENTS.md">Правила разработки</a> · Лицензия <a href="LICENSE">MIT</a></sub>
+</div>
