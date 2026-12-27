@@ -22,6 +22,43 @@ def run(action, expected, data=b''):
     if action in ('start','stop'): print("Engine timing", action, round((time.perf_counter()-before)*1000), "ms", flush=True)
     if p.returncode!=expected: raise AssertionError((action,p.returncode,expected))
 import socket
+
+def check_exchange(sock):
+    sock.settimeout(2)
+    for _ in range(60):
+        try:
+            sock.bind(('192.0.2.3',0))
+            break
+        except OSError as e:
+            if e.winerror!=10049: raise
+            time.sleep(.25)
+    else:
+        run('status',2)
+        raise AssertionError('No Wintun IPv4 address after 15s')
+    for _ in range(5):
+        sock.sendto(b'VelaRoute-echo',('192.0.2.4',45001))
+        try:
+            if sock.recvfrom(1024)==(b'VelaRoute-echo',('192.0.2.4',45001)): break
+        except TimeoutError: pass
+    else: raise AssertionError('No encrypted roundtrip')
+    run('status',4)
+
+def crash_test_service():
+    # Only the synthetic tunnel created on this workflow's Windows runner.
+    script = r"""
+    $ErrorActionPreference = 'Stop'
+    $name = 'AmneziaWGTunnel$VelaRouteAWG'
+    $svc = @(Get-CimInstance Win32_Service | Where-Object Name -eq $name)
+    if ($svc.Count -ne 1 -or $svc[0].State -ne 'Running') { throw 'Expected running test service' }
+    $p = Get-Process -Id $svc[0].ProcessId
+    $null = $p.Handle
+    if ($p.Path -ne (Join-Path $env:ProgramFiles 'VelaRouteAWG\VelaService.exe')) { throw 'Unexpected service image' }
+    $p.Kill()
+    if (!$p.WaitForExit(10000)) { throw 'Service process did not exit' }
+    (Get-Service -Name $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(10))
+    """
+    subprocess.run(['pwsh','-NoProfile','-Command',script],check=True,timeout=30)
+
 peer=subprocess.Popen([os.path.abspath('peer.exe')],stdout=subprocess.PIPE)
 port,priv,pub,protection=peer.stdout.readline().decode().strip().split()
 profile=f'''[Interface]
@@ -78,24 +115,7 @@ try:
     run('update-awg',17)
     run('forget',17)
     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
-        sock.settimeout(2)
-        for _ in range(60):
-            try:
-                sock.bind(('192.0.2.3',0))
-                break
-            except OSError as e:
-                if e.winerror!=10049: raise
-                time.sleep(.25)
-        else:
-            run('status',2)
-            raise AssertionError('No Wintun IPv4 address after 15s')
-        for _ in range(5):
-            sock.sendto(b'VelaRoute-echo',('192.0.2.4',45001))
-            try:
-                if sock.recvfrom(1024)==(b'VelaRoute-echo',('192.0.2.4',45001)): break
-            except TimeoutError: pass
-        else: raise AssertionError('No encrypted roundtrip')
-        run('status',4)
+        check_exchange(sock)
         print('Encrypted AmneziaWG roundtrip OK')
         sample_service('AWG')
         # Keep a bounded, low-rate encrypted round trip active during sampling.
@@ -113,6 +133,16 @@ try:
             measurement.result()
             print('AWG sustained replies', count, 'elapsed_s', round(time.monotonic()-begin,1))
         run('status',4)
+    if (os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_OS')=='Windows'
+            and os.environ.get('GITHUB_REPOSITORY')=='maratrubinov-creator/velaroute'):
+        saved=path.read_bytes()
+        crash_test_service()
+        run('status',1)
+        if path.read_bytes()!=saved: raise AssertionError('Profile changed after service crash')
+        run('start',2)
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as fresh:
+            check_exchange(fresh)
+        print('AWG service crash: offline detected, profile preserved, explicit restart and encrypted echo OK')
 finally:
     if (path.parent/'log.bin').exists():
         data=(path.parent/'log.bin').read_bytes()
