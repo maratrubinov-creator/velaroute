@@ -179,6 +179,7 @@ public final class Tunnel extends VpnService {
     private void shutdown(){
         if(stopping)return;
         stopping=true;quality=0;profile=null;
+        xray.cancelPending();
         if(nativeReady)try{Bridge.cancelAttempt();}catch(LinkageError ignored){}
         main.removeCallbacks(reconnect);
         if(watching){

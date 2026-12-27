@@ -9,6 +9,13 @@ import java.util.concurrent.TimeUnit;
 final class RealityClient {
     private final Context context;
     private volatile Binding active;
+    private volatile boolean stopping;
+    // Called only during final service shutdown. Unbinding stays on the worker.
+    void cancelPending(){
+        stopping=true;
+        Binding b=active;
+        if(b!=null)b.ready.countDown();
+    }
     RealityClient(Context context){this.context=context;}
     static final class Binding implements ServiceConnection {
         final CountDownLatch ready=new CountDownLatch(1);
@@ -25,12 +32,13 @@ final class RealityClient {
     }
     boolean open(byte[] data,ParcelFileDescriptor tun,String ip,String dns)throws InterruptedException{
         close();
+        if(stopping)return false;
         Binding b=new Binding();
         if(!context.bindService(new Intent(context,RealityService.class),b,Context.BIND_AUTO_CREATE))return false;
         active=b;
         boolean started=false;
         try{
-            if(!b.ready.await(8,TimeUnit.SECONDS))return false;
+            if(stopping||!b.ready.await(8,TimeUnit.SECONDS)||stopping)return false;
             IReality remote=b.remote;
             started=remote!=null&&remote.open(data,tun,ip,dns)&&remote==b.remote;
             return started;

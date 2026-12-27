@@ -15,12 +15,17 @@ public final class Probe extends Activity {
             byte[] data=new byte[65536],reply=new byte[data.length];
             new java.util.Random(id).nextBytes(data);
             java.io.DataInputStream in=new java.io.DataInputStream(socket.getInputStream());
-            for(int i=0;i<4;i++){
+            long begin=android.os.SystemClock.elapsedRealtime();
+            int i=0;
+            do{
                 data[0]=(byte)i;
                 socket.getOutputStream().write(data);
                 in.readFully(reply);
                 if(!Arrays.equals(data,reply))throw new AssertionError("payload");
-            }
+                i++;
+                android.os.SystemClock.sleep(100);
+            }while(android.os.SystemClock.elapsedRealtime()-begin<65000);
+            Log.i("VelaTest","Sustained stream="+id+" replies="+i+" bytes="+((long)i*data.length));
         }catch(Exception e){throw new AssertionError(e);}
     }
 

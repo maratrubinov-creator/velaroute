@@ -64,7 +64,26 @@ func protect(s string)([]byte,error){
  defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
  return append([]byte(nil),unsafe.Slice(out.Data,out.Size)...),nil
 }
+// Compare the entire installed image without allocating a second image.
+func installedMatches(path string, image []byte)bool{
+ f,err:=os.Open(path);if err!=nil{return false};defer f.Close()
+ info,err:=f.Stat();if err!=nil||!info.Mode().IsRegular()||info.Size()!=int64(len(image)){return false}
+ var buf [64<<10]byte
+ for len(image)>0{
+  n:=min(len(image),len(buf))
+  if _,err:=io.ReadFull(f,buf[:n]);err!=nil||!bytes.Equal(buf[:n],image[:n]){return false}
+  image=image[n:]
+ }
+ n,err:=f.Read(buf[:1])
+ return n==0&&err==io.EOF
+}
+
 func run(cmd string)int{
+ trace:=cmd=="start"&&os.Getenv("VELA_CI_TIMING")=="1"
+ last:=time.Now()
+ phase:=func(label string){
+  if trace{now:=time.Now();fmt.Fprintf(os.Stderr,"Start phase %s %d ms\n",label,now.Sub(last).Milliseconds());last=now}
+ }
  if !windows.GetCurrentProcessToken().IsElevated(){return 12}
  lock,_:=windows.UTF16PtrFromString("Global\\VelaRouteAWG.Control")
  h,e:=windows.CreateMutex(nil,false,lock)
@@ -103,16 +122,16 @@ func run(cmd string)int{
    var process windows.Handle
    if q.ProcessId!=0{process,_=windows.OpenProcess(windows.SYNCHRONIZE,false,q.ProcessId);if process!=0{defer windows.CloseHandle(process)}}
    if q.State!=svc.Stopped&&q.State!=svc.StopPending{if _,e=s.Control(svc.Stop);e!=nil{return 16}}
-   for range 150 {q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if process!=0{if result,err:=windows.WaitForSingleObject(process,5000);err!=nil||result!=0{return 16}}
+   for i:=range 156 {q,e=s.Query();if e!=nil{return 14};if q.State==svc.Stopped{if process!=0{if result,err:=windows.WaitForSingleObject(process,5000);err!=nil||result!=0{return 16}}
     if s.Delete()!=nil{return 16}
     s.Close();s=nil
-    for range 50 {
+    for j:=range 56 {
      old,err:=m.OpenService(n)
      if err==nil{old.Close()}
      if errors.Is(err,windows.ERROR_SERVICE_DOES_NOT_EXIST)&&adapterGone(){return 0}
-     time.Sleep(100*time.Millisecond)
+     time.Sleep(servicePoll(j))
     }
-    return 16};time.Sleep(100*time.Millisecond)}
+    return 16};time.Sleep(servicePoll(i))}
    return 16
   }
   if q.State!=svc.Stopped{
@@ -213,6 +232,7 @@ func run(cmd string)int{
  xr:=currentXR()
  if !hy&&!xr{c,err=conf.LoadFromPath(profile);if err!=nil||c.Interface.PreUp!=""||c.Interface.PostUp!=""||c.Interface.PreDown!=""||c.Interface.PostDown!=""{return 20}}
  if guard&&!hy&&!xr&&!guardAllowed(c){return 97}
+ phase("profile")
  path,err:=os.Executable();if err!=nil{return 18}
  if xr{path=filepath.Join(filepath.Dir(path),"VelaXray.exe")}
  if hy{path=filepath.Join(filepath.Dir(path),"VelaHy.exe")}
@@ -220,15 +240,19 @@ func run(cmd string)int{
  if !xr&&mCore.valid(){path=binaryPath(mCore)}
  data,err:=os.ReadFile(path);if err!=nil{return 18}
  if xr{if fmt.Sprintf("%x",sha256.Sum256(data))!=xrDigest{return 72}}else if mCore.valid(){if !mCore.matches(data){return 93}}else if hy&&fmt.Sprintf("%x",sha256.Sum256(data))!=hyDigest{return 72}
+ phase("read-verify")
  for dst,blob:=range map[string][]byte{exe:data,filepath.Join(root,"wintun.dll"):driver}{
-  old,_:=os.ReadFile(dst);if !bytes.Equal(old,blob)&&atomic(dst,blob)!=nil{return 18}
+  if !installedMatches(dst,blob)&&atomic(dst,blob)!=nil{return 18}
  }
+ phase("stage")
  if s==nil{
   s,e=m.CreateService(n,exe,mgr.Config{DisplayName:"VelaRoute · AmneziaWG",StartType:mgr.StartManual,SidType:windows.SERVICE_SID_TYPE_UNRESTRICTED,Dependencies:[]string{"Nsi","BFE"}},"service")
   if e!=nil{return 14};defer s.Close()
  }
  for attempt:=range 2 {
-  code:=launch(s,c)
+  phase("service-setup")
+  code:=launch(s,c,phase)
+  phase("ready")
   if code!=33||attempt==1{return code}
   // Only retry a stopped service after Wintun creation failed.
   time.Sleep(800*time.Millisecond)
@@ -242,10 +266,25 @@ func adapterGone()bool{
  for _,a:=range adapters{if a.Name==name||a.Name=="VelaRouteHY2"||a.Name=="VelaRouteXR"{return false}}
  return true
 }
-func launch(s *mgr.Service,c *conf.Config)int{
+// Eight early checks replace two 100 ms intervals. Keep the same total wait.
+func servicePoll(i int)time.Duration{
+ if i<8{return 25*time.Millisecond}
+ return 100*time.Millisecond
+}
+func launch(s *mgr.Service,c *conf.Config,phase func(string))int{
  if c==nil{_ = os.Remove(filepath.Join(root,"hy.health"))}
  if err:=s.Start();err!=nil{if errno,ok:=err.(windows.Errno);ok{return 1000+int(errno)};return 22}
- for range 150 {time.Sleep(100*time.Millisecond);q,err:=s.Query();if err!=nil{return 14};if q.State==svc.Running&&c==nil{return 5};if q.State==svc.Running&&ready(c){return 2};if q.State==svc.Stopped{if q.ServiceSpecificExitCode==55{return 98};if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
+ phase("start-request")
+ running:=false
+ for i:=range 156 {
+  time.Sleep(servicePoll(i))
+  q,err:=s.Query();if err!=nil{return 14}
+  if q.State==svc.Running{
+   if !running{phase("scm-running");running=true}
+   if c==nil{return 5}
+   if ready(c){return 2}
+  }
+  if q.State==svc.Stopped{if q.ServiceSpecificExitCode==55{return 98};if q.ServiceSpecificExitCode>0{return 30+int(q.ServiceSpecificExitCode)};return 1000+int(q.Win32ExitCode)}}
  return 3
 }
 // Read only the handshake timestamp; never pass UAPI data to the UI or logs.

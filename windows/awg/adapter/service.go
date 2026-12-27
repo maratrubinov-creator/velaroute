@@ -162,6 +162,7 @@ func (service *tunnelService) Execute(args []string, r <-chan svc.ChangeRequest,
 
 	log.Println("Creating Wintun interface")
 	var wintun tun.Device
+	createStarted := time.Now()
 	for i := 0; i < 5; i++ {
 		if i > 0 {
 			time.Sleep(time.Second)
@@ -176,6 +177,7 @@ func (service *tunnelService) Execute(args []string, r <-chan svc.ChangeRequest,
 		serviceError = services.ErrorCreateWintun
 		return
 	}
+	log.Printf("Wintun creation ms=%d", time.Since(createStarted).Milliseconds())
 	nativeTun = wintun.(*tun.NativeTun)
 	wintunVersion, err := nativeTun.RunningVersion()
 	if err != nil {

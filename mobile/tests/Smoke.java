@@ -9,9 +9,52 @@ import android.util.Log;
 final class Smoke {
     static boolean once;
     static Runnable afterProbe;
+    static void sample(String role){sample(role,1500);}
+    static void sample(String role,int duration){
+        new Thread(()->{
+            long start=android.os.SystemClock.elapsedRealtime();
+            long cpu=android.os.Process.getElapsedCpuTime();
+            android.os.SystemClock.sleep(duration);
+            long used=android.os.Process.getElapsedCpuTime()-cpu;
+            long elapsed=android.os.SystemClock.elapsedRealtime()-start;
+            Log.i("VelaTest","Resource role="+role+" window_ms="+elapsed+
+                " pid="+android.os.Process.myPid()+" cpu_ms="+used+" pss_kib="+android.os.Debug.getPss());
+        },"ResourceSample").start();
+    }
+    // Each cold run follows a force-stop. Use only profiles prepared by this fixture.
+    static void cold(Main a,int id){
+        if(id<1||id>3)throw new AssertionError("cold profile");
+        if(id==3)a.prefs.edit().putString("data3",a.prefs.getString("coldXr",null))
+            .putString("protocol3","VLESS REALITY").putString("name3","Test").putInt("count",3).commit();
+        a.prefs.edit().putInt("selected",id).remove("timings").commit();
+        a.ui.reload();
+        a.toggle();
+        a.timer.postDelayed(new Runnable(){
+            int retries;
+            public void run(){
+                a.refresh();
+                if(!a.active||!a.last.contains("VPN активен")||(id==2&&a.health!=1)){
+                    if(++retries>=30)throw new AssertionError("cold startup");
+                    a.timer.postDelayed(this,500);
+                    return;
+                }
+                if(!a.last.contains(a.protocol(id)))throw new AssertionError("unexpected engine");
+                a.timer.postDelayed(()->{
+                    a.toggle();
+                    a.timer.postDelayed(()->{
+                        a.refresh();
+                        if(a.active||!a.timings().contains("Отключение"))throw new AssertionError("cold stop");
+                        Log.i("VelaTest","Cold done "+id+" "+a.timings().replace('\n',' '));
+                    },3000);
+                },3000);
+            }
+        },1000);
+    }
     static void run(Main a) {
         if(once)return;
         once=true;
+        int coldId=a.getIntent().getIntExtra("cold",0);
+        if(coldId!=0){cold(a,coldId);return;}
         try{
             org.json.JSONArray releases=new org.json.JSONArray();
             for(String tag:new String[]{"v0.19.0-awg.1","v0.9.0-android.3","v0.19.0-android.20","v0.19.0-android.9","v1.0.0-android.1","v2.0.0-android.1"}){
@@ -49,6 +92,27 @@ final class Smoke {
             next.versionName="test";next.versionCode++;
             if(selectedUpdate.matches(next,"expected"))throw new AssertionError("APK code");
             next.versionCode--;
+            class DelayedContext extends android.content.ContextWrapper {
+                boolean released;
+                DelayedContext(){super(a);}
+                RealityClient client;
+                @Override public boolean bindService(Intent i,android.content.ServiceConnection c,int flags){
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(client::cancelPending,50);
+                    return true;
+                }
+                @Override public void unbindService(android.content.ServiceConnection c){released=true;}
+            }
+            DelayedContext delayed=new DelayedContext();
+            delayed.client=new RealityClient(delayed);
+            new Thread(()->{
+                long before=android.os.SystemClock.elapsedRealtime();
+                try{
+                    if(delayed.client.open(hy,null,"","")||!delayed.released)throw new AssertionError("binding cleanup");
+                    long elapsed=android.os.SystemClock.elapsedRealtime()-before;
+                    if(elapsed>=6000)throw new AssertionError("cancel waited for timeout");
+                    Log.i("VelaTest","Binding cancel ms="+elapsed);
+                }catch(InterruptedException e){throw new AssertionError(e);}
+            }).start();
             RealityClient.Binding binding=new RealityClient.Binding();
             android.os.Binder binder=new android.os.Binder();
             binding.onServiceConnected(null,binder);
@@ -103,7 +167,7 @@ final class Smoke {
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
             byte[] xr=("vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=reality&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg&sid=aabb&flow=xtls-rprx-vision#Test").getBytes(StandardCharsets.UTF_8);
             if(!"VLESS REALITY".equals(Bridge.prepare(xr,-1))||!"192.0.2.9".equals(Bridge.prepare(xr,-6)))throw new AssertionError("VLESS profile");
-            a.prefs.edit().putString("data3",Vault.seal(xr)).putString("name3","Test").putString("protocol3","VLESS REALITY").putInt("count",3).commit();
+            a.prefs.edit().putString("coldXr",Vault.seal(xr)).putString("data3",Vault.seal(xr)).putString("name3","Test").putString("protocol3","VLESS REALITY").putInt("count",3).commit();
             a.toggle();
             a.timer.postDelayed(new Runnable(){
               int tries=0, cycles=0;
@@ -136,11 +200,19 @@ final class Smoke {
                 stop();
               }
               void stop(){
+                sample("UI-"+cycles);
+                a.timer.postDelayed(this::finishStop,1700);
+              }
+              void finishStop(){
                 a.toggle();
                 a.timer.postDelayed(()->{
                     a.refresh();
                     if(a.active)return;
                     String times=a.timings();
+                    java.util.regex.Matcher metrics=java.util.regex.Pattern.compile("(Запуск TUN|Отключение|Подтверждение связи) · ([0-9]+) мс").matcher(times);
+                    java.util.Set<String> stages=new java.util.HashSet<>();
+                    while(metrics.find()&&stages.add(metrics.group(1)))
+                        Log.i("VelaTest","Timing cycle="+cycles+" "+metrics.group());
                     if(!times.contains("Запуск TUN")||!times.contains("Отключение"))throw new AssertionError("Missing connection timing");
                     android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);
                     for(android.net.Network n:cm.getAllNetworks()){
@@ -149,12 +221,12 @@ final class Smoke {
                     }
                     if(++cycles==2){a.prefs.edit().putInt("selected",2).commit();a.ui.reload();}
                     if(cycles==3){a.prefs.edit().putInt("selected",3).commit();a.ui.reload();}
-                    if(cycles<4){tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
+                    if(cycles<4){a.prefs.edit().remove("timings").apply();tries=0;a.toggle();a.timer.postDelayed(this,2000);return;}
                     a.prefs.edit().putInt("selected",2).putInt("count",2).remove("name3").remove("data3").remove("protocol3").commit();
                     Log.i("VelaTest","VLESS REALITY TUN start and stop OK");
                     a.prefs.edit().putInt("theme",2).apply();a.ui.reload();
                     Log.i("VelaTest","PASS");
-                },2500);
+                },cycles==2?32000:2500);
               }
             },2000);
         }catch(Exception e){throw new AssertionError(e);}
