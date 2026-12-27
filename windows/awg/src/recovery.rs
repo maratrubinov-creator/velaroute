@@ -26,3 +26,26 @@ mod tests{
         assert!(!should_start(true,true,1,true));
     }
 }
+
+pub const MAX_RECOVERIES:u8=2;
+
+pub fn can_recover(previous:i32, current:i32, pending:i32, exiting:bool, used:u8)->bool{
+    matches!(previous,2..=7) && current==1 && pending==0 && !exiting && used<MAX_RECOVERIES
+}
+
+#[cfg(test)]
+#[test]
+fn crash_recovery_is_bounded_and_yields_to_user_actions(){
+    for active in 2..=7 {
+        assert!(can_recover(active,1,0,false,0));
+        assert!(can_recover(active,1,0,false,1));
+        assert!(!can_recover(active,1,0,false,2));
+        for pending in [2,109,120] {
+            assert!(!can_recover(active,1,pending,false,0));
+        }
+    }
+    assert!(!can_recover(4,1,0,true,0));
+    assert!(!can_recover(1,1,0,false,0));
+    assert!(!can_recover(4,0,0,false,0));
+    assert!(!can_recover(6,7,0,false,0));
+}

@@ -11,6 +11,7 @@ thread_local!{
  static ROWS:std::cell::RefCell<Vec<Row>>=const{std::cell::RefCell::new(Vec::new())};
  static PING:Cell<bool>=const{Cell::new(false)};
  static POLL:Cell<bool>=const{Cell::new(false)};
+ static RECOVERIES:Cell<u8>=const{Cell::new(0)};
  static QUEUED:Cell<i32>=const{Cell::new(0)};
  static BUSY:Cell<bool>=const{Cell::new(false)};
  static STATE:Cell<i32>=const{Cell::new(-1)};
@@ -94,13 +95,14 @@ fn engine(cmd:&str,data:&[u8],stats:&mut String)->std::io::Result<i32>{
  let _=child.kill();let _=child.wait();Ok(23)
 }
 unsafe fn request(h:HWND,cmd:&'static str,mut data:Vec<u8>){unsafe {
- if cmd=="stop"{tray::cancel();metrics::refresh(h,"")}
+ if cmd=="stop"{RECOVERIES.set(recovery::MAX_RECOVERIES);tray::cancel();metrics::refresh(h,"")}
  if BUSY.replace(true){return}
+ if cmd=="start"{RECOVERIES.set(0);}
  POLL.set(cmd=="status");
  if cmd!="status"{
   for id in [1,3,4,6,9,16,22]{EnableWindow(GetDlgItem(h,id),0);}
-  if cmd=="start"||cmd=="stop"{label(h,4,if cmd=="start"{"Подключение…"}else{"Отключение…"});}
-  label(h,11,match cmd{"dns-check"=>"Проверка DNS…","feed-add"|"feed-refresh"|"feed-auto"=>"Проверка подписки…","feed-off"=>"Отключение подписки…","update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","direct-toggle"|"direct-clear"=>"Сохранение списка…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
+  if matches!(cmd,"start"|"stop"|"recover"){label(h,4,if cmd!="stop"{"Подключение…"}else{"Отключение…"});}
+  label(h,11,match cmd{"dns-check"=>"Проверка DNS…","feed-add"|"feed-refresh"|"feed-auto"=>"Проверка подписки…","feed-off"=>"Отключение подписки…","update-hy"|"update-awg"=>"Проверка движка…","reset-hy"|"reset-awg"=>"Восстановление…","direct-toggle"|"direct-clear"=>"Сохранение списка…","guard-toggle"=>"Сохранение Kill Switch…","dns-0"|"dns-1"|"dns-2"|"dns-3"=>"Сохранение DNS…","check-update"=>"Проверка обновлений…","apply-update"=>"Загрузка обновления…","recover"=>"Восстановление соединения…","start"=>"Запуск туннеля…","stop"=>"Остановка службы…","link"=>"Проверка ссылки…","add"=>"Проверка профиля…","rename"=>"Сохранение названия…","select"=>"Выбор профиля…",_=>"Удаление…"});
   label(h,12,"");
  }
  let window=h as usize;
@@ -137,6 +139,16 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
  BUSY.set(false);
  POLL.set(false);
  let pending=QUEUED.replace(0);
+ if poll && recovery::can_recover(STATE.get(),code,pending,EXIT.get(),RECOVERIES.get())
+     && !tray::starting() {
+  let id=ROWS.with(|rows|rows.borrow().first().map(|row|row.id.as_bytes().to_vec()));
+  if let Some(id)=id{
+   RECOVERIES.set(RECOVERIES.get()+1);
+   STATE.set(1);
+   request(h,"recover",id);
+   return
+  }
+ }
  if poll&&matches!(pending,101|103|106|107|109|120|122){
   let id=pending-100;
   let cmd=if id==9{65536+9}else{id};
@@ -188,6 +200,7 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
   }
   request(h,"status",vec![]);return
  }
+ if poll&&pending==2&&code==1{tray::cancel();}
  if poll&&((pending==1&&code==1)||(pending==2&&(2..=7).contains(&code))){
   request(h,if pending==1{"start"}else{"stop"},vec![]);return
  }

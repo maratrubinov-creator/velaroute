@@ -22,6 +22,7 @@ def run(action, expected, data=b''):
     if action in ('start','stop'): print("Engine timing", action, round((time.perf_counter()-before)*1000), "ms", flush=True)
     if p.returncode!=expected: raise AssertionError((action,p.returncode,expected))
 import socket
+from test_service import hosted_windows, crash_test_service
 
 def check_exchange(sock):
     sock.settimeout(2)
@@ -42,22 +43,6 @@ def check_exchange(sock):
         except TimeoutError: pass
     else: raise AssertionError('No encrypted roundtrip')
     run('status',4)
-
-def crash_test_service():
-    # Only the synthetic tunnel created on this workflow's Windows runner.
-    script = r"""
-    $ErrorActionPreference = 'Stop'
-    $name = 'AmneziaWGTunnel$VelaRouteAWG'
-    $svc = @(Get-CimInstance Win32_Service | Where-Object Name -eq $name)
-    if ($svc.Count -ne 1 -or $svc[0].State -ne 'Running') { throw 'Expected running test service' }
-    $p = Get-Process -Id $svc[0].ProcessId
-    $null = $p.Handle
-    if ($p.Path -ne (Join-Path $env:ProgramFiles 'VelaRouteAWG\VelaService.exe')) { throw 'Unexpected service image' }
-    $p.Kill()
-    if (!$p.WaitForExit(10000)) { throw 'Service process did not exit' }
-    (Get-Service -Name $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(10))
-    """
-    subprocess.run(['pwsh','-NoProfile','-Command',script],check=True,timeout=30)
 
 peer=subprocess.Popen([os.path.abspath('peer.exe')],stdout=subprocess.PIPE)
 port,priv,pub,protection=peer.stdout.readline().decode().strip().split()
@@ -133,10 +118,11 @@ try:
             measurement.result()
             print('AWG sustained replies', count, 'elapsed_s', round(time.monotonic()-begin,1))
         run('status',4)
-    if (os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_OS')=='Windows'
-            and os.environ.get('GITHUB_REPOSITORY')=='maratrubinov-creator/velaroute'):
+    if hosted_windows():
         saved=path.read_bytes()
         crash_test_service()
+        run('status',1)
+        run('recover',24,b'wrong-profile')
         run('status',1)
         if path.read_bytes()!=saved: raise AssertionError('Profile changed after service crash')
         run('start',2)
@@ -170,6 +156,8 @@ print('Kill Switch rejected partial routes and preserved the profile')
 for _ in range(3):
     run('start',2)
     run('stop',0)
+run('recover',1,first.encode())
+run('status',1)
 print("Three rapid start-stop cycles OK")
 print('Wintun timings ms', [int(v) for v in re.findall(rb'Wintun creation ms=(\d+)',(path.parent/'log.bin').read_bytes())])
 run('link',26,b'\nhttp://example.com/blocked')

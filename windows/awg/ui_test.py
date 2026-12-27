@@ -82,6 +82,32 @@ for cycle in range(2):
     command(4)
     wait(lambda:text(4)=="Подключить" and u.IsWindowEnabled(control(4)))
 print("Win32 one-button reconnect OK")
+
+from test_service import hosted_windows, crash_test_service
+if hosted_windows():
+    def selected_id():
+        return subprocess.check_output(['dist/VelaEngine.exe','list']).split(b'\t')[0]
+    def running():
+        return subprocess.run(['dist/VelaEngine.exe','status'],stdout=subprocess.DEVNULL,timeout=10).returncode==2
+    saved_id=selected_id()
+    command(4)
+    wait(lambda:text(4)=="Отключить" and u.IsWindowEnabled(control(4)))
+    for attempt in (1,2):
+        crash_test_service()
+        wait(lambda:running() and text(4)=="Отключить" and u.IsWindowEnabled(control(4)))
+        assert selected_id()==saved_id
+        print('Win32 automatic recovery OK',attempt)
+    crash_test_service()
+    wait(lambda:text(4)=="Подключить" and u.IsWindowEnabled(control(4)))
+    time.sleep(5)
+    assert not running() and selected_id()==saved_id
+    command(4)
+    wait(lambda:text(4)=="Отключить" and u.IsWindowEnabled(control(4)))
+    command(4)
+    wait(lambda:text(4)=="Подключить" and u.IsWindowEnabled(control(4)))
+    time.sleep(5)
+    assert subprocess.run(['dist/VelaEngine.exe','status'],timeout=10).returncode==1
+    print('Win32 recovery limit and manual disconnect OK')
 command(7)
 wait(lambda:u.IsWindowEnabled(control(7)) and text(7)=="Пинг всех")
 def first():

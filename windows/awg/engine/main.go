@@ -114,10 +114,19 @@ func run(cmd string)int{
  n,_:=services.ServiceNameOfTunnel(name)
  s,e:=m.OpenService(n)
  if e!=nil&&!errors.Is(e,windows.ERROR_SERVICE_DOES_NOT_EXIST){return 14}
+ if cmd=="recover"&&s==nil{return 1}
  if s!=nil{
   defer func(){if s!=nil{s.Close()}}()
   cfg,err:=s.Config();if err!=nil||!strings.EqualFold(cfg.BinaryPathName,windows.ComposeCommandLine([]string{exe,"service"})){return 15}
   q,err:=s.Query();if err!=nil{return 14}
+  if cmd=="recover"{
+   // Revalidate the crash and the encrypted profile under the same lock as start.
+   if q.State!=svc.Stopped||q.Win32ExitCode==0{return 1}
+   id,err:=io.ReadAll(io.LimitReader(os.Stdin,65))
+   data,readErr:=os.ReadFile(profile)
+   if err!=nil||readErr!=nil||len(id)==0||string(id)!=identity(data){return 24}
+   cmd="start"
+  }
   if cmd=="stop"{
    var process windows.Handle
    if q.ProcessId!=0{process,_=windows.OpenProcess(windows.SYNCHRONIZE,false,q.ProcessId);if process!=0{defer windows.CloseHandle(process)}}
