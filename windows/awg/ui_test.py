@@ -34,7 +34,7 @@ def wait(predicate):
     for _ in range(350):
         if predicate(): return
         time.sleep(.1)
-    print('Window diagnostics',ascii(text(4)),ascii(text(11)),ascii(text(12)),u.IsWindowEnabled(control(4)))
+    print('Window diagnostics',u.SendMessageW(control(9),395,0,0),u.SendMessageW(control(2),14,0,0),ascii(text(4)),ascii(text(11)),ascii(text(12)),u.IsWindowEnabled(control(4)))
     raise AssertionError('Window did not reach expected state')
 def command(n):
     u.SendMessageW(h,273,n,control(n))
@@ -108,6 +108,61 @@ if hosted_windows():
     time.sleep(5)
     assert subprocess.run(['dist/VelaEngine.exe','status'],timeout=10).returncode==1
     print('Win32 recovery limit and manual disconnect OK')
+def adapter_up(name):
+    # Read IP_ADAPTER_ADDRESSES through OperStatus without a PowerShell/CIM query.
+    class Adapter(c.Structure):
+        pass
+    ptr=c.POINTER(Adapter)
+    Adapter._fields_=[
+        ('alignment',c.c_uint64),('next',ptr),('adapter_name',c.c_void_p),
+        ('addresses',c.c_void_p*4),('dns_suffix',c.c_void_p),('description',c.c_void_p),
+        ('friendly_name',c.c_wchar_p),('physical_address',c.c_byte*8),
+        ('physical_length',w.DWORD),('flags',w.DWORD),('mtu',w.DWORD),
+        ('if_type',w.DWORD),('oper_status',w.DWORD)]
+    query=c.WinDLL('iphlpapi').GetAdaptersAddresses
+    query.argtypes=[w.DWORD,w.DWORD,c.c_void_p,ptr,c.POINTER(w.DWORD)]
+    query.restype=w.DWORD
+    size=w.DWORD(16384)
+    for _ in range(3):
+        buf=c.create_string_buffer(size.value)
+        item=c.cast(buf,ptr)
+        rc=query(0,0,None,item,c.byref(size))
+        if rc==111: continue  # ERROR_BUFFER_OVERFLOW
+        if rc: raise c.WinError(rc)
+        while item:
+            if item.contents.friendly_name==name:
+                return item.contents.oper_status==1  # IfOperStatusUp
+            item=item.contents.next
+        return False
+    raise RuntimeError('Adapter list kept changing')
+
+def check_proxy_recovery(label, adapter):
+    # Synthetic unreachable peers. A restored adapter must not imply a healthy tunnel.
+    if not hosted_windows(): return
+    before=selected_id()
+    def state():
+        return subprocess.run(['dist/VelaEngine.exe','status'],stdout=subprocess.DEVNULL,timeout=10).returncode
+    def ready():
+        code=state()
+        assert code!=6, 'Unexpected positive health for '+label
+        assert 'Подключено' not in text(11)
+        return code in (5,7) and text(4)=='Отключить' and u.IsWindowEnabled(control(4))
+    try:
+        command(4)
+        wait(ready)
+        crash_test_service()
+        wait(ready)
+        assert selected_id()==before
+        wait(lambda:adapter_up(adapter))
+        wait(lambda:ready() and 'Нет подтверждения' in text(11))
+        assert state()==7
+        command(4)
+        wait(lambda:text(4)=='Подключить' and u.IsWindowEnabled(control(4)))
+        assert state()==1 and selected_id()==before
+        print(label,'Win32 recovery, adapter, negative health and stop OK',flush=True)
+    finally:
+        subprocess.run(['dist/VelaEngine.exe','stop'],timeout=35,check=True)
+
 command(7)
 wait(lambda:u.IsWindowEnabled(control(7)) and text(7)=="Пинг всех")
 def first():
@@ -165,6 +220,7 @@ paste('hysteria2://'+os.urandom(16).hex()+'@127.0.0.1:443?alpn=h3&security=tls&s
 command(3)
 wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
 assert first()=='Helsinki'
+check_proxy_recovery('Hysteria 2','VelaRouteHY2')
 time.sleep(.5)
 import winreg
 def check_theme(expected, name):
@@ -237,7 +293,8 @@ u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==2 and u.IsWindowEnabled(control(4)))
 assert first()!=saved
 export['userName']='Проверка'
-typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
+wait(lambda:u.IsWindowEnabled(control(3)) and u.IsWindowEnabled(h))
+paste("vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode(),False)
 command(3)
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
 print('Delete dialog cancel, close, Escape, Enter and confirmed deletion OK')
@@ -264,6 +321,7 @@ row=subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines(
 assert row[1]=='Reality Test' and row[3:]==['xr','192.0.2.9']
 time.sleep(.4)
 capture(h,'reality.png')
+check_proxy_recovery('VLESS REALITY','VelaRouteXR')
 d=show_dialog()
 u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
