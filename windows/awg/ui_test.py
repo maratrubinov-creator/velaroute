@@ -108,6 +108,35 @@ if hosted_windows():
     time.sleep(5)
     assert subprocess.run(['dist/VelaEngine.exe','status'],timeout=10).returncode==1
     print('Win32 recovery limit and manual disconnect OK')
+def check_proxy_recovery(label, adapter):
+    # Synthetic unreachable peers. A restored adapter must not imply a healthy tunnel.
+    if not hosted_windows(): return
+    before=selected_id()
+    def state():
+        return subprocess.run(['dist/VelaEngine.exe','status'],stdout=subprocess.DEVNULL,timeout=10).returncode
+    def ready():
+        code=state()
+        assert code!=6, 'Unexpected positive health for '+label
+        assert 'Подключено' not in text(11)
+        return code in (5,7) and text(4)=='Отключить' and u.IsWindowEnabled(control(4))
+    try:
+        command(4)
+        wait(ready)
+        crash_test_service()
+        wait(ready)
+        assert selected_id()==before
+        subprocess.run(['pwsh','-NoProfile','-Command',
+            "$ErrorActionPreference='Stop'; if ((Get-NetAdapter -Name '"+adapter+"').Status -ne 'Up') {throw 'Adapter down'}"],
+            timeout=15,check=True)
+        wait(lambda:ready() and 'Нет подтверждения' in text(11))
+        assert state()==7
+        command(4)
+        wait(lambda:text(4)=='Подключить' and u.IsWindowEnabled(control(4)))
+        assert state()==1 and selected_id()==before
+        print(label,'Win32 recovery, adapter, negative health and stop OK',flush=True)
+    finally:
+        subprocess.run(['dist/VelaEngine.exe','stop'],timeout=35,check=True)
+
 command(7)
 wait(lambda:u.IsWindowEnabled(control(7)) and text(7)=="Пинг всех")
 def first():
@@ -165,6 +194,7 @@ paste('hysteria2://'+os.urandom(16).hex()+'@127.0.0.1:443?alpn=h3&security=tls&s
 command(3)
 wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
 assert first()=='Helsinki'
+check_proxy_recovery('Hysteria 2','VelaRouteHY2')
 time.sleep(.5)
 import winreg
 def check_theme(expected, name):
@@ -264,6 +294,7 @@ row=subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines(
 assert row[1]=='Reality Test' and row[3:]==['xr','192.0.2.9']
 time.sleep(.4)
 capture(h,'reality.png')
+check_proxy_recovery('VLESS REALITY','VelaRouteXR')
 d=show_dialog()
 u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
