@@ -84,6 +84,20 @@ final class Smoke {
     static void handover(Main a){
         a.prefs.edit().putInt("selected",2).commit();
         a.ui.reload();
+        android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);
+        a.timer.post(new Runnable(){
+            String previous="";
+            public void run(){
+                StringBuilder info=new StringBuilder("Default="+cm.getActiveNetwork());
+                for(android.net.Network n:cm.getAllNetworks()){
+                    android.net.NetworkCapabilities c=cm.getNetworkCapabilities(n);
+                    if(c==null)continue;
+                    info.append(" ").append(n).append(c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)?" VPN":c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)?" cellular":c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)?" Wi-Fi":" other");
+                }
+                if(!previous.equals(info.toString()))Log.i("VelaTest",previous=info.toString());
+                a.timer.postDelayed(this,500);
+            }
+        });
         String saved=a.prefs.getString("data2",null);
         if(saved==null)throw new AssertionError("missing HY2 fixture");
         android.content.BroadcastReceiver receiver=new android.content.BroadcastReceiver(){

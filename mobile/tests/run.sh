@@ -119,15 +119,19 @@ echo 'Guard host confirmed only the two control exchanges'
 # Change only the disposable emulator's radios, with a second profile available.
 adb shell am force-stop "$app"
 adb logcat -c
+adb emu gsm data home
 adb shell svc data enable
-adb shell svc wifi enable
+adb shell cmd wifi set-wifi-enabled enabled
 adb shell am start -W -n "$app/app.velaroute.mobile.Main" --ez handover true
 wait_log "Handover confirmed 1 Wi-Fi"
-adb shell svc wifi disable
+adb shell cmd wifi set-wifi-enabled disabled
+sleep 4
+adb shell cmd wifi status | head -1
+adb shell dumpsys connectivity | grep -E 'Active default network|NetworkAgentInfo.*(CELLULAR|WIFI|VPN)' | cut -c1-120 || true
 wait_log "Handover confirmed 2 Мобильная сеть"
-adb shell svc wifi enable
+adb shell cmd wifi set-wifi-enabled enabled
 wait_log "Handover confirmed 3 Wi-Fi"
 wait_log "Handover stopped"
-adb shell svc wifi disable
+adb shell cmd wifi set-wifi-enabled disabled
 wait_log "Handover stop stable"
-adb shell svc wifi enable
+adb shell cmd wifi set-wifi-enabled enabled
