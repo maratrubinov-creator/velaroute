@@ -34,7 +34,7 @@ def wait(predicate):
     for _ in range(350):
         if predicate(): return
         time.sleep(.1)
-    print('Window diagnostics',ascii(text(4)),ascii(text(11)),ascii(text(12)),u.IsWindowEnabled(control(4)))
+    print('Window diagnostics',u.SendMessageW(control(9),395,0,0),u.SendMessageW(control(2),14,0,0),ascii(text(4)),ascii(text(11)),ascii(text(12)),u.IsWindowEnabled(control(4)))
     raise AssertionError('Window did not reach expected state')
 def command(n):
     u.SendMessageW(h,273,n,control(n))
@@ -293,7 +293,8 @@ u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==2 and u.IsWindowEnabled(control(4)))
 assert first()!=saved
 export['userName']='Проверка'
-typechars(2,"vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode())
+wait(lambda:u.IsWindowEnabled(control(3)) and u.IsWindowEnabled(h))
+paste("vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode(),False)
 command(3)
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
 print('Delete dialog cancel, close, Escape, Enter and confirmed deletion OK')
