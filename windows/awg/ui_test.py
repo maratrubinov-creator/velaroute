@@ -108,6 +108,34 @@ if hosted_windows():
     time.sleep(5)
     assert subprocess.run(['dist/VelaEngine.exe','status'],timeout=10).returncode==1
     print('Win32 recovery limit and manual disconnect OK')
+def adapter_up(name):
+    # Read IP_ADAPTER_ADDRESSES through OperStatus without a PowerShell/CIM query.
+    class Adapter(c.Structure):
+        pass
+    ptr=c.POINTER(Adapter)
+    Adapter._fields_=[
+        ('alignment',c.c_uint64),('next',ptr),('adapter_name',c.c_void_p),
+        ('addresses',c.c_void_p*4),('dns_suffix',c.c_void_p),('description',c.c_void_p),
+        ('friendly_name',c.c_wchar_p),('physical_address',c.c_byte*8),
+        ('physical_length',w.DWORD),('flags',w.DWORD),('mtu',w.DWORD),
+        ('if_type',w.DWORD),('oper_status',w.DWORD)]
+    query=c.WinDLL('iphlpapi').GetAdaptersAddresses
+    query.argtypes=[w.DWORD,w.DWORD,c.c_void_p,ptr,c.POINTER(w.DWORD)]
+    query.restype=w.DWORD
+    size=w.DWORD(16384)
+    for _ in range(3):
+        buf=c.create_string_buffer(size.value)
+        item=c.cast(buf,ptr)
+        rc=query(0,0,None,item,c.byref(size))
+        if rc==111: continue  # ERROR_BUFFER_OVERFLOW
+        if rc: raise c.WinError(rc)
+        while item:
+            if item.contents.friendly_name==name:
+                return item.contents.oper_status==1  # IfOperStatusUp
+            item=item.contents.next
+        return False
+    raise RuntimeError('Adapter list kept changing')
+
 def check_proxy_recovery(label, adapter):
     # Synthetic unreachable peers. A restored adapter must not imply a healthy tunnel.
     if not hosted_windows(): return
@@ -125,9 +153,7 @@ def check_proxy_recovery(label, adapter):
         crash_test_service()
         wait(ready)
         assert selected_id()==before
-        subprocess.run(['pwsh','-NoProfile','-Command',
-            "$ErrorActionPreference='Stop'; if ((Get-NetAdapter -Name '"+adapter+"').Status -ne 'Up') {throw 'Adapter down'}"],
-            timeout=15,check=True)
+        wait(lambda:adapter_up(adapter))
         wait(lambda:ready() and 'Нет подтверждения' in text(11))
         assert state()==7
         command(4)
