@@ -40,6 +40,7 @@ pub unsafe fn remove(h:HWND){unsafe{icon(h,NIM_DELETE);}}
 pub unsafe fn minimize(h:HWND){unsafe{
     if PRESENT.get()&&icon(h,NIM_MODIFY){ShowWindow(h,SW_HIDE);}
 }}
+pub fn starting()->bool{LOGIN.get()||RESUME.get()}
 pub fn cancel(){RESUME.set(false);LOGIN.set(false);}
 use crate::recovery::{should_resume,should_start};
 pub fn suspend(){RESUME.set(should_resume(STATE.get(),EXIT.get(),BUSY.get()&&!POLL.get()));}
