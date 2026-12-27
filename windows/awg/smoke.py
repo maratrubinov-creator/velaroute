@@ -129,6 +129,14 @@ def rows(action):
 local=profile.replace(profile.split(b'Endpoint = ')[1],b'127.0.0.1:51855\n')
 run('import',1,local)
 first=rows('list')[0][0]
+run('guard-toggle',99)
+try:
+    run('start',97)
+    run('status',1)
+    assert rows('list')[0][0]==first
+finally:
+    run('guard-toggle',99)
+print('Kill Switch rejected partial routes and preserved the profile')
 for _ in range(3):
     run('start',2)
     run('stop',0)
