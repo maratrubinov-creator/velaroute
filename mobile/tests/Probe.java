@@ -49,6 +49,54 @@ public final class Probe extends Activity {
         }finally{c.disconnect();}
     }
 
+    // Independent UID, with direct connectivity proved on both sides of the failure.
+    private void checkGuard(boolean blocked)throws Exception{
+        android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+        android.net.Network net=cm.getActiveNetwork();
+        android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(net);
+        if(caps==null||caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)!=blocked)
+            throw new AssertionError("unexpected network for guard test");
+        if(blocked){
+            boolean v4=false,v6=false;
+            for(android.net.RouteInfo route:cm.getLinkProperties(net).getRoutes()){
+                if(!route.isDefaultRoute())continue;
+                if(route.getDestination().getAddress() instanceof Inet4Address)v4=true;
+                else v6=true;
+            }
+            if(!v4||!v6)throw new AssertionError("missing default VPN route");
+        }
+        InetSocketAddress host=new InetSocketAddress("10.0.2.2",38083);
+        try(Socket tcp=new Socket()){
+            try{
+                tcp.connect(host,1800);
+                if(blocked)throw new AssertionError("direct TCP connected");
+                tcp.setSoTimeout(2000);
+                if(tcp.getInputStream().read()!=42)throw new AssertionError("wrong TCP server");
+            }catch(SocketTimeoutException timeout){if(!blocked)throw timeout;}
+        }
+        try(DatagramSocket udp=new DatagramSocket()){
+            udp.setSoTimeout(1800);
+            udp.send(new DatagramPacket(new byte[]{42},1,host));
+            DatagramPacket reply=new DatagramPacket(new byte[8],8);
+            try{
+                udp.receive(reply);
+                if(blocked||reply.getLength()!=1||reply.getData()[0]!=42)throw new AssertionError("unexpected UDP reply");
+            }catch(SocketTimeoutException timeout){if(!blocked)throw timeout;}
+        }
+        if(!net.equals(cm.getActiveNetwork()))throw new AssertionError("network changed during guard test");
+    }
+
+    private void checkTunnelDNS()throws Exception{
+        android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+        android.net.Network net=cm.getActiveNetwork();
+        if(net==null||!cm.getNetworkCapabilities(net).hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))
+            throw new AssertionError("probe outside VPN");
+        java.util.List<InetAddress> actual=cm.getLinkProperties(net).getDnsServers();
+        java.util.List<InetAddress> expected=Arrays.asList(InetAddress.getByName("9.9.9.9"),InetAddress.getByName("2620:fe::fe"));
+        if(!actual.containsAll(expected)||!expected.containsAll(actual))throw new AssertionError("unexpected VPN DNS");
+        Log.i("VelaTest","VPN DNS IPv4 and IPv6 OK");
+    }
+
     public void onCreate(Bundle state){
         super.onCreate(state);
         new Thread(()->{
@@ -59,6 +107,14 @@ public final class Probe extends Activity {
                     runOnUiThread(this::finish);
                     return;
                 }
+                if(getIntent().hasExtra("guardProbe")){
+                    boolean blocked=getIntent().getBooleanExtra("guardProbe",false);
+                    checkGuard(blocked);
+                    Log.i("VelaTest",blocked?"Guard blocked TCP and UDP":"Guard direct control OK");
+                    runOnUiThread(()->{setResult(RESULT_OK);finish();});
+                    return;
+                }
+                checkTunnelDNS();
                 Thread[] jobs=new Thread[6];
                 for(int i=0;i<jobs.length;i++){
                     final int id=i;

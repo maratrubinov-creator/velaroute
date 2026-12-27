@@ -50,9 +50,43 @@ final class Smoke {
             }
         },1000);
     }
+    static void probeGuard(Main a,boolean blocked,Runnable next){
+        afterProbe=()->a.timer.postDelayed(next,400);
+        a.startActivityForResult(new Intent().setClassName("app.velaroute.probe","app.velaroute.probe.Probe")
+            .putExtra("guardProbe",blocked),88);
+    }
+    static void guardFailure(Main a){
+        probeGuard(a,false,()->{
+            // A damaged fixture must leave the blocking interface active.
+            a.startForegroundService(new Intent(a,Tunnel.class).setAction("start")
+                .putExtra("guard",true).putExtra("blob","AA=="));
+            a.timer.postDelayed(new Runnable(){
+                int tries;
+                public void run(){
+                    if(!a.last.contains("Kill Switch включён")){
+                        if(++tries>30)throw new AssertionError("guard not established");
+                        a.timer.postDelayed(this,250);
+                        return;
+                    }
+                    if(a.health==1||!QuickVpn.running(a))throw new AssertionError("invalid guard health");
+                    probeGuard(a,true,()->{
+                        a.startService(new Intent(a,Tunnel.class).setAction("stop"));
+                        a.timer.postDelayed(()->{
+                            if(QuickVpn.running(a))throw new AssertionError("VPN still running");
+                            probeGuard(a,false,()->Log.i("VelaTest","Guard recovery OK"));
+                        },2000);
+                    });
+                }
+            },1000);
+        });
+    }
     static void run(Main a) {
         if(once)return;
         once=true;
+        if(a.getIntent().getBooleanExtra("guardFailure",false)){
+            a.timer.postDelayed(()->guardFailure(a),700);
+            return;
+        }
         int coldId=a.getIntent().getIntExtra("cold",0);
         if(coldId!=0){cold(a,coldId);return;}
         try{

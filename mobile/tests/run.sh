@@ -55,6 +55,7 @@ adb shell appops set "$app" ACTIVATE_VPN allow
 adb shell am start -W -n "$app/app.velaroute.mobile.Main"
 wait_log UPGRADED
 wait_log PASS 180
+wait_log "VPN DNS IPv4 and IPv6 OK"
 wait_log "Resource role=HY2-long"
 wait_log "Binding cancel ms="
 wait_log "Resource role=VPN-"
@@ -84,3 +85,33 @@ for id in 1 2 3; do
   wait_log "Resource role=VPN-"
   adb logcat -d -s VelaTest:I | grep "Resource role="
 done
+
+# The emulator reaches the runner loopback through 10.0.2.2.
+adb shell am force-stop "$app"
+adb logcat -c
+python3 -u - > guard-counts.txt <<'PY' &
+import select, socket
+with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
+    tcp.bind(('127.0.0.1',38083))
+    tcp.listen()
+    udp.bind(('127.0.0.1',38083))
+    while True:
+        for sock in select.select([tcp,udp],[],[])[0]:
+            if sock is tcp:
+                conn,_=tcp.accept()
+                with conn:
+                    print('TCP')
+                    conn.sendall(b'*')
+            else:
+                data,peer=udp.recvfrom(8)
+                print('UDP')
+                udp.sendto(data,peer)
+PY
+guard_pid=$!
+trap 'kill "$guard_pid" 2>/dev/null || true' EXIT
+adb shell am start -W -n "$app/app.velaroute.mobile.Main" --ez guardFailure true
+wait_log "Guard recovery OK"
+wait_log "Guard blocked TCP and UDP"
+test "$(grep -c '^TCP$' guard-counts.txt)" -eq 2
+test "$(grep -c '^UDP$' guard-counts.txt)" -eq 2
+echo 'Guard host confirmed only the two control exchanges'
