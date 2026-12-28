@@ -42,7 +42,7 @@
 | Платформа | Скачать | Подробная инструкция | Канал обновлений |
 | --- | --- | --- | --- |
 | **Windows 10 / 11 (x64)** | [VelaRoute-AWG-Setup-x64.exe](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) | [Руководство Windows](windows/awg/PLATFORM-README.md) | `Latest` среди [выпусков](https://github.com/maratrubinov-creator/velaroute/releases) |
-| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.3-android.23 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.3-android.23) | [Руководство Android](mobile/PLATFORM-README.md) | Максимальная стабильная версия с APK и `update.json` |
+| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.4-android.24 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.4-android.24) | [Руководство Android](mobile/PLATFORM-README.md) | Максимальная стабильная версия с APK и `update.json` |
 
 > [!WARNING]
 > Установщик Windows не имеет цифровой подписи Authenticode и требует прав администратора — система может показать предупреждение о неизвестном издателе. Для перехода с версии 0.19.0 установите новый установщик или APK поверх предыдущей версии без удаления данных.

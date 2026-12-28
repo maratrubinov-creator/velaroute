@@ -1,19 +1,15 @@
 # VelaRoute · передача разработки
 
-## Кандидат 0.19.4 · 28 декабря 2026
+## Контрольная точка 0.19.4 · 28 декабря 2026
 
 Windows `0.19.4-awg.1` и Android `0.19.4-android.24` (versionCode 19424). [PR №30](https://github.com/maratrubinov-creator/velaroute/pull/30) добавил восстановление текущего профиля Windows. [PR №31](https://github.com/maratrubinov-creator/velaroute/pull/31) проверил Hysteria 2 и VLESS REALITY с недоступными узлами. В [PR №32](https://github.com/maratrubinov-creator/velaroute/pull/32) эмулятор Android 15 подтвердил DNS через локальный Hysteria 2 при переходах Wi-Fi → LTE → Wi-Fi. Испытания с внешними серверами и на физическом телефоне остаются открытыми.
 
-До публикации используйте ссылки ниже. После проверки файлов обоих выпусков обновите ссылки на Android в README.md, README.en.md и mobile/PLATFORM-README.md, дату в CHANGELOG.md и эту контрольную точку. Для восстановления используйте теги 0.19.3 с учётом ограничений Android в разделе «Восстановление».
-
-## Контрольная точка 0.19.3 · 27 декабря 2026
-
-[Изменения PR №27](https://github.com/maratrubinov-creator/velaroute/pull/27) и оба канала обновлений находятся в публичном `velaroute`. Отдельные репозитории платформ удалены. Для перехода с 0.19.0 сохраните исходные профили и вручную установите 0.19.3 поверх текущей версии.
+Оба выпуска собраны из [c4a3fb9](https://github.com/maratrubinov-creator/velaroute/commit/c4a3fb943ed66d2b96fcf3d99d37794b5b6450f1). [Windows](https://github.com/maratrubinov-creator/velaroute/actions/runs/52341417187) и [Android](https://github.com/maratrubinov-creator/velaroute/actions/runs/52341429816) прошли автоматические проверки. Проверены SHA-256, подпись APK и update.json. Сохранение профилей проверено на тестовых установках. Обновление реальных установок 0.19.3 ещё не проверено. Для восстановления доступны теги v0.19.3-awg.1 и v0.19.3-android.23 с учётом ограничений Android.
 
 | Платформа | Выпуск | Что проверяет клиент |
 |---|---|---|
-| Windows x64 | [v0.19.3-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.3-awg.1) | Latest, размер EXE и SHA-256 из API GitHub |
-| Android ARM64 | [v0.19.3-android.23](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.3-android.23) | Максимальная стабильная версия с APK и update.json среди 30 последних выпусков |
+| Windows x64 | [v0.19.4-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.4-awg.1) | Latest, размер EXE и SHA-256 из API GitHub |
+| Android ARM64 | [v0.19.4-android.24](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.4-android.24) | Максимальная стабильная версия с APK и update.json среди 30 последних выпусков |
 
 В 0.19.3 исправлена отмена ожидания Xray на Android и оптимизирован запуск Windows. На стенде большую часть первого запуска AmneziaWG занимало создание Wintun. Принудительную очистку памяти Go исключили из выпуска, поскольку тесты не подтвердили её пользу. Подробности в [истории выпусков](CHANGELOG.md). В [архиве 0.16–0.18](https://github.com/maratrubinov-creator/velaroute/releases/tag/archive-clients-0.16-0.18) находятся шесть ZIP и SHA256SUMS.
 
@@ -47,7 +43,7 @@ Windows `0.19.4-awg.1` и Android `0.19.4-android.24` (versionCode 19424). [PR �
 ## Открытые проверки
 
 - Перед 1.0.0 провести аудит и стабилизацию. Проверить подключение и остановку всех трёх протоколов, смену сети, восстановление текущего профиля, подписки и работу Telegram, YouTube и Speedtest.
-- В [PR №21](https://github.com/maratrubinov-creator/velaroute/pull/21) зафиксировано предупреждение Play Protect примерно с 0.16.0. Причина и отправка апелляции не подтверждены. Отдельно проверить подписанный APK 0.19.3 на устройстве.
+- В [PR №21](https://github.com/maratrubinov-creator/velaroute/pull/21) зафиксировано предупреждение Play Protect примерно с 0.16.0. Причина и отправка апелляции не подтверждены. Отдельно проверить подписанный APK 0.19.4 на устройстве.
 
 ## Восстановление
 
