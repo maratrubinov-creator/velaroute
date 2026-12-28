@@ -37,7 +37,7 @@
 
 ## Downloads & Guides
 
-Windows x64 and Android ARM64 sources for **0.19.3** live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
+Windows x64 and Android ARM64 sources for **0.19.4** live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
 
 | Platform | Download | Detailed Guide | Update Channel |
 | --- | --- | --- | --- |
