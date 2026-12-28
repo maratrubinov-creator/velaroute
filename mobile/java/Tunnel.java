@@ -74,13 +74,13 @@ public final class Tunnel extends VpnService {
     private boolean probing;
     private void checkExit(){
         if(stopping||replacing||changed||quality!=1||probing)return;
-        long session=tunReadyAt;
+        long session=link.snapshot();
         probing=true;exit="Проверка IP…";report(state);
         new Thread(()->{
             byte[] data=reality?xray.exitInfo():Bridge.exitInfo();
             main.post(()->{
                 probing=false;
-                if(stopping||destroyed||session!=tunReadyAt||replacing||changed||quality!=1)return;
+                if(stopping||destroyed||link.obsolete(session)||replacing||changed||quality!=1)return;
                 exit=data==null?"IP через VPN недоступен":new String(data,java.nio.charset.StandardCharsets.UTF_8);
                 report(state);
             });
@@ -116,14 +116,14 @@ public final class Tunnel extends VpnService {
     private final Runnable observe=new Runnable(){
         public void run(){
             if(stopping||protocol==null||replacing)return;
-            if(watching&&changed)return; // Only the replacement can report fresh health.
+            if((watching||watchingLinks)&&changed)return; // Only the replacement can report fresh health.
             int h=reality?xray.health():Bridge.health();quality=h;
             long now=SystemClock.elapsedRealtime();
             if(h==1){if(confirmedAt==0)confirmedAt=now;failedSince=0;retry=0;}
             if(h==2){
                 if(failedSince==0)failedSince=now;
                 long wait=(reality||protocol.equals("Hysteria 2"))?20000:60000;
-                if(now-failedSince>=wait&&now-attemptAt>=Math.min(180000L,wait<<retry)&&(!watching||physical!=null)){
+                if(now-failedSince>=wait&&now-attemptAt>=Math.min(180000L,wait<<retry)&&(!(watching||watchingLinks)||physical!=null)){
                     retry=Math.min(3,retry+1);failedSince=0;
                     reconnectNow();return;
                 }
@@ -138,7 +138,7 @@ public final class Tunnel extends VpnService {
     private final Runnable reconnect=this::reconnectNow;
     private void reconnectNow(){
         if(stopping||unsupportedGuard||replacing)return;
-        if(link.waitForNetwork(watching,physical!=null)){
+        if(link.waitForNetwork(watching||watchingLinks,physical!=null)){
             changed=true;
             return;
         }
@@ -148,25 +148,52 @@ public final class Tunnel extends VpnService {
         display("Переподключение…");
         launch(profile,true);
     };
+    private void available(Network n,NetworkCapabilities caps){
+        if(stopping||unsupportedGuard||!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)||n.equals(physical))return;
+        if(physical!=null||changed)invalidateNetwork();
+        physical=n;
+        networkType=caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)?"Мобильная сеть":"Другая сеть";
+        if(changed){
+            display("Смена сети · Переподключение…");
+            scheduleHandover();
+        }
+    }
+    private void lost(Network n){
+        if(stopping||unsupportedGuard||!n.equals(physical))return;
+        physical=null;networkType="Нет сети";
+        invalidateNetwork();
+        display("Нет сети · Ожидание подключения");
+    }
     private final ConnectivityManager.NetworkCallback networks=new ConnectivityManager.NetworkCallback(){
-        public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){
-            if(stopping||unsupportedGuard||!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)||n.equals(physical))return;
-            if(physical!=null||changed)invalidateNetwork();
-            physical=n;
-            networkType=caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)?"Мобильная сеть":"Другая сеть";
-            if(changed){
-                display("Смена сети · Переподключение…");
-                scheduleHandover();
+        public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){available(n,caps);}
+        public void onLost(Network n){lost(n);}
+    };
+    // Default callbacks can miss a handover while VPN is active. A physical
+    // network event is only a hint: the backup link may not be the default.
+    private boolean watchingLinks;
+    private final Runnable reconcile=()->{
+        if(stopping||unsupportedGuard)return;
+        ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+        try{
+            Network active=cm.getActiveNetwork();
+            if(active==null){
+                if(physical!=null)lost(physical);
+            }else if(!active.equals(physical)){
+                NetworkCapabilities caps=cm.getNetworkCapabilities(active);
+                if(caps!=null)available(active,caps);
             }
+        }catch(SecurityException ignored){}
+    };
+    private final ConnectivityManager.NetworkCallback links=new ConnectivityManager.NetworkCallback(){
+        private void refresh(){
+            if(stopping||unsupportedGuard)return;
+            main.removeCallbacks(reconcile);
+            main.postDelayed(reconcile,LinkChange.SETTLE_MS);
         }
-        public void onLost(Network n){
-            if(!unsupportedGuard&&n.equals(physical)){
-                physical=null;networkType="Нет сети";
-                invalidateNetwork();
-                if(!stopping)display("Нет сети · Ожидание подключения");
-            }
-        }
+        public void onAvailable(Network n){refresh();}
+        public void onLost(Network n){refresh();}
+        public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){refresh();}
     };
     private boolean listening;
     private final BroadcastReceiver wake=new BroadcastReceiver(){
@@ -182,6 +209,12 @@ public final class Tunnel extends VpnService {
         xray.cancelPending();
         if(nativeReady)try{Bridge.cancelAttempt();}catch(LinkageError ignored){}
         main.removeCallbacks(reconnect);
+        main.removeCallbacks(reconcile);
+        if(watchingLinks){
+            try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(links);}
+            catch(IllegalArgumentException ignored){}
+            watchingLinks=false;
+        }
         if(watching){
             try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);}
             catch(IllegalArgumentException ignored){}
@@ -229,11 +262,18 @@ public final class Tunnel extends VpnService {
             getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networks,main);
             watching=true;
         }catch(RuntimeException ignored){}
+        try{
+            NetworkRequest request=new NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build();
+            getSystemService(ConnectivityManager.class).registerNetworkCallback(request,links,main);
+            watchingLinks=true;
+        }catch(RuntimeException ignored){}
         launch(intent,false);
         return START_NOT_STICKY;
     }
     private void launch(Intent intent,boolean replacement){
-        long revision=link.snapshot();
+        long revision=link.nextAttempt();
         replacing=true;attemptAt=SystemClock.elapsedRealtime();failedSince=0;confirmedAt=0;
         worker.execute(()->{
             boolean switched=false;

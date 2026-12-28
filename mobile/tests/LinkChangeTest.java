@@ -7,7 +7,10 @@ public final class LinkChangeTest {
         check(link.waitForNetwork(true,false));
         check(!link.waitForNetwork(true,true));
         check(!link.waitForNetwork(false,false));
-        long first=link.snapshot();
+        long session=link.nextAttempt();
+        check(!link.obsolete(session));
+        long first=link.nextAttempt();
+        check(link.obsolete(session)&&!link.obsolete(first));
         check(link.begin(first));
         check(link.change(1000));
         check(link.obsolete(first));

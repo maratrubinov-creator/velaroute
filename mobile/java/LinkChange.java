@@ -7,6 +7,8 @@ final class LinkChange {
     private volatile long revision;
     private volatile boolean preparing;
     private long changedAt;
+    // A replacement on the same network also invalidates pending exit-IP results.
+    long nextAttempt(){return ++revision;}
     long snapshot(){return revision;}
     boolean obsolete(long attempt){return attempt!=revision;}
     boolean change(long now){
