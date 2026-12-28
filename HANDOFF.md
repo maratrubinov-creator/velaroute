@@ -1,5 +1,11 @@
 # VelaRoute · передача разработки
 
+## Кандидат 0.19.4 · 28 декабря 2026
+
+Windows `0.19.4-awg.1` и Android `0.19.4-android.24` (versionCode 19424). [PR №30](https://github.com/maratrubinov-creator/velaroute/pull/30) добавил восстановление текущего профиля Windows. [PR №31](https://github.com/maratrubinov-creator/velaroute/pull/31) проверил Hysteria 2 и VLESS REALITY с недоступными узлами. В [PR №32](https://github.com/maratrubinov-creator/velaroute/pull/32) эмулятор Android 15 подтвердил DNS через локальный Hysteria 2 при переходах Wi-Fi → LTE → Wi-Fi. Испытания с внешними серверами и на физическом телефоне остаются открытыми.
+
+До публикации используйте ссылки ниже. После проверки файлов обоих выпусков обновите ссылки на Android в README.md, README.en.md и mobile/PLATFORM-README.md, дату в CHANGELOG.md и эту контрольную точку. Для восстановления используйте теги 0.19.3 с учётом ограничений Android в разделе «Восстановление».
+
 ## Контрольная точка 0.19.3 · 27 декабря 2026
 
 [Изменения PR №27](https://github.com/maratrubinov-creator/velaroute/pull/27) и оба канала обновлений находятся в публичном `velaroute`. Отдельные репозитории платформ удалены. Для перехода с 0.19.0 сохраните исходные профили и вручную установите 0.19.3 поверх текущей версии.

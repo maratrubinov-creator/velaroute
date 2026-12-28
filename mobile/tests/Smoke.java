@@ -177,8 +177,10 @@ final class Smoke {
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
-            next.versionCode=current.versionCode;
+            next.versionCode=19323; // Last published 0.19.3 APK.
             next.signatures=current.signatures.clone();
+            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.3 update direction");
+            next.versionCode=current.versionCode;
             if(Updates.valid(current,next))throw new AssertionError("same version");
             next.versionCode++;
             if(!Updates.valid(current,next))throw new AssertionError("upgrade");
