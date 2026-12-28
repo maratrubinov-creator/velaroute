@@ -80,9 +80,73 @@ final class Smoke {
             },1000);
         });
     }
+    // The local HY2 fixture confirms DNS independently of public connectivity.
+    static void handover(Main a){
+        a.prefs.edit().putInt("selected",2).commit();
+        a.ui.reload();
+        android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);
+        a.timer.post(new Runnable(){
+            String previous="";
+            public void run(){
+                StringBuilder info=new StringBuilder("Default="+cm.getActiveNetwork());
+                for(android.net.Network n:cm.getAllNetworks()){
+                    android.net.NetworkCapabilities c=cm.getNetworkCapabilities(n);
+                    if(c==null)continue;
+                    info.append(" ").append(n).append(c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)?" VPN":c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)?" cellular":c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)?" Wi-Fi":" other");
+                }
+                if(!previous.equals(info.toString()))Log.i("VelaTest",previous=info.toString());
+                a.timer.postDelayed(this,500);
+            }
+        });
+        String saved=a.prefs.getString("data2",null);
+        if(saved==null)throw new AssertionError("missing HY2 fixture");
+        android.content.BroadcastReceiver receiver=new android.content.BroadcastReceiver(){
+            int stage,previous=-1;
+            long confirmed;
+            String lastNetwork="";
+            public void onReceive(android.content.Context context,Intent event){
+                if(a.selected()!=2||!saved.equals(a.prefs.getString("data2",null)))
+                    throw new AssertionError("profile changed");
+                if(event.getBooleanExtra("closed",false)){
+                    if(stage!=3)throw new AssertionError("unexpected disconnect");
+                    stage++;
+                    Log.i("VelaTest","Handover stopped");
+                    a.timer.postDelayed(()->{
+                        if(QuickVpn.running(a))throw new AssertionError("VPN restarted after stop");
+                        a.unregisterReceiver(this);
+                        Log.i("VelaTest","Handover stop stable");
+                    },8000);
+                    return;
+                }
+                if(stage>3)throw new AssertionError("unexpected VPN event after stop");
+                String network=event.getStringExtra("networkType");
+                int count=event.getIntExtra("handovers",0);
+                if(network!=null&&!network.equals(lastNetwork)){
+                    lastNetwork=network;
+                    Log.i("VelaTest","Transport "+network+" handovers="+count);
+                }
+                if(stage==3||event.getIntExtra("health",0)!=1)return;
+                String expected=stage==1?"Мобильная сеть":"Wi-Fi";
+                if(!expected.equals(network))return;
+                long now=event.getLongExtra("confirmedAt",0);
+                if(count<=previous||now<=confirmed||!event.getStringExtra("message").contains("Hysteria 2"))
+                    throw new AssertionError("stale confirmation");
+                previous=count;confirmed=now;
+                Log.i("VelaTest","Handover confirmed "+(++stage)+" "+network+" count="+count);
+                if(stage==3)a.timer.post(()->a.startService(new Intent(a,Tunnel.class).setAction("stop")));
+            }
+        };
+        androidx.core.content.ContextCompat.registerReceiver(a,receiver,new android.content.IntentFilter(Tunnel.EVENT),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        a.toggle();
+    }
     static void run(Main a) {
         if(once)return;
         once=true;
+        if(a.getIntent().getBooleanExtra("handover",false)){
+            handover(a);
+            return;
+        }
         if(a.getIntent().getBooleanExtra("guardFailure",false)){
             a.timer.postDelayed(()->guardFailure(a),700);
             return;
