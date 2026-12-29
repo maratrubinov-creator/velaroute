@@ -7,6 +7,49 @@ import android.util.Log;
 
 // Compiled only in the emulator fixture, never in the distributed APK.
 final class Smoke {
+    static final String IMPORT="hy2://test@192.0.2.9:443?sni=example.org";
+    static void importFixture(Main a){
+        try{
+            int n=320,stride=n+16;
+            byte[] image=new byte[n*stride];
+            if(QrScanner.decode(image,stride,n,n)!=null)throw new AssertionError("blank QR");
+            var bits=new com.google.zxing.qrcode.QRCodeWriter().encode(IMPORT,com.google.zxing.BarcodeFormat.QR_CODE,n,n);
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)image[y*stride+x]=(byte)(bits.get(x,y)?0:255);
+            if(!IMPORT.equals(QrScanner.decode(image,stride,n,n)))throw new AssertionError("QR decode");
+            Log.i("VelaTest","QR padded frame OK");
+            a.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                android.content.ClipData.newPlainText("fixture",IMPORT));
+            a.timer.postDelayed(new Runnable(){
+                public void run(){
+                    if(a.prefs.getInt("count",0)==2){a.timer.postDelayed(this,500);return;}
+                    try{
+                        if(a.selected()!=3||!Arrays.equals(Vault.open(a.prefs.getString("data3","")),IMPORT.getBytes(StandardCharsets.UTF_8)))
+                            throw new AssertionError("import content");
+                    }catch(Exception e){throw new AssertionError(e);}
+                    Log.i("VelaTest","Clipboard import OK");
+                    try{
+                        java.io.File file=new java.io.File(a.getCacheDir(),"fixture.conf");
+                        try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){
+                            out.write(IMPORT.getBytes(StandardCharsets.UTF_8));
+                        }
+                        a.onActivityResult(2,android.app.Activity.RESULT_OK,new Intent().setData(android.net.Uri.fromFile(file)));
+                        a.timer.postDelayed(new Runnable(){
+                            public void run(){
+                                if(a.prefs.getInt("count",0)==3){a.timer.postDelayed(this,500);return;}
+                                file.delete();
+                                try{
+                                    if(a.selected()!=4||!Arrays.equals(Vault.open(a.prefs.getString("data4","")),IMPORT.getBytes(StandardCharsets.UTF_8)))
+                                        throw new AssertionError("file content");
+                                }catch(Exception e){throw new AssertionError(e);}
+                                a.remove(4);
+                                Log.i("VelaTest","File import OK");
+                            }
+                        },500);
+                    }catch(Exception e){throw new AssertionError(e);}
+                }
+            },500);
+        }catch(Exception e){throw new AssertionError(e);}
+    }
     static boolean once;
     static Runnable afterProbe;
     static void sample(String role){sample(role,1500);}
@@ -177,9 +220,9 @@ final class Smoke {
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
-            next.versionCode=19323; // Last published 0.19.3 APK.
+            next.versionCode=19424; // Last published 0.19.4 APK.
             next.signatures=current.signatures.clone();
-            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.3 update direction");
+            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.4 update direction");
             next.versionCode=current.versionCode;
             if(Updates.valid(current,next))throw new AssertionError("same version");
             next.versionCode++;
@@ -325,6 +368,7 @@ final class Smoke {
                     a.prefs.edit().putInt("selected",2).putInt("count",2).remove("name3").remove("data3").remove("protocol3").commit();
                     Log.i("VelaTest","VLESS REALITY TUN start and stop OK");
                     a.prefs.edit().putInt("theme",2).apply();a.ui.reload();
+                    importFixture(a);
                     Log.i("VelaTest","PASS");
                 },cycles==2?32000:2500);
               }

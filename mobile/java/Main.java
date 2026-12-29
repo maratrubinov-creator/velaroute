@@ -160,6 +160,25 @@ public final class Main extends ComponentActivity {
         Intent ask=VpnService.prepare(this);
         if(ask==null)connect();else startActivityForResult(ask,1);
     }
+    void scan(){startActivityForResult(new Intent(this,QrScanner.class),3);}
+    String clipboard(){
+        try{
+            ClipData clip=getSystemService(ClipboardManager.class).getPrimaryClip();
+            if(clip!=null&&clip.getItemCount()>0){
+                ClipData.Item item=clip.getItemAt(0);
+                CharSequence text=item.getText();
+                if(text==null&&item.getUri()!=null&&!"content".equals(item.getUri().getScheme()))text=item.getUri().toString();
+                if(text!=null&&!text.toString().trim().isEmpty()){
+                    if(text.length()>262144||text.toString().getBytes(StandardCharsets.UTF_8).length>262144)
+                        toast("Текст больше 256 КиБ");
+                    else return text.toString().trim();
+                    return "";
+                }
+            }
+            toast("В буфере нет текста. Скопируйте ссылку или вставьте её вручную");
+        }catch(RuntimeException denied){toast("Буфер недоступен. Вставьте текст вручную");}
+        return "";
+    }
     void file(){
         try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),2);}
         catch(ActivityNotFoundException e){toast("Нет приложения для выбора файлов");}
@@ -223,6 +242,11 @@ public final class Main extends ComponentActivity {
             return;
         }
         if(request==1){connect();return;}
+        if(request==3&&data!=null){
+            String value=data.getStringExtra("profile");
+            if(value!=null)ui.editor(value);
+            return;
+        }
         if(request==2&&data!=null&&data.getData()!=null){
             new Thread(()->{
                 try(InputStream in=getContentResolver().openInputStream(data.getData())){

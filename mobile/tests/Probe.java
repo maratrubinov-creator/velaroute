@@ -24,7 +24,7 @@ public final class Probe extends Activity {
                 if(!Arrays.equals(data,reply))throw new AssertionError("payload");
                 i++;
                 android.os.SystemClock.sleep(100);
-            }while(android.os.SystemClock.elapsedRealtime()-begin<65000);
+            }while(android.os.SystemClock.elapsedRealtime()-begin<180000);
             Log.i("VelaTest","Sustained stream="+id+" replies="+i+" bytes="+((long)i*data.length));
         }catch(Exception e){throw new AssertionError(e);}
     }

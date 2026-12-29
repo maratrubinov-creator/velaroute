@@ -10,8 +10,8 @@ android {
         applicationId 'app.velaroute.android'
         minSdk 26
         targetSdk 36
-        versionCode 19424
-        versionName '0.19.4-android.24'
+        versionCode 19525
+        versionName '0.19.5-android.25'
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
@@ -27,6 +27,10 @@ android {
 }
 kotlin { jvmToolchain(17) }
 dependencies {
+    implementation 'androidx.camera:camera-camera2:1.4.2'
+    implementation 'androidx.camera:camera-lifecycle:1.4.2'
+    implementation 'androidx.camera:camera-view:1.4.2'
+    implementation 'com.google.zxing:core:3.5.3'
     implementation 'androidx.activity:activity-compose:1.11.0'
     implementation 'androidx.compose.material3:material3:1.4.0'
     implementation 'androidx.compose.material:material-icons-core:1.7.8'

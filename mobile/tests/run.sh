@@ -54,7 +54,8 @@ adb install -r build/upgrade.apk
 adb shell appops set "$app" ACTIVATE_VPN allow
 adb shell am start -W -n "$app/app.velaroute.mobile.Main"
 wait_log UPGRADED
-wait_log PASS 180
+wait_log PASS 330
+wait_log "QR padded frame OK"
 wait_log "VPN DNS IPv4 and IPv6 OK"
 wait_log "Resource role=HY2-long"
 wait_log "Binding cancel ms="
@@ -71,10 +72,20 @@ adb shell input keyevent BACK
 capture dark
 tap add_profile 'Добавить профиль'
 capture sheet
-tap paste_profile 'Вставить ссылку'
+tap paste_profile 'Вставить из буфера обмена'
 adb shell dumpsys window windows > windows.txt
 grep -i -w SECURE windows.txt || { grep -E "Window #|mAttrs|fl=" windows.txt | head -80; exit 1; }
-adb shell input keyevent BACK
+tap Сохранить
+wait_log "Clipboard import OK" 15
+tap Сохранить
+wait_log "File import OK" 15
+adb shell pm grant "$app" android.permission.CAMERA
+tap add_profile 'Добавить профиль'
+tap scan_profile 'Сканировать QR'
+sleep 2
+tap Отмена ОТМЕНА
+adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F 'app.velaroute.mobile.Main'
+echo 'Camera screen and cancellation OK'
 
 # Force-stop only the disposable emulator fixture, with no reset of its data.
 for id in 1 2 3; do
@@ -119,6 +130,8 @@ echo 'Guard host confirmed only the two control exchanges'
 # Change only the disposable emulator's radios, with a second profile available.
 adb shell am force-stop "$app"
 adb logcat -c
+adb shell settings put global mobile_data_always_on 1
+adb emu gsm voice home
 adb emu gsm data home
 adb shell svc data enable
 adb shell cmd wifi set-wifi-enabled enabled

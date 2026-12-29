@@ -8,6 +8,8 @@
 | Rust standard library, windows-sys | MIT OR Apache-2.0 | https://github.com/rust-lang/rust |
 | UniFFI | MPL-2.0 | https://github.com/mozilla/uniffi-rs |
 | serde_json, url, uuid | MIT OR Apache-2.0 | https://crates.io |
+| AndroidX CameraX 1.4.2 | Apache-2.0 | https://developer.android.com/media/camera/camerax |
+| ZXing Core 3.5.3 | Apache-2.0 | https://github.com/zxing/zxing |
 | Kotlin standard library | Apache-2.0 | https://github.com/JetBrains/kotlin |
 | JNA 5.16.0 | Apache-2.0 OR LGPL-2.1-or-later | https://github.com/java-native-access/jna |
 
