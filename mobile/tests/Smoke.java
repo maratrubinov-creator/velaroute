@@ -15,7 +15,8 @@ final class Smoke {
             if(QrScanner.decode(image,stride,n,n)!=null)throw new AssertionError("blank QR");
             var bits=new com.google.zxing.qrcode.QRCodeWriter().encode(IMPORT,com.google.zxing.BarcodeFormat.QR_CODE,n,n);
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)image[y*stride+x]=(byte)(bits.get(x,y)?0:255);
-            if(!IMPORT.equals(QrScanner.decode(image,stride,n,n)))throw new AssertionError("QR decode");
+            String decoded=QrScanner.decode(image,stride,n,n);
+            if(!IMPORT.equals(decoded))throw new AssertionError("QR decode");
             Log.i("VelaTest","QR padded frame OK");
             a.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
                 android.content.ClipData.newPlainText("fixture","\uFEFF "+IMPORT+"\n"));
@@ -43,6 +44,13 @@ final class Smoke {
                                 }catch(Exception e){throw new AssertionError(e);}
                                 a.remove(4);
                                 Log.i("VelaTest","File import OK");
+                                a.onActivityResult(3,android.app.Activity.RESULT_OK,new Intent().putExtra("profile",decoded));
+                                try{
+                                    if(a.selected()!=5||!Arrays.equals(Vault.open(a.prefs.getString("data5","")),IMPORT.getBytes(StandardCharsets.UTF_8)))
+                                        throw new AssertionError("QR content");
+                                }catch(Exception e){throw new AssertionError(e);}
+                                a.remove(5);
+                                Log.i("VelaTest","QR import OK");
                             }
                         },500);
                     }catch(Exception e){throw new AssertionError(e);}

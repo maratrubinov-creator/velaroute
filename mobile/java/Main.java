@@ -162,9 +162,13 @@ public final class Main extends ComponentActivity {
     }
     void scan(){startActivityForResult(new Intent(this,QrScanner.class),3);}
     void pasteProfile(){
-        String raw=clipboard();
+        String text=clipboard();
+        if(!text.isEmpty())importProfile(text);
+    }
+    private void importProfile(String text){
+        String raw=text.trim();
         if(raw.startsWith("\uFEFF"))raw=raw.substring(1).trim();
-        if(raw.isEmpty())return;
+        if(raw.isEmpty()){toast("Нет данных для импорта");return;}
         if(raw.regionMatches(true,0,"https://",0,8)&&!raw.contains("\n")&&!raw.contains("\r")){
             feeds.update(raw,false);
             return;
@@ -255,7 +259,7 @@ public final class Main extends ComponentActivity {
         if(request==1){connect();return;}
         if(request==3&&data!=null){
             String value=data.getStringExtra("profile");
-            if(value!=null)ui.editor(value);
+            if(value!=null)importProfile(value);
             return;
         }
         if(request==2&&data!=null&&data.getData()!=null){
@@ -263,7 +267,7 @@ public final class Main extends ComponentActivity {
                 try(InputStream in=getContentResolver().openInputStream(data.getData())){
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] part=new byte[4096];int r;
                     while((r=in.read(part))!=-1){if(buf.size()+r>262144)throw new IOException();buf.write(part,0,r);}
-                    String raw=buf.toString("UTF-8");runOnUiThread(()->{if(!isDestroyed())ui.editor(raw);});
+                    String raw=buf.toString("UTF-8");runOnUiThread(()->{if(!isDestroyed())importProfile(raw);});
                 }catch(Exception e){runOnUiThread(()->toast("Не удалось прочитать файл до 256 КиБ"));}
             }).start();
         }

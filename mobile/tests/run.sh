@@ -73,17 +73,16 @@ capture dark
 tap add_profile 'Добавить профиль'
 capture sheet
 tap paste_profile 'Вставить из буфера обмена'
-# Direct paste must succeed without tapping Save. Smoke then opens the protected file editor.
+# All three sources must import without a Save action.
 wait_log "Clipboard import OK" 15
-sleep 1
-adb shell dumpsys window windows > windows.txt
-grep -i -w SECURE windows.txt || { grep -E "Window #|mAttrs|fl=" windows.txt | head -80; exit 1; }
-tap Сохранить
 wait_log "File import OK" 15
+wait_log "QR import OK" 15
 adb shell pm grant "$app" android.permission.CAMERA
 tap add_profile 'Добавить профиль'
 tap scan_profile 'Сканировать QR'
 sleep 2
+adb shell dumpsys window windows > windows.txt
+grep -i -w SECURE windows.txt || { grep -E "Window #|mAttrs|fl=" windows.txt | head -80; exit 1; }
 tap Отмена ОТМЕНА
 adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F 'app.velaroute.mobile.Main'
 echo 'Camera screen and cancellation OK'
