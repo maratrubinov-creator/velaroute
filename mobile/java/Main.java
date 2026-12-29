@@ -161,7 +161,18 @@ public final class Main extends ComponentActivity {
         if(ask==null)connect();else startActivityForResult(ask,1);
     }
     void scan(){startActivityForResult(new Intent(this,QrScanner.class),3);}
-    String clipboard(){
+    void pasteProfile(){
+        String raw=clipboard();
+        if(raw.startsWith("\uFEFF"))raw=raw.substring(1).trim();
+        if(raw.isEmpty())return;
+        if(raw.regionMatches(true,0,"https://",0,8)&&!raw.contains("\n")&&!raw.contains("\r")){
+            feeds.update(raw,false);
+            return;
+        }
+        String error=save("",raw);
+        toast(error==null?"Профиль добавлен":error);
+    }
+    private String clipboard(){
         try{
             ClipData clip=getSystemService(ClipboardManager.class).getPrimaryClip();
             if(clip!=null&&clip.getItemCount()>0){
@@ -175,8 +186,8 @@ public final class Main extends ComponentActivity {
                     return "";
                 }
             }
-            toast("В буфере нет текста. Скопируйте ссылку или вставьте её вручную");
-        }catch(RuntimeException denied){toast("Буфер недоступен. Вставьте текст вручную");}
+            toast("В буфере нет текста. Скопируйте ссылку или конфигурацию");
+        }catch(RuntimeException denied){toast("Буфер недоступен. Скопируйте текст и повторите");}
         return "";
     }
     void file(){

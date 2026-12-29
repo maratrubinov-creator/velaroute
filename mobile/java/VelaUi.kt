@@ -317,7 +317,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.5 (25)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.6 (26)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Проверить DNS",if(testingDNS)"Проверка…" else if(active)"Сначала отключите VPN" else "Cloudflare, Quad9 и Google · HTTPS"){
                     if(active||locked)a.toast("Сначала отключите VPN")
                     else if(!testingDNS)confirm("Проверить DNS?","Запрос example.com без VPN. Три DNS-сервиса увидят ваш IP.","Проверить"){a.testDNS()}
@@ -356,7 +356,7 @@ class VelaUi(private val a:Main) {
             Column(Modifier.semantics{testTagsAsResourceId=true}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
                 Setting(ImageVector.vectorResource(R.drawable.scan_qr),"Сканировать QR","Камерой устройства","scan_profile"){sheet=false;a.scan()}
-                Setting(ImageVector.vectorResource(R.drawable.clipboard),"Вставить из буфера обмена","Ссылка или конфигурация","paste_profile"){val text=a.clipboard();sheet=false;editor(text)}
+                Setting(ImageVector.vectorResource(R.drawable.clipboard),"Вставить из буфера обмена","Профиль или подписка HTTPS · сразу добавить","paste_profile"){sheet=false;a.pasteProfile()}
                 Setting(ImageVector.vectorResource(R.drawable.open_file),"Добавить из файла","Конфигурация до 256 КиБ","file_profile"){sheet=false;a.file()}
             }
         }

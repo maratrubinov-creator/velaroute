@@ -18,7 +18,7 @@ final class Smoke {
             if(!IMPORT.equals(QrScanner.decode(image,stride,n,n)))throw new AssertionError("QR decode");
             Log.i("VelaTest","QR padded frame OK");
             a.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
-                android.content.ClipData.newPlainText("fixture",IMPORT));
+                android.content.ClipData.newPlainText("fixture","\uFEFF "+IMPORT+"\n"));
             a.timer.postDelayed(new Runnable(){
                 public void run(){
                     if(a.prefs.getInt("count",0)==2){a.timer.postDelayed(this,500);return;}
@@ -220,9 +220,9 @@ final class Smoke {
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
-            next.versionCode=19424; // Last published 0.19.4 APK.
+            next.versionCode=19525; // Last published 0.19.5 APK.
             next.signatures=current.signatures.clone();
-            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.4 update direction");
+            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.5 update direction");
             next.versionCode=current.versionCode;
             if(Updates.valid(current,next))throw new AssertionError("same version");
             next.versionCode++;
