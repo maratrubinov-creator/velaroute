@@ -25,6 +25,7 @@ import socket
 from test_service import hosted_windows, crash_test_service
 
 def check_exchange(sock):
+    begin=time.monotonic()
     sock.settimeout(2)
     for _ in range(60):
         try:
@@ -42,6 +43,7 @@ def check_exchange(sock):
             if sock.recvfrom(1024)==(b'VelaRoute-echo',('192.0.2.4',45001)): break
         except TimeoutError: pass
     else: raise AssertionError('No encrypted roundtrip')
+    print("Encrypted exchange after start ms",round(1000*(time.monotonic()-begin)),flush=True)
     run('status',4)
 
 peer=subprocess.Popen([os.path.abspath('peer.exe')],stdout=subprocess.PIPE)

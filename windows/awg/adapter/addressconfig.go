@@ -109,6 +109,14 @@ func configureInterface(family winipcfg.AddressFamily, conf *conf.Config, tun *t
 		}
 	}
 
+	// This LUID belongs to our layer-3 Wintun, not a shared LAN. Configure
+	// DAD before assigning addresses so the first packet need not wait for ARP.
+	if ipif, e := luid.IPInterface(family); e == nil && ipif.DadTransmits != 0 {
+		ipif.DadTransmits = 0
+		if e = ipif.Set(); e != nil {
+			log.Printf("Could not configure Wintun address readiness: %v", e)
+		}
+	}
 	err := luid.SetIPAddressesForFamily(family, addresses)
 	if err == windows.ERROR_OBJECT_ALREADY_EXISTS {
 		cleanupAddressesOnDisconnectedInterfaces(family, addresses)
