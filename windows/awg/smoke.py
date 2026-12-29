@@ -95,8 +95,10 @@ try:
             for word in [b'Starting',b'Resolving DNS',b'Creating Wintun',b'Using Wintun',b'Dropping privileges',b'Setting interface',b'Bringing peers',b'Listening for UAPI',b'Startup complete',b'panic',b'Access is denied',b'not found',b'Unable to load configuration']:
                 if word in raw: print(word)
         raise
-    time.sleep(2)
-    run('status',2)
+    # The local peer can already have completed its handshake by the first poll.
+    initial=subprocess.run(['dist/VelaEngine.exe','status'],timeout=10).returncode
+    if initial not in (2,4): raise AssertionError(('initial status',initial))
+    print('Initial active status',initial,flush=True)
     run('dns-1',17)
     run('update-hy',17)
     run('update-awg',17)
