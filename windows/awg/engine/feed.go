@@ -17,6 +17,12 @@ import (
 type feedItem struct{ Title, Raw string }
 
 func splitFeed(body string)([]feedItem,error){
+ return splitFeedForClient(body,nil)
+}
+
+// Only clients that report exclusions may skip XHTTP. Never reinterpret
+// an unsupported transport as TCP or drop malformed supported profiles.
+func splitFeedForClient(body string,skippedXHTTP *int)([]feedItem,error){
  body=strings.TrimSpace(strings.TrimPrefix(body,"\ufeff"))
  if len(body)==0||len(body)>limit{return nil,invalid}
  if !strings.Contains(body,"://")&&!native([]byte(body))&&!strings.HasPrefix(body,"{"){
@@ -32,8 +38,18 @@ func splitFeed(body string)([]feedItem,error){
  for _,line:=range lines{
   raw:=strings.TrimSpace(line)
   if raw==""{continue}
-  if len(raw)>262144||len(out)>=64{return nil,invalid}
+  if len(raw)>262144||len(seen)>=64{return nil,invalid}
   if seen[raw]{continue};seen[raw]=true
+  if skippedXHTTP!=nil&&strings.HasPrefix(raw,"vless://"){
+   u,e:=url.Parse(raw)
+   if e!=nil||len(raw)>16384||u.User==nil||!realityUUID.MatchString(u.User.Username())||u.Hostname()==""||u.Port()==""{return nil,invalid}
+   q,e:=url.ParseQuery(u.RawQuery)
+   if e!=nil{return nil,invalid}
+   if len(q["type"])==1&&q.Get("type")=="xhttp"{
+    (*skippedXHTTP)++
+    continue
+   }
+  }
   title:=keyTitle(raw)
   if strings.HasPrefix(raw,"vless://"){
    p,e:=parseRealityLink(raw);if e!=nil{return nil,invalid};title=p.Name
@@ -99,6 +115,9 @@ func feedAddresses(ctx context.Context,host string,mode byte,lookup func(context
  return nil,invalid
 }
 func downloadFeed(s string,mode byte)([]feedItem,error){
+ return downloadFeedForClient(s,mode,nil)
+}
+func downloadFeedForClient(s string,mode byte,skippedXHTTP *int)([]feedItem,error){
  if !feedURL(s){return nil,invalid}
  ctx,cancel:=context.WithTimeout(context.Background(),12*time.Second);defer cancel()
  tr:=&http.Transport{DisableKeepAlives:true,MaxResponseHeaderBytes:32768,DialContext:func(ctx context.Context,network,addr string)(net.Conn,error){
@@ -115,5 +134,5 @@ func downloadFeed(s string,mode byte)([]feedItem,error){
  res,e:=tr.RoundTrip(req);if e!=nil{return nil,invalid};defer res.Body.Close()
  if res.StatusCode!=200{return nil,invalid}
  b,e:=io.ReadAll(io.LimitReader(res.Body,limit+1));if e!=nil||len(b)>limit{return nil,invalid}
- return splitFeed(string(b))
+ return splitFeedForClient(string(b),skippedXHTTP)
 }
