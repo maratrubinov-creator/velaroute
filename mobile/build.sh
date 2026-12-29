@@ -13,7 +13,7 @@ if [[ "$1" == x86_64 && -f mobile/java/Smoke.java ]]; then
   backup=$(mktemp -d)
   cp mobile/java/{Tunnel,RealityService}.java "$backup/"
   trap 'cp "$backup"/*.java mobile/java/; rm -rf "$backup"' EXIT
-  sed -i '/protocol=label;replacing=false;/a\                    Smoke.sample("VPN-"+label); if(label.equals("Hysteria 2"))Smoke.sample("HY2-long",60000);' mobile/java/Tunnel.java
+  sed -i '/protocol=label;replacing=false;/a\                    Smoke.sample("VPN-"+label); if(label.equals("Hysteria 2")){ Smoke.sample("HY2-long",60000); Smoke.sample("HY2-mid",120000); Smoke.sample("HY2-end",180000); }' mobile/java/Tunnel.java
   sed -i '/finally{retain(null);}/a\            Smoke.sample("Stopped-VPN",1000); if("Hysteria 2".equals(protocol))Smoke.sample("Idle-HY2",30000);' mobile/java/Tunnel.java
   sed -i '/return Reality.start(/i\                Smoke.sample("Xray");' mobile/java/RealityService.java
   sed -i 's/Reality.stop();/Reality.stop();Smoke.sample("Stopped-Xray",1000);/' mobile/java/RealityService.java

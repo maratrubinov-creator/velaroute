@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
@@ -86,7 +87,12 @@ class VelaUi(private val a:Main) {
     private fun minimize(){minimized=true;loading=null}
     fun confirm(title:String,body:String,action:String,run:Runnable){prompt=Prompt(title,body,action,run)}
     fun add(){sheet=true}
-    fun editor(value:String){subscription=false;draft=value}
+    fun editor(value:String){
+        val text=value.trim().removePrefix("\uFEFF").trim()
+        subscription=text.startsWith("https://") && !text.contains('\n')
+        if(subscription && subscribed){a.toast("Сначала отключите прежнюю подписку в настройках");return}
+        draft=text
+    }
     fun reload(){
         subscribed=a.prefs.contains("feedUrl")
         val p=a.prefs
@@ -322,6 +328,7 @@ class VelaUi(private val a:Main) {
                     a.toast("Журнал очищен")
                 }
                 Text("Последние 8 событий при открытом приложении. Время от нажатия кнопки. Нажмите на журнал для очистки.",Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall)
+                if(!subscribed)Setting(Icons.Rounded.Refresh,"Добавить подписку","HTTPS · до 64 профилей"){subscription=true;draft=""}
                 if(subscribed){
                     Setting(Icons.Rounded.Refresh,"Обновить подписку","Автоматически раз в сутки при отключённом VPN"){a.feeds.update(null,false)}
                     Setting(Icons.Rounded.Edit,"Отключить подписку","Сохранить профили на устройстве"){
@@ -348,9 +355,9 @@ class VelaUi(private val a:Main) {
         if(sheet) ModalBottomSheet(sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),onDismissRequest={sheet=false}){
             Column(Modifier.semantics{testTagsAsResourceId=true}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
-                if(!subscribed)Setting(Icons.Rounded.Refresh,"Добавить подписку","HTTPS · до 64 профилей"){sheet=false;subscription=true;draft=""}
-                Setting(Icons.Rounded.Edit,"Вставить ссылку или конфигурацию","vless://, hy2://, hysteria2://, vpn://, amneziawg://","paste_profile"){sheet=false;editor("")}
-                Setting(Icons.Rounded.Add,"Открыть файл","Конфигурация до 256 КиБ"){sheet=false;a.file()}
+                Setting(ImageVector.vectorResource(R.drawable.scan_qr),"Сканировать QR","Камерой устройства","scan_profile"){sheet=false;a.scan()}
+                Setting(ImageVector.vectorResource(R.drawable.clipboard),"Вставить из буфера обмена","Ссылка или конфигурация","paste_profile"){val text=a.clipboard();sheet=false;editor(text)}
+                Setting(ImageVector.vectorResource(R.drawable.open_file),"Добавить из файла","Конфигурация до 256 КиБ","file_profile"){sheet=false;a.file()}
             }
         }
         rename?.let{p->
