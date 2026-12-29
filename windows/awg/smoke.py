@@ -106,10 +106,10 @@ try:
         # Keep a bounded, low-rate encrypted round trip active during sampling.
         import concurrent.futures
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            measurement=pool.submit(sample_service,'AWG-load',60000)
+            measurement=pool.submit(sample_service,'AWG-load',180000)
             begin=time.monotonic()
             count=0
-            while time.monotonic()-begin<65:
+            while time.monotonic()-begin<185:
                 sock.sendto(b'VelaRoute-echo',('192.0.2.4',45001))
                 if sock.recvfrom(1024)!=(b'VelaRoute-echo',('192.0.2.4',45001)):
                     raise AssertionError('bad encrypted reply')
@@ -159,6 +159,20 @@ for _ in range(3):
 run('recover',1,first.encode())
 run('status',1)
 print("Three rapid start-stop cycles OK")
+if hosted_windows():
+    # Compare identical endpoints, isolating forced exit from profile changes.
+    for forced in (False,True):
+        print('Restart sequence forced=',forced,flush=True)
+        run('start',2)
+        if forced:
+            crash_test_service()
+        else:
+            run('stop',0)
+        run('start',2)
+        run('stop',0)
+        run('start',2)
+        run('stop',0)
+    print("Wintun retry count", (path.parent/'log.bin').read_bytes().count(b'Retrying Wintun creation'))
 print('Wintun timings ms', [int(v) for v in re.findall(rb'Wintun creation ms=(\d+)',(path.parent/'log.bin').read_bytes())])
 run('link',26,b'\nhttp://example.com/blocked')
 assert rows('list')[0][0]==first

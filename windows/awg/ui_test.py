@@ -92,10 +92,21 @@ if hosted_windows():
     saved_id=selected_id()
     command(4)
     wait(lambda:text(4)=="Отключить" and u.IsWindowEnabled(control(4)))
+    u.FindWindowW.restype=w.HWND
+    u.FindWindowW.argtypes=[w.LPCWSTR,w.LPCWSTR]
+    command(21)
+    wait(lambda:u.FindWindowW('VelaRouteSettings',None) and not u.IsWindowEnabled(h))
+    prefs=u.FindWindowW('VelaRouteSettings',None)
     for attempt in (1,2):
         crash_test_service()
         wait(lambda:running() and text(4)=="Отключить" and u.IsWindowEnabled(control(4)))
         assert selected_id()==saved_id
+        if attempt==1:
+            assert u.FindWindowW('VelaRouteSettings',None)==prefs and not u.IsWindowEnabled(h)
+            assert not u.IsWindowEnabled(u.GetDlgItem(prefs,50))
+            print('Recovery with settings open OK')
+            u.SendMessageW(prefs,16,0,0)
+            wait(lambda:u.IsWindowEnabled(h))
         print('Win32 automatic recovery OK',attempt)
     crash_test_service()
     wait(lambda:text(4)=="Подключить" and u.IsWindowEnabled(control(4)))
