@@ -38,9 +38,12 @@ final class Subscriptions {
                 byte[] url=input==null?Vault.open(old):input.trim().getBytes(StandardCharsets.UTF_8);
                 byte[] result=Bridge.subscription(url,dns);
                 if(result==null)throw new Exception();
-                JSONArray entries=new JSONArray(new String(result,StandardCharsets.UTF_8));
-                Arrays.fill(result,(byte)0);
-                if(entries.length()<1||entries.length()>64)throw new Exception();
+                JSONObject response;
+                try{response=new JSONObject(new String(result,StandardCharsets.UTF_8));}
+                finally{Arrays.fill(result,(byte)0);}
+                JSONArray entries=response.getJSONArray("Items");
+                int skipped=response.getInt("SkippedXHTTP");
+                if(entries.length()<1||skipped<0||skipped>64||entries.length()+skipped>64)throw new Exception();
                 String sealed=Vault.seal(url);Arrays.fill(url,(byte)0);
                 List<String[]> rows=new ArrayList<>();
                 Map<String,Integer> counts=new HashMap<>();
@@ -61,7 +64,7 @@ final class Subscriptions {
                         if(!auto&&!a.isDestroyed())a.toast("Обновление отложено");return;
                     }
                     apply(sealed,rows);
-                    if(!auto)a.toast("Профилей в подписке: "+rows.size());
+                    if(!auto)a.toast("Профилей в подписке: "+rows.size()+(skipped>0?". Пропущено XHTTP: "+skipped:""));
                 });
             }catch(Exception|LinkageError e){
                 a.runOnUiThread(()->{busy=false;if(!a.isDestroyed())a.toast("Подписка не обновлена. Проверьте HTTPS и формат профилей");});

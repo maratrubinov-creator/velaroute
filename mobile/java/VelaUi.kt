@@ -71,7 +71,6 @@ class VelaUi(private val a:Main) {
     private var locked by mutableStateOf(false)
     private var sheet by mutableStateOf(false)
     private var subscribed by mutableStateOf(false)
-    private var subscription=false
     private var draft by mutableStateOf<String?>(null)
     private var prompt by mutableStateOf<Prompt?>(null)
     private var loading by mutableStateOf<String?>(null)
@@ -87,12 +86,6 @@ class VelaUi(private val a:Main) {
     private fun minimize(){minimized=true;loading=null}
     fun confirm(title:String,body:String,action:String,run:Runnable){prompt=Prompt(title,body,action,run)}
     fun add(){sheet=true}
-    fun editor(value:String){
-        val text=value.trim().removePrefix("\uFEFF").trim()
-        subscription=text.startsWith("https://") && !text.contains('\n')
-        if(subscription && subscribed){a.toast("Сначала отключите прежнюю подписку в настройках");return}
-        draft=text
-    }
     fun reload(){
         subscribed=a.prefs.contains("feedUrl")
         val p=a.prefs
@@ -317,7 +310,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.5 (25)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.6 (26)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Проверить DNS",if(testingDNS)"Проверка…" else if(active)"Сначала отключите VPN" else "Cloudflare, Quad9 и Google · HTTPS"){
                     if(active||locked)a.toast("Сначала отключите VPN")
                     else if(!testingDNS)confirm("Проверить DNS?","Запрос example.com без VPN. Три DNS-сервиса увидят ваш IP.","Проверить"){a.testDNS()}
@@ -328,7 +321,7 @@ class VelaUi(private val a:Main) {
                     a.toast("Журнал очищен")
                 }
                 Text("Последние 8 событий при открытом приложении. Время от нажатия кнопки. Нажмите на журнал для очистки.",Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall)
-                if(!subscribed)Setting(Icons.Rounded.Refresh,"Добавить подписку","HTTPS · до 64 профилей"){subscription=true;draft=""}
+                if(!subscribed)Setting(Icons.Rounded.Refresh,"Добавить подписку","HTTPS · до 64 профилей"){draft=""}
                 if(subscribed){
                     Setting(Icons.Rounded.Refresh,"Обновить подписку","Автоматически раз в сутки при отключённом VPN"){a.feeds.update(null,false)}
                     Setting(Icons.Rounded.Edit,"Отключить подписку","Сохранить профили на устройстве"){
@@ -355,8 +348,9 @@ class VelaUi(private val a:Main) {
         if(sheet) ModalBottomSheet(sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),onDismissRequest={sheet=false}){
             Column(Modifier.semantics{testTagsAsResourceId=true}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Добавить профиль",Modifier.padding(8.dp),style=MaterialTheme.typography.headlineSmall)
+                Text("Импорт сразу после выбора. Для HTTPS-подписки приложение обратится к серверу.",Modifier.padding(horizontal=20.dp,vertical=8.dp),style=MaterialTheme.typography.bodySmall)
                 Setting(ImageVector.vectorResource(R.drawable.scan_qr),"Сканировать QR","Камерой устройства","scan_profile"){sheet=false;a.scan()}
-                Setting(ImageVector.vectorResource(R.drawable.clipboard),"Вставить из буфера обмена","Ссылка или конфигурация","paste_profile"){val text=a.clipboard();sheet=false;editor(text)}
+                Setting(ImageVector.vectorResource(R.drawable.clipboard),"Вставить из буфера обмена","Профиль или HTTPS-подписка","paste_profile"){sheet=false;a.pasteProfile()}
                 Setting(ImageVector.vectorResource(R.drawable.open_file),"Добавить из файла","Конфигурация до 256 КиБ","file_profile"){sheet=false;a.file()}
             }
         }
@@ -401,20 +395,19 @@ class VelaUi(private val a:Main) {
     }
 
     @Composable private fun Editor(initial:String){
-        var name by remember{mutableStateOf("")}
         var raw by remember{mutableStateOf(initial)}
         var error by remember{mutableStateOf<String?>(null)}
-        AlertDialog(properties=editorPolicy,onDismissRequest={draft=null},title={Text(if(subscription)"Подписка" else "Новый профиль")},
+        AlertDialog(properties=editorPolicy,onDismissRequest={draft=null},title={Text("Подписка")},
             text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                if(subscription) Text("Обновление раз в сутки при открытом приложении и отключённом VPN. Провайдер увидит ваш IP.") else OutlinedTextField(name,{name=it;error=null},Modifier.fillMaxWidth(),label={Text("Название (необязательно)")},singleLine=true)
-                OutlinedTextField(raw,{raw=it;error=null},Modifier.fillMaxWidth(),label={Text(if(subscription)"HTTPS-ссылка" else "Ключ или конфигурация")},
+                Text("Обновление раз в сутки при открытом приложении и отключённом VPN. Провайдер увидит ваш IP.")
+                OutlinedTextField(raw,{raw=it;error=null},Modifier.fillMaxWidth(),label={Text("HTTPS-ссылка")},
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
                     visualTransformation=PasswordVisualTransformation(),minLines=2,maxLines=5,isError=error!=null)
                 error?.let{Text(it,color=colors.error)}
             }},
             dismissButton={TextButton(onClick={draft=null}){Text("Отмена")}},
             confirmButton={TextButton(enabled=raw.isNotBlank(),onClick={
-                error=if(subscription){if(!raw.trim().startsWith("https://"))"Нужна HTTPS-ссылка" else {a.feeds.update(raw.trim(),false);null}}else a.save(name,raw)
+                error=if(!raw.trim().startsWith("https://",ignoreCase=true))"Нужна HTTPS-ссылка" else {a.feeds.update(raw.trim(),false);null}
                 if(error==null)draft=null
             }){Text("Сохранить")}})
     }

@@ -37,12 +37,12 @@
 
 ## Загрузки и руководства
 
-Исходники Windows x64 и Android ARM64 версии **0.19.5** объединены в одном репозитории. Версия исходников в `main` не гарантирует, что соответствующая сборка уже опубликована.
+Исходники Windows x64 **0.19.5** и Android ARM64 **0.19.6** объединены в одном репозитории. Версия исходников в `main` не гарантирует, что соответствующая сборка уже опубликована.
 
 | Платформа | Скачать | Подробная инструкция | Канал обновлений |
 | --- | --- | --- | --- |
 | **Windows 10 / 11 (x64)** | [VelaRoute-AWG-Setup-x64.exe](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) | [Руководство Windows](windows/awg/PLATFORM-README.md) | `Latest` среди [выпусков](https://github.com/maratrubinov-creator/velaroute/releases) |
-| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.5-android.25 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.5-android.25) | [Руководство Android](mobile/PLATFORM-README.md) | Максимальная стабильная версия с APK и `update.json` |
+| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.6-android.26 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.6-android.26) | [Руководство Android](mobile/PLATFORM-README.md) | Максимальная стабильная версия с APK и `update.json` |
 
 > [!WARNING]
 > Установщик Windows не имеет цифровой подписи Authenticode и требует прав администратора — система может показать предупреждение о неизвестном издателе. Для перехода с версии 0.19.0 установите новый установщик или APK поверх предыдущей версии без удаления данных.
@@ -90,7 +90,7 @@ flowchart LR
 
 **Android:**
 1. Установите APK ARM64 (Android 8.0+).
-2. Нажмите **Добавить профиль**. Сканируйте QR-код, вставьте текст из буфера обмена или выберите файл до 256 КиБ. Нажмите **Сохранить**. Для добавления подписки откройте **Настройки**.
+2. Нажмите **Добавить профиль**. Сканируйте QR-код, вставьте текст из буфера обмена или выберите файл до 256 КиБ. Импорт начинается сразу. HTTPS-подписку также можно добавить в **Настройках**. В смешанных подписках Android пропускает VLESS XHTTP.
 3. Выберите профиль, нажмите **Подключить** и подтвердите системное разрешение VPN — подробности в [руководстве Android](mobile/PLATFORM-README.md).
 
 ---
