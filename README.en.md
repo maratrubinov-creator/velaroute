@@ -42,7 +42,7 @@ Windows x64 and Android ARM64 sources for **0.19.4** live in a single monorepo. 
 | Platform | Download | Detailed Guide | Update Channel |
 | --- | --- | --- | --- |
 | **Windows 10 / 11 (x64)** | [VelaRoute-AWG-Setup-x64.exe](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) | [Windows Guide (RU)](windows/awg/PLATFORM-README.md) | `Latest` on [Releases](https://github.com/maratrubinov-creator/velaroute/releases) |
-| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.3-android.23 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.3-android.23) | [Android Guide (RU)](mobile/PLATFORM-README.md) | Highest stable release with APK & `update.json` |
+| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.4-android.24 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.4-android.24) | [Android Guide (RU)](mobile/PLATFORM-README.md) | Highest stable release with APK & `update.json` |
 
 > [!WARNING]
 > The Windows installer is not Authenticode-signed and requires administrator privileges — Windows may display an unknown publisher warning. To upgrade from 0.19.0, install the new setup executable or APK over the existing installation without clearing data.
