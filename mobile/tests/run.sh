@@ -77,6 +77,14 @@ adb shell dumpsys window windows > windows.txt
 grep -i -w SECURE windows.txt || { grep -E "Window #|mAttrs|fl=" windows.txt | head -80; exit 1; }
 tap Сохранить
 wait_log "Clipboard import OK" 15
+tap Сохранить
+wait_log "File import OK" 15
+adb shell pm grant "$app" android.permission.CAMERA
+tap add_profile 'Добавить профиль'
+tap scan_profile 'Сканировать QR'
+sleep 2
+tap Отмена
+echo 'Camera screen and cancellation OK'
 
 # Force-stop only the disposable emulator fixture, with no reset of its data.
 for id in 1 2 3; do

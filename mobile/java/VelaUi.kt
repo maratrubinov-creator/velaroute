@@ -249,7 +249,7 @@ class VelaUi(private val a:Main) {
                 }
             }
             if(profiles.isEmpty())item{
-                Text("Импортируйте ссылку VLESS REALITY, AmneziaWG, Hysteria 2 или файл конфигурации.",
+                Text("Сканируйте QR-код, вставьте ссылку или выберите файл конфигурации.",
                     Modifier.padding(horizontal=8.dp),color=colors.onSurfaceVariant)
             }
             items(profiles,key={it.id}){p->
@@ -317,7 +317,7 @@ class VelaUi(private val a:Main) {
                     Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 Text("Приложение",Modifier.padding(start=8.dp,top=20.dp,bottom=8.dp),color=colors.primary,style=MaterialTheme.typography.titleSmall)
                 Setting(Icons.Rounded.Settings,"Тема",themes[theme]){choice="theme"}
-                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.4 (24)"){a.updates.check()}
+                Setting(Icons.Rounded.Refresh,"Проверить обновления","VelaRoute 0.19.5 (25)"){a.updates.check()}
                 Setting(Icons.Rounded.Refresh,"Проверить DNS",if(testingDNS)"Проверка…" else if(active)"Сначала отключите VPN" else "Cloudflare, Quad9 и Google · HTTPS"){
                     if(active||locked)a.toast("Сначала отключите VPN")
                     else if(!testingDNS)confirm("Проверить DNS?","Запрос example.com без VPN. Три DNS-сервиса увидят ваш IP.","Проверить"){a.testDNS()}

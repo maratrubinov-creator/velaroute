@@ -27,6 +27,25 @@ final class Smoke {
                             throw new AssertionError("import content");
                     }catch(Exception e){throw new AssertionError(e);}
                     Log.i("VelaTest","Clipboard import OK");
+                    try{
+                        java.io.File file=new java.io.File(a.getCacheDir(),"fixture.conf");
+                        try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){
+                            out.write(IMPORT.getBytes(StandardCharsets.UTF_8));
+                        }
+                        a.onActivityResult(2,android.app.Activity.RESULT_OK,new Intent().setData(android.net.Uri.fromFile(file)));
+                        a.timer.postDelayed(new Runnable(){
+                            public void run(){
+                                if(a.prefs.getInt("count",0)==3){a.timer.postDelayed(this,500);return;}
+                                file.delete();
+                                try{
+                                    if(a.selected()!=4||!Arrays.equals(Vault.open(a.prefs.getString("data4","")),IMPORT.getBytes(StandardCharsets.UTF_8)))
+                                        throw new AssertionError("file content");
+                                }catch(Exception e){throw new AssertionError(e);}
+                                a.remove(4);
+                                Log.i("VelaTest","File import OK");
+                            }
+                        },500);
+                    }catch(Exception e){throw new AssertionError(e);}
                 }
             },500);
         }catch(Exception e){throw new AssertionError(e);}
@@ -201,9 +220,9 @@ final class Smoke {
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
-            next.versionCode=19323; // Last published 0.19.3 APK.
+            next.versionCode=19424; // Last published 0.19.4 APK.
             next.signatures=current.signatures.clone();
-            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.3 update direction");
+            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.4 update direction");
             next.versionCode=current.versionCode;
             if(Updates.valid(current,next))throw new AssertionError("same version");
             next.versionCode++;
