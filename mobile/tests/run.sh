@@ -83,7 +83,8 @@ adb shell pm grant "$app" android.permission.CAMERA
 tap add_profile 'Добавить профиль'
 tap scan_profile 'Сканировать QR'
 sleep 2
-tap Отмена
+tap Отмена ОТМЕНА
+adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F 'app.velaroute.mobile.Main'
 echo 'Camera screen and cancellation OK'
 
 # Force-stop only the disposable emulator fixture, with no reset of its data.
@@ -129,6 +130,8 @@ echo 'Guard host confirmed only the two control exchanges'
 # Change only the disposable emulator's radios, with a second profile available.
 adb shell am force-stop "$app"
 adb logcat -c
+adb shell settings put global mobile_data_always_on 1
+adb emu gsm voice home
 adb emu gsm data home
 adb shell svc data enable
 adb shell cmd wifi set-wifi-enabled enabled

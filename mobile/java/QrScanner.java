@@ -43,6 +43,7 @@ public final class QrScanner extends ComponentActivity {
         hint.setGravity(Gravity.CENTER);
         bar.addView(hint);
         Button cancel=new Button(this);
+        cancel.setAllCaps(false);
         cancel.setText("Отмена");
         cancel.setOnClickListener(v->finish());
         bar.addView(cancel);
