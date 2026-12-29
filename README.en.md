@@ -37,12 +37,12 @@
 
 ## Downloads & Guides
 
-Windows x64 and Android ARM64 sources for **0.19.4** live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
+Windows x64 and Android ARM64 sources for **0.19.5** live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
 
 | Platform | Download | Detailed Guide | Update Channel |
 | --- | --- | --- | --- |
 | **Windows 10 / 11 (x64)** | [VelaRoute-AWG-Setup-x64.exe](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) | [Windows Guide (RU)](windows/awg/PLATFORM-README.md) | `Latest` on [Releases](https://github.com/maratrubinov-creator/velaroute/releases) |
-| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.4-android.24 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.4-android.24) | [Android Guide (RU)](mobile/PLATFORM-README.md) | Highest stable release with APK & `update.json` |
+| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.5-android.25 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.5-android.25) | [Android Guide (RU)](mobile/PLATFORM-README.md) | Highest stable release with APK & `update.json` |
 
 > [!WARNING]
 > The Windows installer is not Authenticode-signed and requires administrator privileges — Windows may display an unknown publisher warning. To upgrade from 0.19.0, install the new setup executable or APK over the existing installation without clearing data.
@@ -90,7 +90,7 @@ The Android build reuses shared Go source files from `windows/awg` via `mobile/s
 
 **Android:**
 1. Install the ARM64 APK (Android 8.0+).
-2. Tap **Add profile** and import a file (up to 256 KiB), link, or subscription.
+2. Tap **Add profile** to scan a QR code, paste from the clipboard or import a file (up to 256 KiB). Tap **Save** to confirm. To add a subscription, open **Settings**.
 3. Select the profile, tap **Connect**, and grant the VPN permission. See the [Android guide (RU)](mobile/PLATFORM-README.md) for full details.
 
 ---
