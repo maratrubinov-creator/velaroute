@@ -30,7 +30,7 @@ mod tests{
 pub const MAX_RECOVERIES:u8=2;
 
 pub fn can_recover(previous:i32, current:i32, pending:i32, exiting:bool, used:u8)->bool{
-    matches!(previous,2..=7) && current==1 && pending==0 && !exiting && used<MAX_RECOVERIES
+    matches!(previous,2..=7) && current==1 && matches!(pending,0|121) && !exiting && used<MAX_RECOVERIES
 }
 
 #[cfg(test)]
@@ -40,6 +40,7 @@ fn crash_recovery_is_bounded_and_yields_to_user_actions(){
         assert!(can_recover(active,1,0,false,0));
         assert!(can_recover(active,1,0,false,1));
         assert!(!can_recover(active,1,0,false,2));
+        assert!(can_recover(active,1,121,false,0)); // Settings queued during a poll.
         for pending in [2,109,120] {
             assert!(!can_recover(active,1,pending,false,0));
         }

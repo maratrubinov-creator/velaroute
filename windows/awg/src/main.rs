@@ -139,10 +139,12 @@ unsafe fn result(h:HWND,code:i32,poll:bool){unsafe {
  BUSY.set(false);
  POLL.set(false);
  let pending=QUEUED.replace(0);
+ if !poll&&pending==121{PostMessageW(h,WM_COMMAND,21,0);}
  if poll && recovery::can_recover(STATE.get(),code,pending,EXIT.get(),RECOVERIES.get())
      && !tray::starting() {
   let id=ROWS.with(|rows|rows.borrow().first().map(|row|row.id.as_bytes().to_vec()));
   if let Some(id)=id{
+   if pending==121{QUEUED.set(121);}
    RECOVERIES.set(RECOVERIES.get()+1);
    STATE.set(1);
    request(h,"recover",id);
@@ -345,7 +347,13 @@ unsafe extern "system" fn proc(h:HWND,m:u32,w:usize,l:isize)->isize{unsafe {
    metrics::refresh(h,&stats);
   }
  },
- WM_TIMER=>{if !BUSY.get() && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0{request(h,"status",vec![])}},
+ WM_TIMER=>{
+  // The settings window disables the owner, but an active service still needs monitoring.
+  let monitor=!fluent::settings_window().is_null()&&matches!(STATE.get(),2..=7);
+  if !BUSY.get()&&(monitor||windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(h)!=0){
+   request(h,"status",vec![])
+  }
+ },
  WM_COMMAND if w>>16==0=>{
   let id=w&65535;
   if id==23{metrics::lookup(h);return 0}
