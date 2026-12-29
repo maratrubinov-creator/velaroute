@@ -120,6 +120,12 @@ try:
         run('status',4)
     if hosted_windows():
         saved=path.read_bytes()
+        print('Normal restart after sustained encrypted traffic',flush=True)
+        run('stop',0)
+        run('start',2)
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as normal:
+            check_exchange(normal)
+        print('Crash recovery after encrypted traffic',flush=True)
         crash_test_service()
         run('status',1)
         run('recover',24,b'wrong-profile')
@@ -128,7 +134,12 @@ try:
         run('start',2)
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as fresh:
             check_exchange(fresh)
-        print('AWG service crash: offline detected, profile preserved, explicit restart and encrypted echo OK')
+        print('AWG service crash: offline detected, profile preserved, explicit restart and encrypted echo OK',flush=True)
+        print('Normal restart after recovered encrypted traffic',flush=True)
+        run('stop',0)
+        run('start',2)
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as again:
+            check_exchange(again)
 finally:
     if (path.parent/'log.bin').exists():
         data=(path.parent/'log.bin').read_bytes()
