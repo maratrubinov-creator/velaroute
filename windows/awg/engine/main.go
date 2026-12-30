@@ -203,34 +203,25 @@ func run(cmd string)int{
  }
  if cmd=="rename"{return renameSelected()}
  if cmd=="select"{return choose(false)}
- if cmd=="import"||cmd=="add"||cmd=="link"{
+ if cmd=="import"||cmd=="add"||cmd=="link"||cmd=="file-feed"||cmd=="file-once"{
   input,err:=io.ReadAll(io.LimitReader(os.Stdin,limit+257));if err!=nil{return 20};defer clear(input)
   raw:=string(input);title:=""
-  if cmd=="add"||cmd=="link"{
+  if cmd!="import"{
    title,raw,_=strings.Cut(raw,"\n");title=strings.TrimSpace(title)
    if title!=""&&safeTitle(title)==""{return 25}
    title=strings.Join(strings.Fields(title)," ")
   }
-  raw=strings.TrimSpace(raw)
-  if strings.HasPrefix(raw,"vless://"){
-   if _,e:=parseRealityLink(raw);e!=nil{return 211}
-   if prepare()!=nil||preserve()!=nil||save(xrMarker+raw)!=nil{return 18}
-   return 1
+  if cmd=="add"||cmd=="file-feed"||cmd=="file-once"{
+   raw,err=fileText(raw);if err!=nil{return 213}
+   if strings.HasPrefix(strings.ToLower(raw),"https://"){
+    if !feedURL(raw){return 26}
+    if cmd=="add"{return 212}
+    if cmd=="file-feed"{return syncFeed("feed-add",raw)}
+    cmd="link"
+   }else if cmd!="add"{return 20}
   }
-  if isHy(raw){
-   _,e:=parseHy(raw);if e!=nil{return 71}
-   if prepare()!=nil||preserve()!=nil||save(hyMarker+raw)!=nil{return 18}
-   return 1
-  }
-  if cmd=="link"{
-   if title==""{title=keyTitle(strings.TrimSpace(raw))}
-   var code int
-   raw,code=fromLink(raw,nil)
-   if code!=0{return code}
-  }
-  if title==""{title=keyTitle(strings.TrimSpace(raw))}
-  text,err:=parseNamed(raw,&title);if err==subscription{return 30};if err==unsupported{return 21};if err!=nil{return 20}
-  if title!=""{text="# VelaRoute: "+title+"\n"+text}
+  text,code:=singleProfile(raw,title,cmd=="link",nil)
+  if code!=0{return code}
   if prepare()!=nil||preserve()!=nil||save(text)!=nil{return 18};return 1
  }
  if cmd!="start"{return 10}

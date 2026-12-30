@@ -126,7 +126,7 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest -X main.xrDigest=$xrDigest" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
-          $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun
+          $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun github.com/makiuchi-d/gozxing golang.org/x/xerrors
           $i = 0
           foreach ($dir in $modules) {
             if ($dir -and (Test-Path "$dir/LICENSE")) {
@@ -181,6 +181,8 @@ jobs:
           New-Item -ItemType Directory fixture,setup
           & $iscc /Q /DAppVer=0.3.0 "/O$pwd\fixture" windows/awg/setup.iss
           if ($LASTEXITCODE) {exit 1}
+          Invoke-WebRequest 'https://github.com/maratrubinov-creator/velaroute/releases/download/v0.19.5-awg.1/VelaRoute-AWG-Setup-x64.exe' -OutFile fixture/previous.exe
+          if ((Get-FileHash fixture/previous.exe).Hash -ne 'da66214ca455208cdce062c7a353fc8c331acf9fbd201121a323cc507d35a18d') {throw 'Previous setup digest mismatch'}
           & $iscc /Q windows/awg/setup.iss
           if ($LASTEXITCODE) {exit 1}
           ./windows/awg/setup_test.ps1

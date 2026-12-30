@@ -57,3 +57,22 @@ func TestRenameKeepsSubscription(t *testing.T){
  rows,e=entries()
  if e!=nil||len(rows)!=1||rows[0].title!="Мой сервер #1"{t.Fatal("detach lost local name")}
 }
+
+func TestMixedXHTTPSelection(t *testing.T){
+ oldRoot,oldProfile:=root,profile
+ defer func(){root,profile=oldRoot,oldProfile}()
+ root=t.TempDir();profile=filepath.Join(root,"test.bin")
+ const v="vless://12345678-1234-1234-1234-123456789abc@example.com:443?sni=example.com"
+ const tcp=v+"&security=reality&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg#Same"
+ const tls=v+"&security=tls&type=xhttp&path=%2Ftest#Same"
+ var skipped int
+ items,e:=splitFeedForClient(tcp+"\n"+tls+"\n"+tls+"-bad%0A",&skipped)
+ if e!=nil||len(items)!=2||skipped!=1{t.Fatal("mixed")}
+ if applyFeed("feed-add",feedState{URL:"https://example.com/feed"},nil,items)!=203{t.Fatal("add")}
+ f,e:=loadFeed();if e!=nil{t.Fatal(e)}
+ current,e:=os.ReadFile(profile);if e!=nil{t.Fatal(e)}
+ items[0],items[1]=items[1],items[0]
+ if applyFeed("feed-refresh",f,current,items)!=203{t.Fatal("refresh")}
+ data,e:=os.ReadFile(profile);if e!=nil||readEntry(data).xhttp||!readEntry(data).xr{t.Fatal("selection changed")}
+ rows,e:=entries();if e!=nil||len(rows)!=2||!rows[1].xhttp{t.Fatal("XHTTP entry")}
+}

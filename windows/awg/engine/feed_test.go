@@ -45,7 +45,7 @@ func TestSubscriptionMixedXHTTP(t *testing.T){
   var skipped int
   rows,e:=splitFeedForClient(body,&skipped)
   if e!=nil||skipped!=0||len(rows)!=4||rows[0].Raw!=reality||rows[1].Raw!=tls{t.Fatal("XHTTP subscription")}
-  if _,e:=splitFeed(body);e==nil{t.Fatal("strict client must reject XHTTP")}
+  if all,e:=splitFeed(body);e!=nil||len(all)!=4{t.Fatal("compatible XHTTP must import")}
  }
  const mixed=x+"\n"+y+"\n"+tcp+"\n"+hy
  for _,body:=range []string{mixed,base64.StdEncoding.EncodeToString([]byte(mixed))}{

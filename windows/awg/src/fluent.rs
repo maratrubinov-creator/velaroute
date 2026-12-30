@@ -90,12 +90,12 @@ pub unsafe fn paint(h:HWND){unsafe {
    let rows=rows.borrow();let current=rows.first().map(|r|r.title.as_str()).unwrap_or("Нет профиля");
    txt(dc,area(x+20,126,side-40,40),current,1,ink_color(),0);
    if extra>=100&&!rows.is_empty(){
-    txt(dc,area(x+20,172,side-40,26),if rows[0].xr{"VLESS   /   REALITY"}else if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
+    txt(dc,area(x+20,172,side-40,26),if rows[0].xhttp{"VLESS   /   XHTTP"}else if rows[0].xr{"VLESS   /   REALITY"}else if rows[0].hy{"Hysteria 2   /   QUIC"}else{"AmneziaWG   /   UDP"},0,blue_color(),0);
    }
   });
  }
  txt(dc,area(x+20,279+extra,side-40,32),"Добавить профиль",2,ink_color(),0);
- txt(dc,area(x+20,321+extra,side-40,24),"Ключ, конфигурация или ссылка",3,muted_color(),0);
+ txt(dc,area(x+20,321+extra,side-40,24),"Вставка сразу добавит профиль",3,muted_color(),0);
  rect(dc,area(x+20,351+extra,side-149,40),white_color(),line_color(),10);
  txt(dc,area(x+20,405+extra,side-40,24),"vless://  ·  vpn://  ·  hy2://  ·  https://",3,muted_color(),0);
  EndPaint(h,&ps);
@@ -123,7 +123,7 @@ pub unsafe fn draw(i:&Item){unsafe {
     let width=r.right-r.left;
     let cols=profile_columns(width);
     let cell=|i:usize|area(r.left+cols[i].0,r.top,cols[i].1,r.bottom-r.top-4);
-    let protocol=if row.xr{"VLESS"}else{match (width<540,row.hy){
+    let protocol=if row.xhttp{"XHTTP"}else if row.xr{"VLESS"}else{match (width<540,row.hy){
      (true,true)=>"HY2",(true,false)=>"AWG",(false,true)=>"Hysteria 2",(false,false)=>"AmneziaWG"}
     };
     txt(dc,cell(0),&row.title,if active{2}else{0},if active{blue_color()}else{ink_color()},0);
@@ -169,7 +169,7 @@ pub unsafe fn controls(h:HWND,instance:HINSTANCE){unsafe {
  (2,"EDIT","",429,359,201,24,WS_TABSTOP|0xa0,0),
  (3,"BUTTON","Добавить",420,484,158,40,btn,0),
  (18,"BUTTON","Кабинет Amnezia Premium ↗",420,435,328,36,btn,0),
- (1,"BUTTON","Файл",590,484,158,40,btn,0)]{
+ (1,"BUTTON","Файл или QR",590,484,158,40,btn,0)]{
  let c=CreateWindowExW(0,wide(kind).as_ptr(),wide(title).as_ptr(),WS_CHILD|style|if id==9{0}else{WS_VISIBLE},x,y,width,height,h,id as usize as _,instance,null());
  SendMessageW(c,WM_SETFONT,fonts[f] as usize,1);
  if (id<10&&id!=2)||id==16||id==22||id==23{EnableWindow(c,0);}

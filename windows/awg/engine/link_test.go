@@ -25,3 +25,26 @@ func TestLinks(t *testing.T){
   if code==0{if _,err:=parse(raw);err!=nil||raw!=cfg{t.Fatal("bad profile")}}
  }
 }
+
+func TestSingleHTTPSProfile(t *testing.T){
+ const x="vless://12345678-1234-1234-1234-123456789abc@example.com:443?security=tls&type=xhttp&sni=example.com&path=%2Ftest#Sample"
+ const h="hy2://demo@example.com:443?sni=example.com#Sample"
+ srv:=httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  switch r.URL.Path{
+  case "/x":w.Write([]byte("\ufeff"+x+"\r\n"))
+  case "/h":w.Write([]byte(h))
+  case "/nested":w.Write([]byte("https://"+r.Host+"/forbidden"))
+  case "/multi":w.Write([]byte(x+"\n"+h))
+  default:t.Error("unexpected request");http.Error(w,"unexpected",400)
+  }
+ }))
+ defer srv.Close()
+ tr:=srv.Client().Transport
+ for path,want:=range map[string]string{"/x":xrMarker+x,"/h":hyMarker+h}{
+  got,code:=singleProfile(srv.URL+path,"",true,tr)
+  if code!=0||got!=want{t.Fatal("wrong protocol",path,code)}
+ }
+ if _,code:=singleProfile(srv.URL+"/nested","",true,tr);code!=26{t.Fatal("nested link")}
+ if _,code:=singleProfile(srv.URL+"/forbidden","",false,tr);code!=26{t.Fatal("unconfirmed link")}
+ if _,code:=singleProfile(srv.URL+"/multi","",true,tr);code==0{t.Fatal("multiple profiles accepted as one")}
+}

@@ -23,7 +23,7 @@ import (
 
 // Keep the original encrypted service file as the current selection.
 // A crash between archiving and switching can only leave an identical copy.
-type entry struct { id, title, host, delay string;hy,xr bool }
+type entry struct { id, title, host, delay string;hy,xr,xhttp bool }
 func identity(data []byte) string { return fmt.Sprintf("%x",sha256.Sum256(data)) }
 func archive(id string) string { return filepath.Join(root,"saved-"+id+".bin") }
 func preserve() error {
@@ -39,7 +39,7 @@ func readEntry(data []byte)entry{
  raw,e:=dpapi.Decrypt(data,name)
  if e!=nil{item.title="Ошибка чтения · "+id[:6];return item}
  defer clear(raw)
- if v,ok:=strings.CutPrefix(string(raw),xrMarker);ok{if p,e:=parseRealityLink(v);e==nil{item.xr=true;item.title=p.Name;item.host=p.Address};return item}
+ if v,ok:=strings.CutPrefix(string(raw),xrMarker);ok{if p,e:=parseRealityLink(v);e==nil{item.xr=true;item.xhttp=p.XHTTP!=nil;item.title=p.Name;item.host=p.Address};return item}
  if strings.HasPrefix(string(raw),hyMarker){if p,e:=parseHy(string(raw[len(hyMarker):]));e==nil{item.hy=true;item.title=p.Label;item.host=p.Host};return item}
  first,_,_:=strings.Cut(string(raw),"\n")
  if title,ok:=strings.CutPrefix(first,"# VelaRoute: ");ok&&title!=""{item.title=title}
@@ -106,7 +106,7 @@ func report(rows []entry,ping bool)int{
   }
   for i:=range rows{jobs<-i};close(jobs);wg.Wait()
  }
- for _,r:=range rows{kind:="false";if r.hy{kind="true"}else if r.xr{kind="xr"};fmt.Printf("%s\t%s\t%s\t%s\t%s\n",r.id,r.title,r.delay,kind,profileHost(r.host))}
+ for _,r:=range rows{kind:="false";if r.hy{kind="true"}else if r.xhttp{kind="xhttp"}else if r.xr{kind="xr"};fmt.Printf("%s\t%s\t%s\t%s\t%s\n",r.id,r.title,r.delay,kind,profileHost(r.host))}
  return 0
 }
 

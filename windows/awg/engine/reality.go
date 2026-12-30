@@ -38,7 +38,7 @@ func realityDomain(s string) bool {
 	return strings.Trim(s, "0123456789.") != ""
 }
 func parseRealityLink(raw string) (realityProfile, error) {
-	return parseVLESS(raw, false)
+	return parseVLESS(raw, true)
 }
 
 type xhttpOptions struct {
