@@ -53,7 +53,7 @@ func splitFeedForClient(body string,skippedXHTTP *int)([]feedItem,error){
   }
   title:=keyTitle(raw)
   if strings.HasPrefix(raw,"vless://"){
-   p,e:=parseRealityLink(raw);if e!=nil{return nil,invalid};title=p.Name
+   p,e:=parseVLESS(raw,false);if e!=nil{return nil,invalid};title=p.Name
   }else if isHy(raw){
    h,e:=parseHy(raw);if e!=nil{return nil,e};title=h.Label
   }else{

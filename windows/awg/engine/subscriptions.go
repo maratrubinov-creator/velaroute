@@ -63,8 +63,11 @@ func syncFeed(cmd,link string)int{
   return 205
  }
  mode,e:=dnsMode(root);if e!=nil{return 204}
- items,e:=downloadFeed(f.URL,mode);if e!=nil{return 204}
- return applyFeed(cmd,f,current,items)
+ var skipped int
+ items,e:=downloadFeedForClient(f.URL,mode,&skipped);if e!=nil{return 204}
+ result:=applyFeed(cmd,f,current,items)
+ if result==203&&skipped>0&&cmd!="feed-auto"{fmt.Print(skipped);return 208}
+ return result
 }
 func applyFeed(cmd string,f feedState,current []byte,items []feedItem)int{
  if len(items)==0||len(items)>64{return 204}
@@ -77,7 +80,11 @@ func applyFeed(cmd string,f feedState,current []byte,items []feedItem)int{
   xr:=strings.HasPrefix(raw,"vless://")
   if xr{raw=xrMarker+raw}else if hy{raw=hyMarker+raw}else{raw="# VelaRoute: "+item.Title+"\n"+raw}
   key:=fmt.Sprintf("%t:%s",hy,item.Title)
-  if xr{key="xr:"+item.Title}
+  if xr{
+   v,err:=parseRealityLink(item.Raw);if err!=nil{return 204}
+   key="xr:"+item.Title
+   if v.XHTTP!=nil{key="xhttp:"+v.XHTTP.Security+":"+item.Title}
+  }
   counts[key]++
   key=fmt.Sprintf("%d:%s",counts[key],key)
   alias:=""

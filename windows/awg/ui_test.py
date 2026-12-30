@@ -58,7 +58,9 @@ def paste(s,button):
         assert u.EmptyClipboard() and u.SetClipboardData(13,mem)
     finally:
         u.CloseClipboard()
-    if button: command(17)
+    if button:
+        command(17)
+        return
     else: u.SendMessageW(control(2),0x302,0,0)
     assert u.SendMessageW(control(2),14,0,0)==len(s.replace("\r\n","\n"))
 for i,title in enumerate(["Москва","Стокгольм","Нидерланды"]):
@@ -70,7 +72,7 @@ for i,title in enumerate(["Москва","Стокгольм","Нидерлан�
     elif i==1: paste('vpn://'+base64.urlsafe_b64encode(native.encode()).decode(),False)
     else: paste("vpn://"+base64.urlsafe_b64encode(json.dumps(export).encode()).decode(),True)
     print('Adding profile',i+1)
-    command(3)
+    if i==1: command(3)
     wait(lambda:count()==i+1 and u.IsWindowEnabled(control(4)))
     assert subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines()[0].split('\t')[1]==title
 assert not u.GetDlgItem(h,5)
@@ -228,7 +230,6 @@ wait(lambda:u.IsZoomed(h))
 time.sleep(.5)
 assert width(9)>=small
 paste('hysteria2://'+os.urandom(16).hex()+'@127.0.0.1:443?alpn=h3&security=tls&sni=example.org#Helsinki',True)
-command(3)
 wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
 assert first()=='Helsinki'
 check_proxy_recovery('Hysteria 2','VelaRouteHY2')
@@ -326,7 +327,6 @@ print('Rename without duplicating profiles OK')
 # Use a synthetic profile. Exercise the real clipboard, encrypted store and list.
 wait(lambda:u.IsWindowEnabled(control(4)))
 paste('vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=reality&type=tcp&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg&sid=aabb&flow=xtls-rprx-vision#Reality%20Test',True)
-command(3)
 wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
 row=subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines()[0].split('\t')
 assert row[1]=='Reality Test' and row[3:]==['xr','192.0.2.9']
@@ -338,3 +338,12 @@ u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
 assert first()!='Reality Test'
 print('VLESS REALITY import, list and removal OK')
+
+paste('vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=tls&type=xhttp&sni=example.com&path=%2Ftest&fp=firefox&alpn=h2&mode=auto#XHTTP%20Test', True)
+wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
+row=subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines()[0].split('\t')
+assert row[1]=='XHTTP Test' and row[3:]==['xhttp','192.0.2.9']
+d=show_dialog()
+u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
+wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))
+print('Direct XHTTP clipboard import and removal OK')

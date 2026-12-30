@@ -42,6 +42,9 @@ def stage() -> None:
             run(root, "go", "work", "edit", f"-go={GO}")
     run(awg, "go","mod","edit",f"-go={GO}",f"-require=github.com/amnezia-vpn/amneziawg-go/v3@{AWG}")
     run(awg,"go","mod","download","github.com/amnezia-vpn/amneziawg-go/v3")
+    run(awg,"go","mod","edit","-require=github.com/makiuchi-d/gozxing@v0.1.1",
+        "-require=golang.org/x/xerrors@v0.0.0-20240903120638-7835f813f4da")
+    run(awg,"go","mod","download","github.com/makiuchi-d/gozxing","golang.org/x/xerrors")
     run(hy,"go","mod","edit",f"-go={GO}")
     for directory in ("official-awg","official-hy"):
         run(Path(directory),"git","diff","--exit-code","HEAD")

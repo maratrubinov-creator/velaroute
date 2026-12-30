@@ -31,7 +31,7 @@ func configFor(link string, ip netip.Addr, r resolver, windows bool) ([]byte, er
 	if !ip.IsGlobalUnicast() || ip.Zone() != "" || ip.Is4In6() {
 		return nil, errRealityLink
 	}
-	p, e := parseVLESS(link, !windows)
+	p, e := parseRealityLink(link)
 	if e != nil {
 		return nil, e
 	}

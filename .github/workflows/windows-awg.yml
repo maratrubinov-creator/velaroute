@@ -126,7 +126,7 @@ jobs:
           if ($LASTEXITCODE) {exit 1}
           go build -mod=readonly -trimpath -ldflags="-s -w -X main.hyDigest=$hyDigest -X main.xrDigest=$xrDigest" -o ../dist/VelaEngine.exe ./velaroute
           if ($LASTEXITCODE) {exit 1}
-          $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun
+          $modules = go list -mod=readonly -m -f '{{.Dir}}' github.com/amnezia-vpn/amneziawg-go/v3 golang.org/x/crypto golang.org/x/sys golang.org/x/text golang.org/x/net golang.zx2c4.com/wintun github.com/makiuchi-d/gozxing golang.org/x/xerrors
           $i = 0
           foreach ($dir in $modules) {
             if ($dir -and (Test-Path "$dir/LICENSE")) {
