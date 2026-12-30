@@ -1,8 +1,8 @@
 # VelaRoute для Android
 
-VPN-клиент для Android 8.0 и новее (ARM64) с поддержкой **AmneziaWG**, **Hysteria 2** и **VLESS REALITY и XHTTP**. Для подключения понадобится профиль вашего сервера или провайдера VPN.
+VPN-клиент для Android 8.0 и новее (ARM64) с поддержкой **AmneziaWG**, **Hysteria 2** и **VLESS по TCP и XHTTP**. Для подключения понадобится профиль вашего сервера или провайдера VPN.
 
-[**Скачать APK для Android ARM64**](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.19.4-android.24/VelaRoute-Android-arm64-v8a.apk) · [Все версии](https://github.com/maratrubinov-creator/velaroute/releases) · [Версия для Windows](https://github.com/maratrubinov-creator/velaroute)
+[**Скачать APK для Android ARM64**](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.20.0-android.27/VelaRoute-Android-arm64-v8a.apk) · [Все версии](https://github.com/maratrubinov-creator/velaroute/releases) · [Версия для Windows](https://github.com/maratrubinov-creator/velaroute)
 
 [![Сборка и тесты](https://github.com/maratrubinov-creator/velaroute/actions/workflows/android-vpn.yml/badge.svg?branch=main)](https://github.com/maratrubinov-creator/velaroute/actions/workflows/android-vpn.yml)
 
@@ -57,7 +57,7 @@ VPN-клиент для Android 8.0 и новее (ARM64) с поддержко�
 
 ## Сборка и тестирование
 
-Интерфейс написан на Kotlin и Java, сетевые компоненты — на Go. В [mobile](mobile) находится приложение, в [windows/awg](windows/awg) — общие исходники Go.
+Интерфейс написан на Kotlin и Java, сетевые компоненты — на Go. В [mobile](./) находится приложение, в [windows/awg](../windows/awg) — общие исходники Go.
 
 Точные версии инструментов и команды приведены в [сценарии GitHub Actions](https://github.com/maratrubinov-creator/velaroute/blob/main/.github/workflows/android-vpn.yml). На эмуляторе x86_64 проверяются сохранение профиля при обновлении с тестовой сборки, подключение, DNS, TCP и UDP. Для пользователей выпускается APK ARM64.
 

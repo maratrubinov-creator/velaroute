@@ -37,12 +37,12 @@
 
 ## Downloads & Guides
 
-Windows x64 and Android ARM64 sources for **0.19.4** live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
+Windows x64 **0.19.5** and Android ARM64 **0.20.0** sources live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
 
 | Platform | Download | Detailed Guide | Update Channel |
 | --- | --- | --- | --- |
 | **Windows 10 / 11 (x64)** | [VelaRoute-AWG-Setup-x64.exe](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) | [Windows Guide (RU)](windows/awg/PLATFORM-README.md) | `Latest` on [Releases](https://github.com/maratrubinov-creator/velaroute/releases) |
-| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.4-android.24 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.4-android.24) | [Android Guide (RU)](mobile/PLATFORM-README.md) | Highest stable release with APK & `update.json` |
+| **Android 8.0+ (ARM64)** | [VelaRoute v0.20.0-android.27 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.20.0-android.27) | [Android Guide (RU)](mobile/PLATFORM-README.md) | Highest stable release with APK & `update.json` |
 
 > [!WARNING]
 > The Windows installer is not Authenticode-signed and requires administrator privileges — Windows may display an unknown publisher warning. To upgrade from 0.19.0, install the new setup executable or APK over the existing installation without clearing data.
@@ -55,7 +55,8 @@ Windows x64 and Android ARM64 sources for **0.19.4** live in a single monorepo. 
 | --- | --- |
 | **AmneziaWG** | Native core (3.1 / 2.0); import `.conf`, `vpn://`, `amneziawg://`, or JSON profiles |
 | **Hysteria 2** | Native core; `hy2://` and `hysteria2://` links, verified TLS, SNI, `alpn=h3`, Salamander obfs |
-| **VLESS REALITY** | `vless://` over TCP (RAW) including `xtls-rprx-vision` (requires UUID, host, port, `sni`, `pbk`; gRPC/XHTTP not yet supported) |
+| **VLESS REALITY** | `vless://` over TCP (RAW) including `xtls-rprx-vision` (requires UUID, host, port, `sni`, `pbk`; no gRPC) |
+| **VLESS XHTTP** | Android 0.20.0 supports TLS and REALITY. Windows 0.19.5 rejects the entire subscription if it contains XHTTP |
 | **Subscriptions** | Direct HTTPS URL (up to 64 profiles / 1 MiB), plain or Base64 link lists, or single `.conf`; redirects rejected; daily auto-refresh while disconnected |
 | **DNS & Diagnostics** | Auto, Cloudflare, Quad9, or Google Public DNS; DoH probe to `example.com`; ping all servers; optional `ipwho.is` exit-IP check (after confirmation) |
 | **Kill Switch & Routing** | Full-tunnel Kill Switch while the VPN service is running; per-app split tunneling on Android; per-EXE bypass via local HTTP CONNECT proxy `127.0.0.1:18081` on Windows |
@@ -90,7 +91,7 @@ The Android build reuses shared Go source files from `windows/awg` via `mobile/s
 
 **Android:**
 1. Install the ARM64 APK (Android 8.0+).
-2. Tap **Add profile** and import a file (up to 256 KiB), link, or subscription.
+2. Tap **Add profile** to scan a QR code, paste from the clipboard or import a file (up to 256 KiB). Import starts immediately. You can also add HTTPS subscriptions in **Settings**. Disconnect the VPN and refresh existing subscriptions to import newly supported profiles.
 3. Select the profile, tap **Connect**, and grant the VPN permission. See the [Android guide (RU)](mobile/PLATFORM-README.md) for full details.
 
 ---
