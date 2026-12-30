@@ -330,7 +330,8 @@ public final class Tunnel extends VpnService {
                 try(ParcelFileDescriptor fd=guard?ParcelFileDescriptor.dup(established.getFileDescriptor()):established){
                     if(stopping)return;
                     failure="Движок не запустился. Проверьте профиль и доступ к серверу";
-                    if("VLESS REALITY".equals(config.getString("Protocol"))){
+                    String protocol=config.getString("Protocol");
+                    if("VLESS REALITY".equals(protocol)||"VLESS XHTTP TLS".equals(protocol)||"VLESS XHTTP REALITY".equals(protocol)){
                         closeEngines();
                         byte[] secret=Vault.open(intent.getStringExtra("blob"));
                         try{
