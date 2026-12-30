@@ -343,6 +343,7 @@ paste('vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=tls&t
 wait(lambda:count()==4 and u.IsWindowEnabled(control(4)))
 row=subprocess.check_output(['dist/VelaEngine.exe','list']).decode().splitlines()[0].split('\t')
 assert row[1]=='XHTTP Test' and row[3:]==['xhttp','192.0.2.9']
+check_proxy_recovery('VLESS XHTTP','VelaRouteXR')
 d=show_dialog()
 u.SendMessageW(d,273,41,u.GetDlgItem(d,41))
 wait(lambda:count()==3 and u.IsWindowEnabled(control(4)))

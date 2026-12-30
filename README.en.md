@@ -37,7 +37,7 @@
 
 ## Downloads & Guides
 
-Windows x64 **0.19.5** and Android ARM64 **0.20.0** sources live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
+Windows x64 **0.20.0** and Android ARM64 **0.20.0** sources live in a single monorepo. The source version on `main` does not guarantee a matching release asset is already published.
 
 | Platform | Download | Detailed Guide | Update Channel |
 | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ Windows x64 **0.19.5** and Android ARM64 **0.20.0** sources live in a single mon
 | **AmneziaWG** | Native core (3.1 / 2.0); import `.conf`, `vpn://`, `amneziawg://`, or JSON profiles |
 | **Hysteria 2** | Native core; `hy2://` and `hysteria2://` links, verified TLS, SNI, `alpn=h3`, Salamander obfs |
 | **VLESS REALITY** | `vless://` over TCP (RAW) including `xtls-rprx-vision` (requires UUID, host, port, `sni`, `pbk`; no gRPC) |
-| **VLESS XHTTP** | Android 0.20.0 supports TLS and REALITY. Windows 0.19.5 rejects the entire subscription if it contains XHTTP |
+| **VLESS XHTTP** | Both clients support TLS and REALITY from 0.20.0. Unsupported XHTTP entries in subscriptions are skipped |
 | **Subscriptions** | Direct HTTPS URL (up to 64 profiles / 1 MiB), plain or Base64 link lists, or single `.conf`; redirects rejected; daily auto-refresh while disconnected |
 | **DNS & Diagnostics** | Auto, Cloudflare, Quad9, or Google Public DNS; DoH probe to `example.com`; ping all servers; optional `ipwho.is` exit-IP check (after confirmation) |
 | **Kill Switch & Routing** | Full-tunnel Kill Switch while the VPN service is running; per-app split tunneling on Android; per-EXE bypass via local HTTP CONNECT proxy `127.0.0.1:18081` on Windows |
@@ -86,7 +86,7 @@ The Android build reuses shared Go source files from `windows/awg` via `mobile/s
 
 **Windows:**
 1. Run `VelaRoute-AWG-Setup-x64.exe` and approve the UAC prompt.
-2. Under **Add profile**, choose a `.conf` / JSON file or paste `vpn://`, `amneziawg://`, `hy2://`, `hysteria2://`, `vless://`, or an HTTPS subscription URL.
+2. Under **Add profile**, select a configuration, text or QR image (PNG/JPEG) using **File or QR**, or use **Paste** for `vpn://`, `amneziawg://`, `hy2://`, `hysteria2://`, `vless://`, or an HTTPS subscription URL.
 3. Select the profile and click **Connect**. See the [Windows guide (RU)](windows/awg/PLATFORM-README.md) for full details.
 
 **Android:**

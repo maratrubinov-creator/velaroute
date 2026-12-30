@@ -1,29 +1,31 @@
 # VelaRoute · передача разработки
 
-## Android 0.20.0 и Windows 0.19.5 · 30 декабря 2026
+## Windows и Android 0.20.0 · 30 декабря 2026
+
+[PR №40](https://github.com/maratrubinov-creator/velaroute/pull/40) добавляет XHTTP и чтение QR из PNG/JPEG в Windows. Для подтверждения публикации проверьте тег [v0.20.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.20.0-awg.1), Latest, хеш установщика и результат [сборки Windows](https://github.com/maratrubinov-creator/velaroute/actions/workflows/windows-awg.yml?query=branch%3Arelease%2Fwindows). Предыдущий выпуск Windows — v0.19.5-awg.1.
 
 [Android 0.20.0](https://github.com/maratrubinov-creator/velaroute/actions/runs/52779408839) (versionCode 20027) выпущен из [aed586e](https://github.com/maratrubinov-creator/velaroute/commit/aed586e74ae5e0ac44d5917b14ed8f6d3893aae8). [PR №39](https://github.com/maratrubinov-creator/velaroute/pull/39) добавил VLESS XHTTP. Подтверждены обмен данными с локальным сервером XHTTP REALITY с Vision, создание клиента XHTTP TLS, импорт четырёх тестовых профилей из текста и Base64, сборка ARM64, подпись, SHA-256 и update.json. Эмулятор x86_64 обновлял тестовую сборку с versionCode 1. Установку поверх подписанного APK 0.19.6 и обмен данными через внешние серверы ещё нужно проверить.
 
-[Windows](https://github.com/maratrubinov-creator/velaroute/actions/runs/52528828649) из [e13cf79](https://github.com/maratrubinov-creator/velaroute/commit/e13cf7919ce9ea75a0eb7769c7b838ea05651f25) прошла проверку установки, обновления, переустановки и восстановления при открытых настройках. Два повторных создания Wintun заняли 3017 и 2836 мс. Считать задержку открытой. На физических устройствах проверить сканирование QR, обновление Windows поверх 0.19.4 и работу VPN на внешних серверах. Предыдущие теги для восстановления — v0.19.4-awg.1 и v0.19.6-android.26. Учитывайте ограничения Android в разделе «Восстановление».
+[Windows 0.19.5](https://github.com/maratrubinov-creator/velaroute/actions/runs/52528828649) из [e13cf79](https://github.com/maratrubinov-creator/velaroute/commit/e13cf7919ce9ea75a0eb7769c7b838ea05651f25) прошла проверку установки, обновления, переустановки и восстановления при открытых настройках. Два повторных создания Wintun заняли 3017 и 2836 мс. Считать задержку открытой. На физических устройствах проверить сканирование QR, обновление Windows поверх 0.19.4 и работу VPN на внешних серверах. Предыдущие теги для восстановления — v0.19.5-awg.1 и v0.19.6-android.26. Учитывайте ограничения Android в разделе «Восстановление».
 
 | Платформа | Выпуск | Что проверяет клиент |
 |---|---|---|
-| Windows x64 | [v0.19.5-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.5-awg.1) | Latest, размер EXE и SHA-256 из API GitHub |
+| Windows x64 | [v0.20.0-awg.1](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.20.0-awg.1) | Latest, размер EXE и SHA-256 из API GitHub |
 | Android ARM64 | [v0.20.0-android.27](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.20.0-android.27) | Максимальная стабильная версия с APK и update.json среди 30 последних выпусков |
 
 В 0.19.3 исправлена отмена ожидания Xray на Android и оптимизирован запуск Windows. На стенде большую часть первого запуска AmneziaWG занимало создание Wintun. Принудительную очистку памяти Go исключили из выпуска, поскольку тесты не подтвердили её пользу. Подробности в [истории выпусков](CHANGELOG.md). В [архиве 0.16–0.18](https://github.com/maratrubinov-creator/velaroute/releases/tag/archive-clients-0.16-0.18) находятся шесть ZIP и SHA256SUMS.
 
 ## Различия клиентов
 
-| Функция | Windows 0.19.5 | Android 0.20.0 |
+| Функция | Windows 0.20.0 | Android 0.20.0 |
 |---|---|---|
-| VLESS | REALITY по TCP (RAW) | Также XHTTP с TLS или REALITY. Ограничения описаны в [руководстве](mobile/PLATFORM-README.md) |
-| HTTPS-подписка | Неподдерживаемая строка XHTTP отклоняет весь список | Совместимые XHTTP добавляются. При ручном обновлении показывается число пропусков. Пустой результат сохраняет прежний список |
-| Импорт | Файл или вставка, затем «Добавить» | QR, буфер или файл без дополнительного подтверждения |
+| VLESS | REALITY по TCP (RAW), XHTTP с TLS или REALITY | Те же транспорты. Ограничения описаны в [руководстве](mobile/PLATFORM-README.md) |
+| HTTPS-подписка | Несовместимые XHTTP пропускаются, пустой результат не заменяет список | Совместимые XHTTP добавляются. При ручном обновлении показывается число пропусков. Пустой результат сохраняет прежний список |
+| Импорт | Кнопка «Вставить», файл или QR из PNG/JPEG. Для HTTPS — подписка либо разовый импорт | QR, буфер или файл без дополнительного подтверждения |
 | Маршрутизация | Для исключённых EXE нужен локальный HTTP CONNECT, IPv4 и порт 443 | Выбор приложений через VpnService |
 | Обновления | Установщик и отдельные обновления AmneziaWG и Hysteria 2 | Обновление приложения через APK |
 
-Оба клиента поддерживают AmneziaWG, Hysteria 2, пинг профилей, проверку DNS и внешнего IP, статистику трафика и Kill Switch для полного туннеля. Для проверки XHTTP проследите путь от [разбора ссылки](windows/awg/engine/reality.go) и [подписки](windows/awg/engine/feed.go) до [выбора транспорта](windows/awg/xray/runtime.go). В Windows действует строгий разбор. В Android проверьте также [подготовку сети](mobile/core/plan.go) и [выбор движка](mobile/java/Tunnel.java).
+Оба клиента поддерживают AmneziaWG, Hysteria 2, пинг профилей, проверку DNS и внешнего IP, статистику трафика и Kill Switch для полного туннеля. Для проверки XHTTP проследите путь от [разбора ссылки](windows/awg/engine/reality.go) и [подписки](windows/awg/engine/feed.go) до [выбора транспорта](windows/awg/xray/runtime.go). Для Windows проверьте [загрузку профиля](windows/awg/engine/profiles.go) и [службу Xray](windows/awg/xray/service_windows.go). В Android проверьте также [подготовку сети](mobile/core/plan.go) и [выбор движка](mobile/java/Tunnel.java).
 
 ## Решения владельца
 
@@ -54,7 +56,7 @@
 
 ## Открытые проверки
 
-- Ближайшая проверка Android — обновить ранее добавленную смешанную подписку при отключённом VPN. Проверить отдельно обмен данными по XHTTP TLS и REALITY. Не публиковать реальные ссылки. Перенос XHTTP и частичного импорта на Windows пока не согласован.
+- Ближайшая проверка Android — обновить ранее добавленную смешанную подписку при отключённом VPN. Проверить отдельно обмен данными по XHTTP TLS и REALITY. Не публиковать реальные ссылки. В Windows проверить ту же подписку и оба режима HTTPS. Камера доступна только на Android.
 
 - Перед 1.0.0 провести аудит и стабилизацию. Проверить подключение и остановку всех трёх протоколов, смену сети, восстановление текущего профиля, подписки и работу Telegram, YouTube и Speedtest.
 - В [PR №21](https://github.com/maratrubinov-creator/velaroute/pull/21) зафиксировано предупреждение Play Protect примерно с 0.16.0. Причина и отправка апелляции не подтверждены. Отдельно проверить подписанный APK 0.20.0 на устройстве.

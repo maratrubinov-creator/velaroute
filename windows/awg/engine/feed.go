@@ -40,20 +40,21 @@ func splitFeedForClient(body string,skippedXHTTP *int)([]feedItem,error){
   if raw==""{continue}
   if len(raw)>262144||len(seen)>=64{return nil,invalid}
   if seen[raw]{continue};seen[raw]=true
-  if skippedXHTTP!=nil&&strings.HasPrefix(raw,"vless://"){
+  if strings.HasPrefix(raw,"vless://"){
    u,e:=url.Parse(raw)
    if e!=nil||len(raw)>16384||u.User==nil||!realityUUID.MatchString(u.User.Username())||u.Hostname()==""||u.Port()==""{return nil,invalid}
    q,e:=url.ParseQuery(u.RawQuery)
    if e!=nil{return nil,invalid}
    if len(q["type"])==1&&q.Get("type")=="xhttp"{
     if p,err:=parseVLESS(raw,true);err==nil{out=append(out,feedItem{p.Name,raw});continue}
+    if skippedXHTTP==nil{return nil,invalid}
     (*skippedXHTTP)++
     continue
    }
   }
   title:=keyTitle(raw)
   if strings.HasPrefix(raw,"vless://"){
-   p,e:=parseVLESS(raw,false);if e!=nil{return nil,invalid};title=p.Name
+   p,e:=parseRealityLink(raw);if e!=nil{return nil,invalid};title=p.Name
   }else if isHy(raw){
    h,e:=parseHy(raw);if e!=nil{return nil,e};title=h.Label
   }else{
