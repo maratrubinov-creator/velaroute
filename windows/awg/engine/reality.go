@@ -15,9 +15,9 @@ import (
 	"unicode/utf8"
 )
 
-// Initial transport scope: VLESS over RAW/TCP with REALITY.
 // Reject unknown options rather than silently changing the connection.
 type realityProfile struct {
+	XHTTP *xhttpOptions
 	Name, Address, ID, ServerName, PublicKey, ShortID, Fingerprint, Flow, SpiderX string
 	Port                                                                          int
 }
@@ -38,6 +38,57 @@ func realityDomain(s string) bool {
 	return strings.Trim(s, "0123456789.") != ""
 }
 func parseRealityLink(raw string) (realityProfile, error) {
+	return parseVLESS(raw, false)
+}
+
+type xhttpOptions struct {
+	Security, Path, Mode, Host, ALPN, Encryption string
+	MaxConnections int
+}
+
+// Allow only a bounded connection count in extra. Arbitrary Xray JSON
+// could otherwise introduce additional destinations outside the VPN route.
+var xhttpMux = regexp.MustCompile(`^\s*\{\s*"xmux"\s*:\s*\{\s*"maxConnections"\s*:\s*([1-9][0-9]?)\s*\}\s*\}\s*$`)
+
+func parseXHTTP(q url.Values) *xhttpOptions {
+	x := &xhttpOptions{Security:q.Get("security"), Path:q.Get("path"), Mode:q.Get("mode"), Host:q.Get("host"), ALPN:q.Get("alpn"), Encryption:q.Get("encryption")}
+	if x.Path == "" { x.Path = "/" }
+	if !strings.HasPrefix(x.Path, "/") || strings.ContainsAny(x.Path, " #") || x.Host != "" && !realityDomain(x.Host) || q.Has("headerType") {
+		return nil
+	}
+	switch x.Mode {
+	case "": x.Mode = "auto"
+	case "auto", "stream-one", "stream-up", "packet-up":
+	default: return nil
+	}
+	switch x.Security {
+	case "tls":
+		if q.Has("pbk") || q.Has("sid") || q.Has("spx") { return nil }
+		switch x.ALPN {
+		case "", "h2", "http/1.1", "h2,http/1.1":
+		default: return nil
+		}
+	case "reality":
+		if q.Has("alpn") { return nil }
+	default: return nil
+	}
+	if !q.Has("encryption") { x.Encryption = "none" }
+	if x.Encryption != "none" {
+		parts := strings.Split(x.Encryption, ".")
+		if len(parts)!=4 || parts[0]!="mlkem768x25519plus" || parts[1]!="native" || (parts[2]!="0rtt" && parts[2]!="1rtt") { return nil }
+		key, err := base64.RawURLEncoding.Strict().DecodeString(parts[3])
+		if err != nil || len(key)!=32 { return nil }
+	} else if q.Get("flow") != "" { return nil }
+	if extra := strings.TrimSpace(q.Get("extra")); extra != "" && extra != "{}" {
+		m := xhttpMux.FindStringSubmatch(extra)
+		if m == nil { return nil }
+		x.MaxConnections, _ = strconv.Atoi(m[1])
+		if x.MaxConnections > 16 { return nil }
+	}
+	return x
+}
+
+func parseVLESS(raw string, allowXHTTP bool) (realityProfile, error) {
 	var zero realityProfile
 	if len(raw) > 16384 {
 		return zero, errRealityLink
@@ -68,8 +119,11 @@ func parseRealityLink(raw string) (realityProfile, error) {
 	if e != nil || !clean(u.Fragment) {
 		return zero, errRealityLink
 	}
+	xhttp := allowXHTTP && q.Get("type") == "xhttp"
 	for k, v := range q {
 		switch k {
+		case "path", "host", "mode", "alpn", "extra":
+			if !xhttp { return zero, errRealityLink }
 		case "security", "type", "encryption", "sni", "pbk", "sid", "fp", "flow", "spx", "headerType":
 		default:
 			return zero, errRealityLink
@@ -85,17 +139,18 @@ func parseRealityLink(raw string) (realityProfile, error) {
 	if p.Name == "" {
 		p.Name = host
 	}
-	if q.Get("security") != "reality" || !realityDomain(p.ServerName) {
-		return zero, errRealityLink
-	}
-	switch q.Get("type") {
-	case "", "tcp", "raw":
-	default:
-		return zero, errRealityLink
-	}
-	for _, k := range []string{"encryption", "headerType"} {
-		if q.Has(k) && q.Get(k) != "none" {
-			return zero, errRealityLink
+	if !realityDomain(p.ServerName) { return zero, errRealityLink }
+	if xhttp {
+		p.XHTTP = parseXHTTP(q)
+		if p.XHTTP == nil { return zero, errRealityLink }
+	} else {
+		if q.Get("security") != "reality" { return zero, errRealityLink }
+		switch q.Get("type") {
+		case "", "tcp", "raw":
+		default: return zero, errRealityLink
+		}
+		for _, k := range []string{"encryption", "headerType"} {
+			if q.Has(k) && q.Get(k) != "none" { return zero, errRealityLink }
 		}
 	}
 	if p.Flow != "" && p.Flow != "xtls-rprx-vision" || p.SpiderX != "" && !strings.HasPrefix(p.SpiderX, "/") {
@@ -113,6 +168,7 @@ func parseRealityLink(raw string) (realityProfile, error) {
 	default:
 		return zero, errRealityLink
 	}
+	if p.XHTTP != nil && p.XHTTP.Security == "tls" { return p, nil }
 	key, e := base64.RawURLEncoding.Strict().DecodeString(p.PublicKey)
 	if e != nil || len(key) != 32 || len(p.ShortID) > 16 {
 		return zero, errRealityLink
@@ -135,10 +191,23 @@ func encodeReality(p realityProfile) ([]byte, error) {
 	user := map[string]any{"id": p.ID, "encryption": "none", "flow": p.Flow}
 	server := map[string]any{"address": p.Address, "port": p.Port, "users": []any{user}}
 	settings := map[string]any{"fingerprint": p.Fingerprint, "serverName": p.ServerName, "password": p.PublicKey, "shortId": p.ShortID, "spiderX": p.SpiderX}
+	stream := map[string]any{"network":"raw", "security":"reality", "realitySettings":settings}
+	if x := p.XHTTP; x != nil {
+		user["encryption"] = x.Encryption
+		opts := map[string]any{"path":x.Path, "mode":x.Mode, "host":x.Host}
+		if x.MaxConnections > 0 { opts["xmux"] = map[string]int{"maxConnections":x.MaxConnections} }
+		stream["network"], stream["xhttpSettings"] = "xhttp", opts
+		if x.Security == "tls" {
+			delete(stream, "realitySettings")
+			tls := map[string]any{"serverName":p.ServerName, "fingerprint":p.Fingerprint}
+			if x.ALPN != "" { tls["alpn"] = strings.Split(x.ALPN, ",") }
+			stream["security"], stream["tlsSettings"] = "tls", tls
+		}
+	}
 	return json.Marshal(map[string]any{
 		"protocol":       "vless",
 		"settings":       map[string]any{"vnext": []any{server}},
-		"streamSettings": map[string]any{"network": "raw", "security": "reality", "realitySettings": settings},
+		"streamSettings": stream,
 	})
 }
 

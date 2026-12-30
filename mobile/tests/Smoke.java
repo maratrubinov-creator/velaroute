@@ -228,9 +228,9 @@ final class Smoke {
             Log.i("VelaTest","UPGRADED");
             android.content.pm.PackageInfo next=new android.content.pm.PackageInfo();
             next.packageName=current.packageName;
-            next.versionCode=19525; // Last published 0.19.5 APK.
+            next.versionCode=19626; // Last published 0.19.6 APK.
             next.signatures=current.signatures.clone();
-            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.5 update direction");
+            if(!Updates.valid(next,current)||Updates.valid(current,next))throw new AssertionError("0.19.6 update direction");
             next.versionCode=current.versionCode;
             if(Updates.valid(current,next))throw new AssertionError("same version");
             next.versionCode++;
@@ -316,6 +316,9 @@ final class Smoke {
             int secure=android.view.WindowManager.LayoutParams.FLAG_SECURE;
             if((a.getWindow().getAttributes().flags&secure)!=0)throw new AssertionError("screenshots blocked");
             if(VpnService.prepare(a)!=null)throw new AssertionError("permission");
+            byte[] xt="vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?type=xhttp&security=tls&sni=example.com&fp=firefox&alpn=h2&mode=auto&path=%2Ftest".getBytes(StandardCharsets.UTF_8);
+            if(!"VLESS XHTTP TLS".equals(Bridge.prepare(xt,-1))||!"192.0.2.9".equals(Bridge.prepare(xt,-6)))throw new AssertionError("XHTTP profile");
+            Log.i("VelaTest","XHTTP TLS import OK");
             byte[] xr=("vless://12345678-1234-1234-1234-123456789abc@192.0.2.9:443?security=reality&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg&sid=aabb&flow=xtls-rprx-vision#Test").getBytes(StandardCharsets.UTF_8);
             if(!"VLESS REALITY".equals(Bridge.prepare(xr,-1))||!"192.0.2.9".equals(Bridge.prepare(xr,-6)))throw new AssertionError("VLESS profile");
             a.prefs.edit().putString("coldXr",Vault.seal(xr)).putString("data3",Vault.seal(xr)).putString("name3","Test").putString("protocol3","VLESS REALITY").putInt("count",3).commit();
