@@ -50,3 +50,23 @@ func TestRealityPresetCompatibility(t *testing.T) {
 		}
 	}
 }
+
+func TestAndroidXHTTPTLS(t *testing.T) {
+	const link = "vless://12345678-1234-1234-1234-123456789abc@vpn.example.com:443?security=tls&sni=example.com&type=xhttp&path=%2Ftest&mode=auto&fp=firefox&alpn=h2&encryption=none"
+	ip := netip.MustParseAddr("192.0.2.1")
+	b, err := configFor(link, ip, resolvers[0], false)
+	if err != nil { t.Fatal(err) }
+	for _, part := range []string{`"network":"xhttp"`, `"security":"tls"`, `"serverName":"example.com"`, `"alpn":["h2"]`, `"path":"/test"`, `"address":"192.0.2.1"`} {
+		if !bytes.Contains(b, []byte(part)) { t.Fatal(part) }
+	}
+	if bytes.Contains(b, []byte("realitySettings")) || bytes.Contains(b, []byte("allowInsecure")) { t.Fatal("TLS settings") }
+	cfg, err := core.LoadConfig("json", bytes.NewReader(b))
+	if err != nil { t.Fatal(err) }
+	x, err := core.New(cfg)
+	if err != nil { t.Fatal(err) }
+	x.Close()
+	if _, err := configFor(link, ip, resolvers[0], true); err == nil { t.Fatal("Windows scope") }
+	for _, suffix := range []string{"&insecure=1","&mode=auto","&pbk=bad","&flow=xtls-rprx-vision","&extra=%7B%22downloadSettings%22%3A%7B%7D%7D","&extra=%7B%22xmux%22%3A%7B%22maxConnections%22%3A999%7D%7D"} {
+		if _,err := parseVLESS(link+suffix,true); err == nil { t.Fatal("rejected option accepted", suffix) }
+	}
+}

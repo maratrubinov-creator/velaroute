@@ -38,6 +38,15 @@ func TestSubscriptionMixedXHTTP(t *testing.T){
  const y=v+"type=xhttp&security=tls&path=%2Ftest#B"
  const tcp=v+"type=tcp&security=reality&encryption=none&flow=xtls-rprx-vision&fp=firefox&sni=example.com&sid=0123456789abcdef&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA#C"
  const hy="hysteria2://demo:password@example.com:443/?sni=example.com#D"
+ const tls=v+"type=xhttp&security=tls&path=%2Ftest&sni=example.com&mode=auto&fp=firefox&alpn=h2#E"
+ const reality=v+"type=xhttp&security=reality&mode=stream-one&path=%2Ftest&sni=example.com&pbk=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg#F"
+ const full=reality+"\n"+tls+"\n"+tcp+"\n"+hy
+ for _,body:=range []string{full,base64.StdEncoding.EncodeToString([]byte(full))}{
+  var skipped int
+  rows,e:=splitFeedForClient(body,&skipped)
+  if e!=nil||skipped!=0||len(rows)!=4||rows[0].Raw!=reality||rows[1].Raw!=tls{t.Fatal("XHTTP subscription")}
+  if _,e:=splitFeed(body);e==nil{t.Fatal("strict client must reject XHTTP")}
+ }
  const mixed=x+"\n"+y+"\n"+tcp+"\n"+hy
  for _,body:=range []string{mixed,base64.StdEncoding.EncodeToString([]byte(mixed))}{
   var skipped int

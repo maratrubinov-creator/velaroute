@@ -46,6 +46,7 @@ func splitFeedForClient(body string,skippedXHTTP *int)([]feedItem,error){
    q,e:=url.ParseQuery(u.RawQuery)
    if e!=nil{return nil,invalid}
    if len(q["type"])==1&&q.Get("type")=="xhttp"{
+    if p,err:=parseVLESS(raw,true);err==nil{out=append(out,feedItem{p.Name,raw});continue}
     (*skippedXHTTP)++
     continue
    }

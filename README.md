@@ -37,12 +37,12 @@
 
 ## Загрузки и руководства
 
-Исходники Windows x64 **0.19.5** и Android ARM64 **0.19.6** объединены в одном репозитории. Версия исходников в `main` не гарантирует, что соответствующая сборка уже опубликована.
+Исходники Windows x64 **0.19.5** и Android ARM64 **0.20.0** объединены в одном репозитории. Версия исходников в `main` не гарантирует, что соответствующая сборка уже опубликована.
 
 | Платформа | Скачать | Подробная инструкция | Канал обновлений |
 | --- | --- | --- | --- |
 | **Windows 10 / 11 (x64)** | [VelaRoute-AWG-Setup-x64.exe](https://github.com/maratrubinov-creator/velaroute/releases/latest/download/VelaRoute-AWG-Setup-x64.exe) | [Руководство Windows](windows/awg/PLATFORM-README.md) | `Latest` среди [выпусков](https://github.com/maratrubinov-creator/velaroute/releases) |
-| **Android 8.0+ (ARM64)** | [VelaRoute v0.19.6-android.26 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.19.6-android.26) | [Руководство Android](mobile/PLATFORM-README.md) | Максимальная стабильная версия с APK и `update.json` |
+| **Android 8.0+ (ARM64)** | [VelaRoute v0.20.0-android.27 (APK)](https://github.com/maratrubinov-creator/velaroute/releases/tag/v0.20.0-android.27) | [Руководство Android](mobile/PLATFORM-README.md) | Максимальная стабильная версия с APK и `update.json` |
 
 > [!WARNING]
 > Установщик Windows не имеет цифровой подписи Authenticode и требует прав администратора — система может показать предупреждение о неизвестном издателе. Для перехода с версии 0.19.0 установите новый установщик или APK поверх предыдущей версии без удаления данных.
@@ -55,7 +55,8 @@
 | --- | --- |
 | **AmneziaWG** | Оригинальное ядро (3.1 / 2.0), импорт `.conf`, `vpn://`, `amneziawg://` и готового JSON |
 | **Hysteria 2** | Оригинальное ядро, ссылки `hy2://` и `hysteria2://`, TLS с проверкой сертификата, SNI, `alpn=h3`, Salamander |
-| **VLESS REALITY** | Ссылки `vless://` поверх TCP (RAW), включая `xtls-rprx-vision` (нужны UUID, хост, порт, `sni` и `pbk`; gRPC и XHTTP пока не поддерживаются) |
+| **VLESS REALITY** | Ссылки `vless://` поверх TCP (RAW), включая `xtls-rprx-vision` (нужны UUID, хост, порт, `sni` и `pbk`; gRPC не поддерживается) |
+| **VLESS XHTTP** | Только Android 0.20.0 с TLS или REALITY. Windows 0.19.5 отклоняет подписку целиком при наличии XHTTP |
 | **Подписки** | Прямой HTTPS-адрес (до 64 профилей / 1 МиБ), списки ссылок, Base64 или одиночный `.conf`; без перенаправлений; ежедневное автообновление при отключённом VPN |
 | **DNS и диагностика** | Автовыбор, Cloudflare, Quad9 или Google Public DNS; проверка DoH на `example.com`; пинг всех серверов; проверка внешнего IP через `ipwho.is` (по подтверждению) |
 | **Kill Switch и маршруты** | Kill Switch блокирует обход полного туннеля, пока работает служба VPN; на Android — раздельное туннелирование по приложениям; на Windows — исключения для EXE через локальный HTTP CONNECT `127.0.0.1:18081` |
@@ -90,7 +91,7 @@ flowchart LR
 
 **Android:**
 1. Установите APK ARM64 (Android 8.0+).
-2. Нажмите **Добавить профиль**. Сканируйте QR-код, вставьте текст из буфера обмена или выберите файл до 256 КиБ. Импорт начинается сразу. HTTPS-подписку также можно добавить в **Настройках**. В смешанных подписках Android пропускает VLESS XHTTP.
+2. Нажмите **Добавить профиль**. Сканируйте QR-код, вставьте текст из буфера обмена или выберите файл до 256 КиБ. Импорт начинается сразу. HTTPS-подписку также можно добавить в **Настройках**. Для получения новых профилей отключите VPN и обновите подписку.
 3. Выберите профиль, нажмите **Подключить** и подтвердите системное разрешение VPN — подробности в [руководстве Android](mobile/PLATFORM-README.md).
 
 ---

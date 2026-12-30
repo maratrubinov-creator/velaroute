@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +19,10 @@ import (
 )
 
 // Entirely local. The client has no direct outbound, and all test keys are ephemeral.
-func TestRealityLoopback(t *testing.T) {
+func TestRealityLoopback(t *testing.T) { testLocalVLESS(t, false) }
+func TestXHTTPLoopback(t *testing.T) { testLocalVLESS(t, true) }
+
+func testLocalVLESS(t *testing.T, xhttp bool) {
 	tlsSite := httptest.NewUnstartedServer(http.NotFoundHandler())
 	tlsSite.EnableHTTP2 = true
 	tlsSite.StartTLS()
@@ -50,12 +54,22 @@ func TestRealityLoopback(t *testing.T) {
 	enc := base64.RawURLEncoding.EncodeToString
 	const id = "12345678-1234-1234-1234-123456789abc"
 	serverJSON := fmt.Sprintf(`{"log":{"loglevel":"none"},"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"vless","settings":{"clients":[{"id":"%s","flow":"xtls-rprx-vision"}],"decryption":"none"},"streamSettings":{"network":"raw","security":"reality","realitySettings":{"target":"%s","serverNames":["example.com"],"privateKey":"%s","shortIds":["aabb"]}}}],"outbounds":[{"protocol":"freedom","settings":{"finalRules":[{"action":"allow","ip":["127.0.0.1"],"port":%d},{"action":"block"}]}}]}`, port, id, tlsSite.Listener.Addr(), enc(key.Bytes()), echo.Addr().(*net.TCPAddr).Port)
+	link := fmt.Sprintf("vless://%s@127.0.0.1:%d?security=reality&sni=example.com&pbk=%s&sid=aabb&flow=xtls-rprx-vision", id, port, enc(key.PublicKey().Bytes()))
+	if xhttp {
+		sessionKey, err := ecdh.X25519().GenerateKey(rand.Reader)
+		if err != nil { t.Fatal(err) }
+		serverJSON = strings.Replace(serverJSON, `"network":"raw"`, `"network":"xhttp","xhttpSettings":{"path":"/test","mode":"stream-one"}`, 1)
+		serverJSON = strings.Replace(serverJSON, `"decryption":"none"`, `"decryption":"mlkem768x25519plus.native.600s.`+enc(sessionKey.Bytes())+`"`, 1)
+		link += "&type=xhttp&mode=stream-one&path=%2Ftest&fp=firefox&extra=%7B%22xmux%22%3A%7B%22maxConnections%22%3A2%7D%7D&encryption=mlkem768x25519plus.native.0rtt."+enc(sessionKey.PublicKey().Bytes())
+	}
 	server, e := core.StartInstance("json", []byte(serverJSON))
 	if e != nil {
 		t.Fatal(e)
 	}
 	defer server.Close()
-	out, e := realityOutbound(fmt.Sprintf("vless://%s@127.0.0.1:%d?security=reality&sni=example.com&pbk=%s&sid=aabb&flow=xtls-rprx-vision", id, port, enc(key.PublicKey().Bytes())))
+	profile, e := parseVLESS(link, xhttp)
+	if e != nil { t.Fatal(e) }
+	out, e := encodeReality(profile)
 	if e != nil {
 		t.Fatal(e)
 	}

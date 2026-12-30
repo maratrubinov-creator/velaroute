@@ -1,14 +1,14 @@
 # VelaRoute для Android
 
-VPN-клиент для Android 8.0 и новее (ARM64) с поддержкой **AmneziaWG**, **Hysteria 2** и **VLESS REALITY**. Для подключения понадобится профиль вашего сервера или провайдера VPN.
+VPN-клиент для Android 8.0 и новее (ARM64) с поддержкой **AmneziaWG**, **Hysteria 2** и **VLESS по TCP и XHTTP**. Для подключения понадобится профиль вашего сервера или провайдера VPN.
 
-[**Скачать APK для Android ARM64**](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.19.6-android.26/VelaRoute-Android-arm64-v8a.apk) · [Все версии](https://github.com/maratrubinov-creator/velaroute/releases) · [Версия для Windows](https://github.com/maratrubinov-creator/velaroute)
+[**Скачать APK для Android ARM64**](https://github.com/maratrubinov-creator/velaroute/releases/download/v0.20.0-android.27/VelaRoute-Android-arm64-v8a.apk) · [Все версии](https://github.com/maratrubinov-creator/velaroute/releases) · [Версия для Windows](https://github.com/maratrubinov-creator/velaroute)
 
 [![Сборка и тесты](https://github.com/maratrubinov-creator/velaroute/actions/workflows/android-vpn.yml/badge.svg?branch=main)](https://github.com/maratrubinov-creator/velaroute/actions/workflows/android-vpn.yml)
 
-## VLESS REALITY
+## VLESS REALITY и XHTTP
 
-С версии 0.19.0 можно импортировать ссылки `vless://` с REALITY поверх TCP (RAW), в том числе с `xtls-rprx-vision`. Нужны UUID, адрес сервера, порт, `sni` и `pbk`. Другие транспорты, включая gRPC и XHTTP, пока не поддерживаются. Для обновления Xray обновите сам клиент.
+С версии 0.19.0 можно импортировать ссылки `vless://` с REALITY поверх TCP (RAW), в том числе с `xtls-rprx-vision`. Нужны UUID, адрес сервера, порт, `sni` и `pbk`. С версии 0.20.0 поддерживается XHTTP с TLS или REALITY. Нужен `sni`, для REALITY также нужен `pbk`. Доступны режимы auto, stream-one, stream-up и packet-up. В extra поддерживается только xmux.maxConnections от 1 до 16. Vision поверх XHTTP требует дополнительного шифрования VLESS (mlkem768x25519plus.native с одним 32-байтовым ключом). gRPC не поддерживается. Для обновления Xray обновите сам клиент.
 
 ## Первое подключение
 
@@ -21,7 +21,7 @@ VPN-клиент для Android 8.0 и новее (ARM64) с поддержко�
 
 ## Подписка
 
-Добавьте прямой HTTPS-адрес доверенного провайдера. Сохранённая ссылка даёт доступ к профилям, поэтому не публикуйте её. Поддерживаются один источник, до 64 профилей и ответ до 1 МиБ. Форматы — ссылки AmneziaWG, Hysteria 2 и VLESS REALITY по одной на строку, такой же список в Base64 или одна конфигурация AmneziaWG. С версии 0.19.6 Android пропускает VLESS XHTTP и при ручном импорте показывает число пропусков. Эти строки входят в лимит 64. Если совместимых профилей нет, прежний список сохраняется. Перенаправления, вложенные ссылки HTTPS и другие неподдерживаемые форматы отклоняются.
+Добавьте прямой HTTPS-адрес доверенного провайдера. Сохранённая ссылка даёт доступ к профилям, поэтому не публикуйте её. Поддерживаются один источник, до 64 профилей и ответ до 1 МиБ. Форматы — ссылки AmneziaWG, Hysteria 2 и VLESS по одной на строку, такой же список в Base64 или одна конфигурация AmneziaWG. Android пропускает несовместимые записи VLESS XHTTP и при ручном импорте показывает число пропусков. Эти строки входят в лимит 64. Если совместимых профилей нет, прежний список сохраняется. Перенаправления, вложенные ссылки HTTPS и другие неподдерживаемые форматы отклоняются.
 
 При открытом приложении и отключённом VPN список обновляется раз в сутки. Запрос идёт вне туннеля, поэтому провайдер видит ваш IP. При ошибке загрузки или проверки сохраняется прежний список. Для сопоставления профилей используются протокол и исходное название, поэтому задавайте уникальные имена. Если выбранный профиль исчез из подписки, он останется локальным. Остальные исчезнувшие профили удаляются из списка подписки. При отключении подписки её профили сохраняются как локальные.
 
@@ -57,7 +57,7 @@ VPN-клиент для Android 8.0 и новее (ARM64) с поддержко�
 
 ## Сборка и тестирование
 
-Интерфейс написан на Kotlin и Java, сетевые компоненты — на Go. В [mobile](mobile) находится приложение, в [windows/awg](windows/awg) — общие исходники Go.
+Интерфейс написан на Kotlin и Java, сетевые компоненты — на Go. В [mobile](./) находится приложение, в [windows/awg](../windows/awg) — общие исходники Go.
 
 Точные версии инструментов и команды приведены в [сценарии GitHub Actions](https://github.com/maratrubinov-creator/velaroute/blob/main/.github/workflows/android-vpn.yml). На эмуляторе x86_64 проверяются сохранение профиля при обновлении с тестовой сборки, подключение, DNS, TCP и UDP. Для пользователей выпускается APK ARM64.
 

@@ -64,8 +64,9 @@ func prepareWith(parent context.Context,raw string,mode byte,validate bool)(*pla
  var host,port string
  var allowed []netip.Prefix
  if strings.HasPrefix(raw,"vless://"){
-  v,e:=parseRealityLink(raw);if e!=nil{return nil,"",invalid}
+  v,e:=parseVLESS(raw,true);if e!=nil{return nil,"",invalid}
   host=v.Address;n.Protocol="VLESS REALITY"
+  if v.XHTTP!=nil{n.Protocol="VLESS XHTTP "+strings.ToUpper(v.XHTTP.Security)}
   n.Addresses=[]string{"172.29.231.1/30","fd8a:67b3:1::1/126"}
   allowed=[]netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"),netip.MustParsePrefix("::/0")}
  }else if isHy(raw){
