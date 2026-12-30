@@ -48,46 +48,7 @@ type xhttpOptions struct {
 
 // Allow only a bounded connection count in extra. Arbitrary Xray JSON
 // could otherwise introduce additional destinations outside the VPN route.
-var xhttpMux = regexp.MustCompile(`^\s*\{\s*"xmux"\s*:\s*\{\s*"maxConnections"\s*:\s*([1-9][0-9]?)\s*\}\s*\}\s*package main
-
-import (
-	"encoding/base64"
-	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"net"
-	"net/netip"
-	"net/url"
-	"regexp"
-	"strconv"
-	"strings"
-	"unicode"
-	"unicode/utf8"
-)
-
-// Reject unknown options rather than silently changing the connection.
-type realityProfile struct {
-	XHTTP *xhttpOptions
-	Name, Address, ID, ServerName, PublicKey, ShortID, Fingerprint, Flow, SpiderX string
-	Port                                                                          int
-}
-
-var realityUUID = regexp.MustCompile("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
-var realityLabel = regexp.MustCompile("(?i)^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
-var errRealityLink = errors.New("invalid or unsupported VLESS REALITY link")
-
-func realityDomain(s string) bool {
-	if len(s) > 253 || s == "" {
-		return false
-	}
-	for _, part := range strings.Split(s, ".") {
-		if !realityLabel.MatchString(part) {
-			return false
-		}
-	}
-	return strings.Trim(s, "0123456789.") != ""
-}
-)
+var xhttpMux = regexp.MustCompile(`^\s*\{\s*"xmux"\s*:\s*\{\s*"maxConnections"\s*:\s*([1-9][0-9]?)\s*\}\s*\}\s*$`)
 
 func parseXHTTP(q url.Values) *xhttpOptions {
 	x := &xhttpOptions{Security:q.Get("security"), Path:q.Get("path"), Mode:q.Get("mode"), Host:q.Get("host"), ALPN:q.Get("alpn"), Encryption:q.Get("encryption")}
