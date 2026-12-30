@@ -220,26 +220,8 @@ func run(cmd string)int{
     cmd="link"
    }else if cmd!="add"{return 20}
   }
-  raw=strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw),"\ufeff"))
-  if strings.HasPrefix(raw,"vless://"){
-   if _,e:=parseRealityLink(raw);e!=nil{return 211}
-   if prepare()!=nil||preserve()!=nil||save(xrMarker+raw)!=nil{return 18}
-   return 1
-  }
-  if isHy(raw){
-   _,e:=parseHy(raw);if e!=nil{return 71}
-   if prepare()!=nil||preserve()!=nil||save(hyMarker+raw)!=nil{return 18}
-   return 1
-  }
-  if cmd=="link"||strings.HasPrefix(raw,"amneziawg://"){
-   if title==""{title=keyTitle(strings.TrimSpace(raw))}
-   var code int
-   raw,code=fromLink(raw,nil)
-   if code!=0{return code}
-  }
-  if title==""{title=keyTitle(strings.TrimSpace(raw))}
-  text,err:=parseNamed(raw,&title);if err==subscription{return 30};if err==unsupported{return 21};if err!=nil{return 20}
-  if title!=""{text="# VelaRoute: "+title+"\n"+text}
+  text,code:=singleProfile(raw,title,cmd=="link",nil)
+  if code!=0{return code}
   if prepare()!=nil||preserve()!=nil||save(text)!=nil{return 18};return 1
  }
  if cmd!="start"{return 10}
